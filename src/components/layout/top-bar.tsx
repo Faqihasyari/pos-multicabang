@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "motion/react";
-import { Sun, Moon, Bell, ShoppingBag, ArrowRight, UserCheck } from "lucide-react";
+import { Sun, Moon, Bell, ShoppingBag, ArrowRight, UserCheck, Menu } from "lucide-react";
 import { themeStore } from "@/lib/themeStore";
 import { UserProfile } from "@/lib/authStore";
 import { useOnlineOrderAlerts } from "@/lib/useOnlineOrderAlerts";
@@ -18,10 +18,12 @@ function Toggle({
 }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={checked}
+      aria-label={checked ? "Matikan mode gelap" : "Aktifkan mode gelap"}
       onClick={() => onChange(!checked)}
-      className={`relative flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
+      className={`relative flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
         checked ? "bg-gray-900 dark:bg-neutral-50" : "bg-gray-200 dark:bg-neutral-700"
       }`}
     >
@@ -62,7 +64,7 @@ function ThemeToggle({
         onClick={() => setDarkMode(true)}
         aria-label="Mode Gelap"
         className={`flex h-4 w-4 cursor-pointer items-center justify-center ${
-          darkMode ? "text-gray-50" : "text-gray-300 hover:text-gray-500"
+          darkMode ? "text-gray-50" : "text-gray-500 hover:text-gray-700"
         }`}
       >
         <Moon size={14} />
@@ -75,11 +77,13 @@ export function TopBar({
   title,
   currentUser,
   onNotify,
+  onOpenMobileMenu,
   actions,
 }: {
   title: string;
   currentUser: UserProfile | null;
   onNotify?: (msg: string) => void;
+  onOpenMobileMenu?: () => void;
   actions?: React.ReactNode;
 }) {
   const location = useLocation();
@@ -116,8 +120,18 @@ export function TopBar({
       {/* Ambient Outlet Brand Stripe */}
       <div className={`h-1 w-full bg-gradient-to-r ${config.accentStripe}`} />
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-5 py-3 dark:border-neutral-800 bg-white/90 dark:bg-black/90 backdrop-blur-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-3 sm:px-5 py-3 dark:border-neutral-800 bg-white/90 dark:bg-black/90 backdrop-blur-xs">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
+          {onOpenMobileMenu && (
+            <button
+              type="button"
+              onClick={onOpenMobileMenu}
+              aria-label="Buka menu navigasi"
+              className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            >
+              <Menu size={18} aria-hidden="true" />
+            </button>
+          )}
           <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-neutral-50 truncate">
             {title}
           </h1>
@@ -145,7 +159,7 @@ export function TopBar({
             >
               <Bell size={17} />
               {pendingCount > 0 && (
-                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white animate-pulse">
+                <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 px-1 items-center justify-center rounded-full bg-rose-600 text-[9px] font-bold text-white motion-safe:animate-pulse">
                   {pendingCount}
                 </span>
               )}

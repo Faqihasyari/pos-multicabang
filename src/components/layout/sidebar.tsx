@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { motion, AnimatePresence, type Variants } from "motion/react";
 import {
@@ -179,15 +179,31 @@ function getNavStyles(accent: "blue" | "emerald" | "purple") {
 export function Sidebar({
   currentUser,
   onNotify,
+  mobileOpen = false,
+  onCloseMobile,
 }: {
   currentUser: UserProfile | null;
   onNotify?: (msg: string) => void;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 }) {
   const location = useLocation();
   const pathname = location.pathname;
   const currentOutletParam = (location.search as Record<string, string>)?.outlet;
   const [search, setSearch] = useState("");
   const [isRoleSwitchOpen, setIsRoleSwitchOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileOpen && !isRoleSwitchOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsRoleSwitchOpen(false);
+        onCloseMobile?.();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileOpen, isRoleSwitchOpen, onCloseMobile]);
 
   const config = getSidebarConfig(currentUser);
   const navStyles = getNavStyles(config.accent);
@@ -238,6 +254,7 @@ export function Sidebar({
           if (item.search?.outlet === "toko-1" || item.search?.outlet === "toko-2") {
             outletStore.setOutlet(item.search.outlet);
           }
+          onCloseMobile?.();
         }}
         className={`group relative flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all duration-150 cursor-pointer ${
           isActive ? navStyles.activeClass : navStyles.hoverClass
@@ -259,7 +276,7 @@ export function Sidebar({
           {item.label}
         </span>
         {item.path === "/online-orders" && pendingCount > 0 ? (
-          <span className="rounded-full px-2 py-0.2 text-[9px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 animate-pulse shrink-0">
+          <span className="rounded-full px-2 py-0.2 text-[9px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 motion-safe:animate-pulse shrink-0">
             {pendingCount} Baru
           </span>
         ) : item.badge ? (
@@ -275,27 +292,40 @@ export function Sidebar({
   const filteredMain = filterBySearch(config.mainMenu);
   const filteredTools = filterBySearch(config.toolsMenu);
 
-  return (
-    <motion.aside
-      initial={{ opacity: 0, x: -12 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.3, ease: "easeOut" }}
-      className="flex h-full w-64 shrink-0 flex-col border-r border-gray-100 bg-white dark:border-neutral-800 dark:bg-black"
-    >
+  const userInitials = (currentUser?.name || "U")
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("");
+
+  const sidebarBody = (
+    <div className="flex h-full w-64 shrink-0 flex-col border-r border-gray-100 bg-white dark:border-neutral-800 dark:bg-black">
       {/* Brand Header & Active Branch Identity */}
       <div className="p-3.5 border-b border-gray-100 dark:border-neutral-800">
-        <div className="flex min-w-0 items-center gap-2.5 rounded-xl px-1.5 py-1">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 shadow-xs overflow-hidden border border-gray-800">
-            <img src="/brand-logo.svg" alt="POS Sembako Logo" className="h-full w-full object-contain" />
+        <div className="flex min-w-0 items-center justify-between gap-2.5 rounded-xl px-1.5 py-1">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 shadow-xs overflow-hidden border border-gray-800">
+              <img src="/brand-logo.svg" alt="POS Sembako Logo" className="h-full w-full object-contain" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold text-gray-900 dark:text-neutral-50">
+                POS Sembako
+              </p>
+              <p className="truncate text-[11px] text-gray-500 dark:text-neutral-400">
+                {config.roleTitle}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold text-gray-900 dark:text-neutral-50">
-              POS Sembako
-            </p>
-            <p className="truncate text-[11px] text-gray-500 dark:text-neutral-400">
-              {config.roleTitle}
-            </p>
-          </div>
+          {onCloseMobile && (
+            <button
+              type="button"
+              onClick={onCloseMobile}
+              aria-label="Tutup menu navigasi"
+              className="lg:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         {/* Dedicated Store Identity Card */}
@@ -326,7 +356,7 @@ export function Sidebar({
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari menu..."
             aria-label="Cari menu navigasi"
-            className="w-full rounded-lg bg-gray-100 py-1.5 pl-8 pr-7 text-xs text-gray-700 outline-none placeholder:text-gray-400 dark:bg-neutral-800/60 dark:text-neutral-200 dark:placeholder:text-neutral-500"
+            className="w-full rounded-lg bg-gray-100 py-1.5 pl-8 pr-7 text-base sm:text-xs text-gray-800 placeholder:text-gray-500 dark:bg-neutral-800/60 dark:text-neutral-200 dark:placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           />
           {search && (
             <button
@@ -402,17 +432,26 @@ export function Sidebar({
           className="flex w-full items-center justify-between rounded-xl p-2 hover:bg-white dark:hover:bg-neutral-800 transition-all text-left cursor-pointer border border-gray-200/60 dark:border-neutral-800 shadow-2xs"
         >
           <div className="flex items-center gap-2.5 min-w-0">
-            <img
-              src={currentUser?.avatar || DEMO_ACCOUNTS[0].user.avatar}
-              alt={currentUser?.name || "User"}
-              className="size-8 rounded-full object-cover shrink-0 border border-gray-200 dark:border-neutral-700"
-            />
+            {currentUser?.avatar ? (
+              <img
+                src={currentUser.avatar}
+                alt={currentUser.name}
+                className="size-8 rounded-full object-cover shrink-0 border border-gray-200 dark:border-neutral-700"
+              />
+            ) : (
+              <div
+                aria-hidden="true"
+                className="size-8 rounded-full shrink-0 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center text-xs font-bold border border-gray-200 dark:border-neutral-700"
+              >
+                {userInitials}
+              </div>
+            )}
             <div className="min-w-0">
               <p className="text-xs font-bold text-gray-900 dark:text-neutral-100 truncate">
-                {currentUser?.name || "Super Admin"}
+                {currentUser?.name || "Belum Masuk"}
               </p>
               <p className="text-[10px] text-gray-500 dark:text-neutral-400 truncate">
-                {currentUser?.roleLabel || "Owner Multi-Cabang"}
+                {currentUser?.roleLabel || "Sesi Tamu"}
               </p>
             </div>
           </div>
@@ -428,7 +467,7 @@ export function Sidebar({
               exit={{ opacity: 0, y: 8, scale: 0.95 }}
               className="absolute bottom-full left-3 right-3 mb-2 rounded-2xl bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 shadow-2xl p-2 z-50 space-y-1 isolate"
             >
-              <div className="px-2 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
+              <div className="px-2 py-1 text-[10px] font-bold text-gray-500 dark:text-neutral-400 uppercase tracking-wider">
                 Ganti Hak Akses / Role:
               </div>
               {DEMO_ACCOUNTS.map((acc) => {
@@ -472,6 +511,37 @@ export function Sidebar({
           )}
         </AnimatePresence>
       </div>
-    </motion.aside>
+    </div>
+  );
+
+  return (
+    <>
+      <aside className="hidden lg:flex h-full shrink-0">
+        {sidebarBody}
+      </aside>
+
+      <AnimatePresence>
+        {mobileOpen && (
+          <div className="lg:hidden fixed inset-0 z-50 flex" role="dialog" aria-modal="true" aria-label="Menu navigasi">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={onCloseMobile}
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            />
+            <motion.aside
+              initial={{ x: -260 }}
+              animate={{ x: 0 }}
+              exit={{ x: -260 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="relative z-10 flex h-full"
+            >
+              {sidebarBody}
+            </motion.aside>
+          </div>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

@@ -76,7 +76,7 @@ export function ProductImageUploadModal({
 
   return (
     <AnimatePresence>
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Upload Foto Produk">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -108,17 +108,19 @@ export function ProductImageUploadModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-neutral-800 cursor-pointer"
+              aria-label="Tutup dialog upload foto"
+              className="p-1.5 rounded-xl text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
-              <X className="size-4" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </div>
 
           <div className="p-5 space-y-4">
             {/* Preview Box */}
-            <div
+            <button
+              type="button"
               onClick={() => inputRef.current?.click()}
-              className="border-2 border-dashed border-gray-200 dark:border-neutral-700 hover:border-gray-400 dark:hover:border-neutral-500 rounded-2xl p-4 text-center cursor-pointer transition-colors bg-gray-50/50 dark:bg-neutral-800/30"
+              className="w-full border-2 border-dashed border-gray-200 dark:border-neutral-700 hover:border-gray-400 dark:hover:border-neutral-500 rounded-2xl p-4 text-center cursor-pointer transition-colors bg-gray-50/50 dark:bg-neutral-800/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               {previewUrl || product.image ? (
                 <img
@@ -144,7 +146,7 @@ export function ProductImageUploadModal({
                 onChange={handleFileChange}
                 className="hidden"
               />
-            </div>
+            </button>
 
             {error && (
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">

@@ -1,5 +1,6 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { MotionConfig } from 'motion/react';
 import { themeStore } from '@/lib/themeStore';
 import { authStore } from '@/lib/authStore';
 
@@ -23,5 +24,9 @@ function RootComponent() {
     return unsub;
   }, []);
 
-  return <Outlet />;
+  return (
+    <MotionConfig reducedMotion="user">
+      <Outlet />
+    </MotionConfig>
+  );
 }

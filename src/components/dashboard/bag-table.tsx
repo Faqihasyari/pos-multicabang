@@ -195,15 +195,17 @@ export function BagTable({
                 setPage(1);
               }}
               placeholder={searchPlaceholder}
-              className="w-full rounded-xl bg-gray-100 py-1.5 pl-8 pr-8 text-xs text-gray-800 outline-none placeholder:text-gray-400 dark:bg-neutral-800/80 dark:text-neutral-200"
+              aria-label={searchPlaceholder}
+              className="w-full rounded-xl bg-gray-100 py-1.5 pl-8 pr-8 text-base sm:text-xs text-gray-800 placeholder:text-gray-500 dark:bg-neutral-800/80 dark:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                aria-label="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-neutral-400 cursor-pointer"
               >
-                <X size={12} />
+                <X size={12} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -211,11 +213,12 @@ export function BagTable({
           {statusOptions.length > 2 && (
             <select
               value={statusFilter}
+              aria-label="Filter status"
               onChange={(e) => {
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 outline-none whitespace-nowrap shrink-0 min-w-[135px] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300"
+              className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-base sm:text-xs font-semibold text-gray-700 whitespace-nowrap shrink-0 min-w-[135px] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               {statusOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -414,16 +417,18 @@ export function BagTable({
             </button>
             <button
               type="button"
-              className="flex h-5 w-5 items-center justify-center rounded-md text-gray-400 hover:bg-gray-100 dark:text-neutral-500 dark:hover:bg-neutral-800"
+              aria-label="Opsi lainnya"
+              className="flex h-5 w-5 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
             >
-              <MoreHorizontal size={13} />
+              <MoreHorizontal size={13} aria-hidden="true" />
             </button>
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="flex h-5 w-5 items-center justify-center rounded-full text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
+              aria-label="Batalkan pilihan"
+              className="flex h-5 w-5 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
             >
-              <X size={13} />
+              <X size={13} aria-hidden="true" />
             </button>
           </motion.div>
         )}

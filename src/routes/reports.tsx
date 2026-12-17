@@ -225,7 +225,7 @@ function ReportsPage() {
                   onClick={() => setOutletFilter("toko-2")}
                   className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                     outletFilter === "toko-2"
-                      ? "bg-emerald-600 text-white dark:bg-emerald-500 dark:text-white shadow-2xs"
+                      ? "bg-emerald-700 text-white dark:bg-emerald-600 dark:text-white shadow-2xs"
                       : "text-gray-600 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
                   }`}
                 >

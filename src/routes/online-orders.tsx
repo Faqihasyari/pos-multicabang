@@ -428,7 +428,7 @@ function OnlineOrdersPage() {
                       href={getWhatsAppUrl(order)}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                      className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
                       title="Kirim notifikasi update status pesanan via WhatsApp"
                     >
                       <MessageCircle className="size-3.5" />
@@ -483,7 +483,7 @@ function OnlineOrdersPage() {
                         type="button"
                         onClick={() => handleUpdateStatus(order.id, 'COMPLETED')}
                         disabled={actionLoading === order.id}
-                        className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                        className="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
                       >
                         <CheckCircle2 className="size-3.5" />
                         <span>Selesaikan Pesanan</span>

@@ -152,15 +152,16 @@ export function FinancialReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-lg cursor-pointer"
+              aria-label="Tutup laporan keuangan"
+              className="p-1.5 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
-              <X className="size-4" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>
 
         {/* Content Area */}
-        <div id="financial-report-print" className="p-5 overflow-y-auto space-y-4">
+        <div id="financial-report-print" className="p-5 overflow-y-auto overscroll-contain space-y-4">
           {loading || !report ? (
             <div className="py-12 text-center text-xs text-zinc-400">Memuat data keuangan...</div>
           ) : (

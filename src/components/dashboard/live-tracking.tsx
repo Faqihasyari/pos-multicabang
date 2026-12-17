@@ -591,14 +591,15 @@ export default function LiveTrackingModule({
                 <button
                   type="button"
                   onClick={() => setActiveShipmentDetail(null)}
-                  className="flex size-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                  aria-label="Tutup detail pengiriman"
+                  className="flex size-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
 
               {/* Dialog Body */}
-              <div className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
+              <div className="px-6 py-5 space-y-5 overflow-y-auto overscroll-contain flex-1">
                 {/* 4-Stage Stepper */}
                 <div className="relative flex items-center justify-between py-1">
                   <div className="absolute left-6 right-6 top-3.5 h-0.5 bg-gray-200 dark:bg-neutral-800 -z-0" />
@@ -790,14 +791,15 @@ export default function LiveTrackingModule({
                 <button
                   type="button"
                   onClick={() => setSelectedForPrint(null)}
-                  className="flex size-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                  aria-label="Tutup pratinjau surat jalan"
+                  className="flex size-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
 
               {/* Printable Body */}
-              <div className="px-6 py-5 overflow-y-auto flex-1">
+              <div className="px-6 py-5 overflow-y-auto overscroll-contain flex-1">
                 <div className="p-6 rounded-lg border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-950 text-xs text-gray-800 dark:text-neutral-200 space-y-4 shadow-2xs">
                   <div className="flex justify-between items-start border-b border-gray-200 pb-3 dark:border-neutral-800">
                     <div>
@@ -922,9 +924,10 @@ export default function LiveTrackingModule({
                 <button
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
-                  className="flex size-7 items-center justify-center rounded-lg text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                  aria-label="Tutup dialog surat jalan"
+                  className="flex size-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
                 >
-                  <X size={16} />
+                  <X size={16} aria-hidden="true" />
                 </button>
               </div>
 

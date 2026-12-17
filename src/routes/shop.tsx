@@ -329,7 +329,7 @@ export function PublicShopPage() {
               <button
                 type="button"
                 onClick={triggerInstall}
-                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer animate-pulse"
+                className="px-3 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer motion-safe:animate-pulse"
                 title="Pasang Aplikasi POS Sembako di Perangkat Anda"
               >
                 <Download className="size-3.5" />
@@ -668,7 +668,7 @@ export function PublicShopPage() {
                           type="button"
                           disabled={p.stock <= 0}
                           onClick={() => handleAddToCart(p)}
-                          className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-xs font-bold transition-all shadow-2xs flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 active:scale-95"
+                          className="px-2.5 sm:px-3 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-xs font-bold transition-colors shadow-2xs flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 enabled:active:scale-[0.96]"
                         >
                           <Plus className="size-3.5 shrink-0" />
                           <span>Keranjang</span>
@@ -704,7 +704,7 @@ export function PublicShopPage() {
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className="px-4 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-all cursor-pointer shrink-0"
+              className="px-4 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-md transition-colors cursor-pointer shrink-0"
             >
               <span>Lihat &amp; Checkout</span>
               <ArrowRight className="size-3.5" />
@@ -716,7 +716,7 @@ export function PublicShopPage() {
       {/* Cart & Checkout Drawer Modal */}
       <AnimatePresence>
         {isCartOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Keranjang Belanja dan Checkout">
             <motion.div
               initial={{ opacity: 0, scale: 0.96, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}

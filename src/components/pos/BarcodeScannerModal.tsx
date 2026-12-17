@@ -70,7 +70,7 @@ export function BarcodeScannerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pemindai Barcode Kasir">
       <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-sm w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col">
         {/* Header */}
         <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/60 dark:bg-zinc-800/40">
@@ -91,9 +91,10 @@ export function BarcodeScannerModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 rounded-lg cursor-pointer"
+            aria-label="Tutup pemindai barcode"
+            className="p-1.5 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
-            <X className="size-4" />
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -109,7 +110,7 @@ export function BarcodeScannerModal({
             />
           ) : (
             <div className="text-center p-4 text-zinc-400 space-y-2">
-              <Barcode className="size-10 mx-auto text-zinc-600 animate-pulse" />
+              <Barcode className="size-10 mx-auto text-zinc-600 motion-safe:animate-pulse" aria-hidden="true" />
               <p className="text-xs">
                 Kamera tidak aktif atau gunakan barcode scanner gun USB (keystroke otomatis).
               </p>

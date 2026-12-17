@@ -474,7 +474,7 @@ function PosPage() {
                 placeholder={`Cari stok barang di ${currentOutletInfo.shortName} (beras, minyak, kecap)...`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-white dark:bg-neutral-900 border border-gray-200/80 dark:border-neutral-800 rounded-xl pl-10 pr-4 py-2.5 text-xs text-gray-900 dark:text-neutral-100 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 font-medium shadow-2xs"
+                className="w-full bg-white dark:bg-neutral-900 border border-gray-200/80 dark:border-neutral-800 rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs text-gray-900 dark:text-neutral-100 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 font-medium shadow-2xs"
               />
             </div>
 
@@ -746,7 +746,7 @@ function PosPage() {
                     value={cashReceived || ''}
                     onChange={(e) => setCashReceived(Number(e.target.value))}
                     placeholder={`Contoh: ${totalAmount}`}
-                    className="w-full bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-xl p-2.5 text-xs text-gray-900 dark:text-neutral-100 font-mono font-bold tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                    className="w-full bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-xl p-2.5 text-base sm:text-xs text-gray-900 dark:text-neutral-100 font-mono font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                   />
                 </div>
 
@@ -775,7 +775,7 @@ function PosPage() {
               type="button"
               disabled={cart.length === 0 || isSubmitting}
               onClick={handleCheckout}
-              className="w-full py-3 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-50 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 font-extrabold text-xs shadow-xs disabled:opacity-40 transition-all cursor-pointer active:scale-[0.99]"
+              className="w-full py-3 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-50 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 font-extrabold text-xs shadow-xs disabled:opacity-40 transition-colors cursor-pointer enabled:active:scale-[0.96]"
             >
               {isSubmitting
                 ? 'Memproses Transaksi...'

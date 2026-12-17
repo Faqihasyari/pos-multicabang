@@ -12,7 +12,7 @@ type Toast = { id: number; message: string };
 
 function ToastStack({ toasts }: { toasts: Toast[] }) {
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+    <div role="status" aria-live="polite" className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
       <AnimatePresence>
         {toasts.map((t) => (
           <motion.div
@@ -43,6 +43,7 @@ export function DashboardLayout({
 }) {
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => authStore.getUser());
   const [darkMode, setDarkMode] = useState(() => themeStore.getTheme() === "dark");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const idRef = useRef(0);
 
@@ -63,14 +64,20 @@ export function DashboardLayout({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="relative flex h-screen w-full overflow-hidden bg-white dark:bg-black font-sans">
-        <Sidebar currentUser={currentUser} onNotify={pushToast} />
+      <div className="relative flex h-dvh w-full overflow-hidden bg-white dark:bg-black font-sans">
+        <Sidebar
+          currentUser={currentUser}
+          onNotify={pushToast}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+        />
 
         <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar
             title={title}
             currentUser={currentUser}
             onNotify={pushToast}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
             actions={actions}
           />
 
