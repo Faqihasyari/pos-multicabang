@@ -81,7 +81,7 @@ function LoginPage() {
         <div className="mt-6 bg-white dark:bg-zinc-900 py-8 px-6 shadow-xs border border-zinc-200/80 dark:border-zinc-800 rounded-3xl space-y-6">
           {isDemoLoginEnabled() && DEMO_ACCOUNTS.length > 0 && (
             <>
-              {/* Quick 1-Click Auto Fill Selector (Dev Only) */}
+              {/* Quick 1-Click Auto Fill Selector */}
               <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
@@ -183,6 +183,8 @@ function LoginPage() {
                 <Mail className="size-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="email"
+                  name="email"
+                  autoComplete="username"
                   required
                   placeholder="nama@pos.id"
                   value={email}
@@ -200,6 +202,8 @@ function LoginPage() {
                 <Lock className="size-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  autoComplete="current-password"
                   required
                   placeholder="••••••••"
                   value={password}
