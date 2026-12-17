@@ -35,6 +35,7 @@ import { isSwaggerEnabled, buildOpenApiSpec, renderSwaggerHtml } from './openapi
 import {
   isS3Configured,
   validateProductImageFile,
+  validateImageMagicBytes,
   buildProductImageKey,
   uploadProductImage,
   getProductImageObject,
@@ -45,19 +46,52 @@ import {
 
 export const app = new Hono<{ Variables: { user: SessionUser } }>().basePath('/api');
 
-const allowedOrigins = (process.env.CORS_ORIGIN || '*')
-  .split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+export function resolveCorsOrigin(
+  origin: string | undefined,
+  corsEnv = process.env.CORS_ORIGIN,
+  nodeEnv = process.env.NODE_ENV
+): string | null {
+  const raw = (corsEnv || '').trim();
+  const isProd = nodeEnv === 'production';
+
+  if (isProd) {
+    if (!raw || raw === '*') return null; // Fail-closed in production
+    const allowed = raw
+      .split(',')
+      .map((o) => o.trim())
+      .filter((o) => o && o !== '*');
+    if (origin && allowed.includes(origin)) return origin;
+    return null;
+  }
+
+  if (!raw || raw === '*') {
+    return origin || '*';
+  }
+  const allowed = raw
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (origin && allowed.includes(origin)) return origin;
+  return null;
+}
+
+app.use('*', async (c, next) => {
+  await next();
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  c.header('X-Frame-Options', 'DENY');
+  if (!c.req.path.endsWith('/docs')) {
+    c.header(
+      'Content-Security-Policy',
+      "default-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'self'"
+    );
+  }
+});
 
 app.use(
   '*',
   cors({
-    origin: (origin) => {
-      if (allowedOrigins.includes('*')) return '*';
-      if (origin && allowedOrigins.includes(origin)) return origin;
-      return allowedOrigins[0] || '*';
-    },
+    origin: (origin) => resolveCorsOrigin(origin) ?? '',
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
@@ -224,6 +258,10 @@ app.post('/products/upload-image', requireAuth, requireRoles('OWNER', 'WAREHOUSE
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  const magicCheck = validateImageMagicBytes(buffer, validation.ext);
+  if (!magicCheck.valid) {
+    return c.json({ success: false, error: magicCheck.error }, 400);
+  }
   const key = buildProductImageKey(productId || file.name.replace(/\.[^.]+$/, ''), validation.ext);
 
   try {
@@ -1102,7 +1140,31 @@ app.get('/online-orders/:id/reorder', (c) => {
   });
 });
 
+const ONLINE_ORDER_MAX_ATTEMPTS = 15;
+const ONLINE_ORDER_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
 app.post('/online-orders', async (c) => {
+  const clientIp =
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    c.req.header('x-real-ip') ||
+    'unknown';
+  const rateCheck = checkRateLimit(
+    `online-order:${clientIp}`,
+    ONLINE_ORDER_MAX_ATTEMPTS,
+    ONLINE_ORDER_WINDOW_MS,
+    true
+  );
+  if (!rateCheck.allowed) {
+    c.header('Retry-After', String(rateCheck.retryAfterSeconds));
+    return c.json(
+      {
+        success: false,
+        error: 'Terlalu banyak permintaan pesanan dalam waktu singkat. Silakan coba beberapa menit lagi.',
+      },
+      429
+    );
+  }
+
   const rawBody = await c.req.json().catch(() => null);
   const parsed = onlineOrderSchema.safeParse(rawBody);
   if (!parsed.success) {
