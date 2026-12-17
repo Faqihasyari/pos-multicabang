@@ -10,8 +10,9 @@ import {
   onlineOrders,
   onlineOrderItems,
   stockOpnameLogs,
+  users,
 } from './schema.js';
-import { sql } from 'drizzle-orm';
+import { sql, eq } from 'drizzle-orm';
 
 export class DbService {
   static async testConnection(): Promise<boolean> {
@@ -21,6 +22,20 @@ export class DbService {
       return true;
     } catch {
       return false;
+    }
+  }
+
+  static async getUserByEmail(email: string) {
+    try {
+      if (!process.env.DATABASE_URL) return null;
+      const rows = await db
+        .select()
+        .from(users)
+        .where(eq(users.email, email.trim().toLowerCase()))
+        .limit(1);
+      return rows[0] || null;
+    } catch {
+      return null;
     }
   }
 

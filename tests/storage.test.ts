@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'bun:test';
 import app from '../src/server/app';
+import { loginAs, authHeaders } from './helpers/authHelper';
 import {
   S3_ENDPOINT,
   S3_BUCKET,
@@ -52,7 +53,10 @@ describe('S3 Product Image Storage Configuration & Validation', () => {
     delete process.env.SECRET_KEY;
     expect(isS3Configured()).toBe(false);
 
-    const statusRes = await app.request('/api/products/storage/status');
+    const ownerCookie = await loginAs('owner@pos.id');
+    const statusRes = await app.request('/api/products/storage/status', {
+      headers: authHeaders(ownerCookie),
+    });
     expect(statusRes.status).toBe(200);
     const statusData = await statusRes.json();
     expect(statusData.endpoint).toBe('https://s3.dahono.com');
@@ -62,6 +66,7 @@ describe('S3 Product Image Storage Configuration & Validation', () => {
     form.append('file', new File([new Uint8Array([1, 2, 3])], 'test.png', { type: 'image/png' }));
     const uploadRes = await app.request('/api/products/upload-image', {
       method: 'POST',
+      headers: authHeaders(ownerCookie),
       body: form,
     });
     expect(uploadRes.status).toBe(503);

@@ -2,6 +2,17 @@ import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { DbService } from '../db/service.js';
 import {
+  type SessionUser,
+  authenticateUser,
+  signSessionToken,
+  setSessionCookie,
+  clearSessionCookie,
+  getSessionUser,
+  requireAuth,
+  requireRoles,
+  canAccessOutlet,
+} from './auth.js';
+import {
   INITIAL_OUTLETS,
   INITIAL_PRODUCTS,
   INITIAL_INVENTORY,
@@ -22,7 +33,7 @@ import {
   PRODUCT_IMAGE_PREFIX,
 } from './storage.js';
 
-export const app = new Hono().basePath('/api');
+export const app = new Hono<{ Variables: { user: SessionUser } }>().basePath('/api');
 
 const allowedOrigins = (process.env.CORS_ORIGIN || '*')
   .split(',')
@@ -39,6 +50,7 @@ app.use(
     },
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
+    credentials: true,
   })
 );
 
@@ -57,6 +69,39 @@ app.get('/health', (c) => {
     system: 'POS & Multi-Outlet Inventory API',
     timestamp: new Date().toISOString(),
   });
+});
+
+// 0. Authentication & Session Management (HttpOnly Cookie)
+app.post('/auth/login', async (c) => {
+  const body = await c.req.json().catch(() => ({}));
+  const email = typeof body.email === 'string' ? body.email.trim() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+
+  if (!email || !password) {
+    return c.json({ success: false, error: 'Email dan password wajib diisi' }, 400);
+  }
+
+  const user = await authenticateUser(email, password);
+  if (!user) {
+    return c.json({ success: false, error: 'Email atau password salah' }, 401);
+  }
+
+  const token = signSessionToken(user);
+  setSessionCookie(c, token);
+  return c.json({ success: true, user });
+});
+
+app.post('/auth/logout', (c) => {
+  clearSessionCookie(c);
+  return c.json({ success: true });
+});
+
+app.get('/auth/me', (c) => {
+  const user = getSessionUser(c);
+  if (!user) {
+    return c.json({ success: false, error: 'Unauthorized' }, 401);
+  }
+  return c.json({ success: true, user });
 });
 
 // OpenAPI / Swagger Docs (Gated by ENABLE_SWAGGER; returns 404 in production by default)
@@ -113,7 +158,7 @@ app.get('/products', (c) => {
 });
 
 // 2.1. Product Image Upload & Proxy via S3-Compatible Storage (Proposal F-03)
-app.get('/products/storage/status', (c) => {
+app.get('/products/storage/status', requireAuth, (c) => {
   return c.json({
     configured: isS3Configured(),
     endpoint: S3_ENDPOINT,
@@ -122,7 +167,7 @@ app.get('/products/storage/status', (c) => {
   });
 });
 
-app.post('/products/upload-image', async (c) => {
+app.post('/products/upload-image', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   if (!isS3Configured()) {
     return c.json(
       {
@@ -210,7 +255,7 @@ app.get('/products/image', async (c) => {
 });
 
 // 3. Multi-Outlet Stock Monitoring & Alerts
-app.get('/inventory/monitoring', (c) => {
+app.get('/inventory/monitoring', requireAuth, (c) => {
   const result = PRODUCTS.map((prod) => {
     const inv = INVENTORY[prod.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
     return {
@@ -258,20 +303,30 @@ let STOCK_OPNAME_LOGS: StockOpnameRecord[] = [
   },
 ];
 
-app.get('/inventory/stock-opname/audit', (c) => {
+app.get('/inventory/stock-opname/audit', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
+  if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke audit outlet ini' }, 403);
+  }
   let result = [...STOCK_OPNAME_LOGS];
-  if (outletId && outletId !== 'ALL') {
+  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
+    result = result.filter((r) => r.outletId === user.outletId);
+  } else if (outletId && outletId !== 'ALL') {
     result = result.filter((r) => r.outletId === outletId);
   }
   return c.json(result);
 });
 
-app.post('/inventory/stock-opname', async (c) => {
+app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const body = await c.req.json();
   const { outletId, productId, actualStock, reason, adjustedBy } = body;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
+  if (!canAccessOutlet(user, targetOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Anda tidak memiliki akses ke outlet ini' }, 403);
+  }
   const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
   const prod = PRODUCTS.find((p) => p.id === productId);
 
@@ -329,11 +384,15 @@ app.post('/inventory/stock-opname', async (c) => {
 });
 
 // 4. POS Checkout
-app.post('/pos/checkout', async (c) => {
+app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const body = await c.req.json();
   const { outletId, items, paymentMethod, cashReceived } = body;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
+  if (!canAccessOutlet(user, targetOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Kasir hanya boleh memproses transaksi di outlet penempatannya' }, 403);
+  }
   const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
   if (!items || !Array.isArray(items) || items.length === 0) {
@@ -416,17 +475,27 @@ app.post('/pos/checkout', async (c) => {
 });
 
 // 4.0b. POS Order History & Void / Return (Proposal F-13)
-app.get('/pos/orders', (c) => {
+app.get('/pos/orders', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
-  const results = outletId && outletId !== 'ALL' ? ORDERS.filter((o) => o.outletId === outletId) : [...ORDERS];
+  if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke riwayat outlet ini' }, 403);
+  }
+  let results = [...ORDERS];
+  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
+    results = results.filter((o) => o.outletId === user.outletId);
+  } else if (outletId && outletId !== 'ALL') {
+    results = results.filter((o) => o.outletId === outletId);
+  }
   return c.json(results);
 });
 
-app.post('/pos/orders/:id/void', async (c) => {
+app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const id = c.req.param('id');
   const body = await c.req.json();
   const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-  const voidedBy = typeof body.voidedBy === 'string' && body.voidedBy.trim() ? body.voidedBy.trim() : 'Kasir';
+  const voidedBy = typeof body.voidedBy === 'string' && body.voidedBy.trim() ? body.voidedBy.trim() : user.name;
 
   if (!reason) {
     return c.json({ success: false, error: 'Alasan pembatalan/retur wajib diisi (Proposal F-13)' }, 400);
@@ -435,6 +504,9 @@ app.post('/pos/orders/:id/void', async (c) => {
   const order = ORDERS.find((o) => o.id === id);
   if (!order) {
     return c.json({ success: false, error: 'Transaksi POS tidak ditemukan' }, 404);
+  }
+  if (!canAccessOutlet(user, order.outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses void untuk outlet ini' }, 403);
   }
   if (order.status === 'VOIDED') {
     return c.json({ success: false, error: 'Transaksi ini sudah pernah dibatalkan / diretur sebelumnya' }, 400);
@@ -486,11 +558,15 @@ interface MidtransTx {
 const MIDTRANS_TRANSACTIONS: Record<string, MidtransTx> = {};
 const PROCESSED_WEBHOOK_IDS = new Set<string>();
 
-app.post('/pos/midtrans/charge', async (c) => {
+app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const body = await c.req.json();
   const { outletId, items, cashierName } = body;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
+  if (!canAccessOutlet(user, targetOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke outlet ini' }, 403);
+  }
   const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
   if (!items || !Array.isArray(items) || items.length === 0) {
@@ -637,17 +713,28 @@ app.post('/pos/midtrans/webhook', async (c) => {
   return c.json({ success: true, status: tx.status });
 });
 
-app.get('/pos/midtrans/status/:orderId', (c) => {
-  const orderId = c.req.param('orderId');
+app.get('/pos/midtrans/status/:orderId', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
+  const orderId = c.req.param('orderId') || '';
   const tx = MIDTRANS_TRANSACTIONS[orderId];
   if (!tx) return c.json({ error: 'Transaksi tidak ditemukan' }, 404);
+  if (!canAccessOutlet(user, tx.outletId)) {
+    return c.json({ error: 'Forbidden' }, 403);
+  }
   return c.json({ orderId, status: tx.status, grossAmount: tx.grossAmount });
 });
 
 // 5. Stock Transfers (Request, Dispatch, Receive)
-app.get('/transfers', (c) => c.json(TRANSFERS));
+app.get('/transfers', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
+  if (user.role === 'OWNER' || user.outletId === 'ALL') {
+    return c.json(TRANSFERS);
+  }
+  return c.json(TRANSFERS.filter((t) => t.fromOutletId === user.outletId || t.toOutletId === user.outletId));
+});
 
-app.post('/transfers/request', async (c) => {
+app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const body = await c.req.json();
   const rawItems = Array.isArray(body.items) ? body.items : [body];
   if (rawItems.length === 0) {
@@ -667,6 +754,9 @@ app.post('/transfers/request', async (c) => {
 
   const fromOutletId = body.fromOutletId || 'toko-1';
   const toOutletId = body.toOutletId || (fromOutletId === 'toko-1' ? 'toko-2' : 'toko-1');
+  if (!canAccessOutlet(user, fromOutletId) && !canAccessOutlet(user, toOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Anda tidak memiliki akses ke outlet mutasi ini' }, 403);
+  }
   const type = body.type || (fromOutletId === 'toko-1' ? 'RESTOCK' : 'RETURN');
 
   const newTransfer = {
@@ -701,11 +791,15 @@ app.post('/transfers/request', async (c) => {
   return c.json({ success: true, transfer: newTransfer });
 });
 
-app.post('/transfers/:id/dispatch', async (c) => {
+app.post('/transfers/:id/dispatch', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const id = c.req.param('id');
   const body = await c.req.json().catch(() => ({}));
   const transfer = TRANSFERS.find((t) => t.id === id);
   if (!transfer) return c.json({ error: 'Transfer not found' }, 404);
+  if (!canAccessOutlet(user, transfer.fromOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Hanya outlet pengirim atau Owner yang dapat mengirim barang' }, 403);
+  }
 
   // Deduct from source outlet (fromOutletId)
   transfer.items.forEach((item: any) => {
@@ -731,11 +825,15 @@ app.post('/transfers/:id/dispatch', async (c) => {
   return c.json({ success: true, transfer });
 });
 
-app.post('/transfers/:id/receive', async (c) => {
+app.post('/transfers/:id/receive', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const id = c.req.param('id');
   const body = await c.req.json().catch(() => ({}));
   const transfer = TRANSFERS.find((t) => t.id === id);
   if (!transfer) return c.json({ error: 'Transfer not found' }, 404);
+  if (!canAccessOutlet(user, transfer.toOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Hanya outlet penerima atau Owner yang dapat konfirmasi penerimaan' }, 403);
+  }
 
   // Add to destination outlet (toOutletId)
   transfer.items.forEach((item: any) => {
@@ -802,13 +900,57 @@ const normalizePhone = (raw: string) => {
   return digits;
 };
 
-app.get('/online-orders', (c) => {
+const maskCustomerName = (name: string): string => {
+  return name
+    .trim()
+    .split(/\s+/)
+    .map((part) => (part.length <= 1 ? part : `${part[0]}${'*'.repeat(Math.min(part.length - 1, 3))}`))
+    .join(' ');
+};
+
+// Public customer order lookup by phone — omits PII (deliveryAddress, customerPhone, notes)
+app.get('/online-orders/customer-lookup', (c) => {
+  const phone = c.req.query('phone')?.trim() || '';
+  const queryNorm = normalizePhone(phone);
+  if (queryNorm.length < 6) {
+    return c.json({ success: false, error: 'Masukkan minimal 6 digit nomor WhatsApp/telepon' }, 400);
+  }
+
+  const results = ONLINE_ORDERS.filter((o) => {
+    const orderNorm = normalizePhone(o.customerPhone || '');
+    return orderNorm.length >= 6 && (orderNorm.includes(queryNorm) || queryNorm.includes(orderNorm));
+  }).map((o) => ({
+    id: o.id,
+    outletId: o.outletId,
+    customerName: maskCustomerName(o.customerName || 'Pelanggan'),
+    customerPhone: '',
+    fulfillmentType: o.fulfillmentType,
+    deliveryAddress: null,
+    status: o.status,
+    subtotal: o.subtotal,
+    deliveryFee: o.deliveryFee,
+    totalAmount: o.totalAmount,
+    items: o.items,
+    createdAt: o.createdAt,
+  }));
+
+  return c.json(results);
+});
+
+app.get('/online-orders', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   const status = c.req.query('status');
   const phone = c.req.query('phone');
 
+  if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke pesanan outlet ini' }, 403);
+  }
+
   let results = [...ONLINE_ORDERS];
-  if (outletId && outletId !== 'ALL') {
+  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
+    results = results.filter((o) => o.outletId === user.outletId);
+  } else if (outletId && outletId !== 'ALL') {
     results = results.filter((o) => o.outletId === outletId);
   }
   if (status && status !== 'ALL') {
@@ -824,10 +966,17 @@ app.get('/online-orders', (c) => {
   return c.json(results);
 });
 
-app.get('/online-orders/pending-count', (c) => {
+app.get('/online-orders/pending-count', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
+  if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke outlet ini' }, 403);
+  }
+
   let pending = ONLINE_ORDERS.filter((o) => o.status === 'PENDING');
-  if (outletId && outletId !== 'ALL') {
+  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
+    pending = pending.filter((o) => o.outletId === user.outletId);
+  } else if (outletId && outletId !== 'ALL') {
     pending = pending.filter((o) => o.outletId === outletId);
   }
   const latest = pending[0]
@@ -1002,7 +1151,8 @@ app.post('/online-orders', async (c) => {
   return c.json({ success: true, order: newOrder });
 });
 
-app.patch('/online-orders/:id/status', async (c) => {
+app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHIER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
   const id = c.req.param('id');
   const body = await c.req.json();
   const newStatus = body.status;
@@ -1010,6 +1160,9 @@ app.patch('/online-orders/:id/status', async (c) => {
   const order = ONLINE_ORDERS.find((o) => o.id === id);
   if (!order) {
     return c.json({ success: false, error: 'Pesanan online tidak ditemukan' }, 404);
+  }
+  if (!canAccessOutlet(user, order.outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses mengubah pesanan outlet ini' }, 403);
   }
 
   const previousStatus = order.status;
@@ -1050,7 +1203,7 @@ app.patch('/online-orders/:id/status', async (c) => {
 });
 
 // 7. Analytics & Performance Dashboard
-app.get('/analytics/dashboard', (c) => {
+app.get('/analytics/dashboard', requireAuth, (c) => {
   // Base Inventory Calculations
   const totalToko1Stock = Object.values(INVENTORY).reduce((acc, curr) => acc + curr.t1Stock, 0);
   const totalToko2Stock = Object.values(INVENTORY).reduce((acc, curr) => acc + curr.t2Stock, 0);
@@ -1145,13 +1298,23 @@ app.get('/analytics/dashboard', (c) => {
 });
 
 // 8. Financial Report & Profit/Loss Analysis
-app.get('/reports/financial', (c) => {
-  const outletId = c.req.query('outletId') || 'ALL';
+app.get('/reports/financial', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
+  const requestedOutlet = c.req.query('outletId');
+  const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
+  if (!canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
+  }
   return c.json(buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId));
 });
 
-app.get('/analytics/financial-report', (c) => {
-  const outletId = c.req.query('outletId') || 'ALL';
+app.get('/analytics/financial-report', requireAuth, (c) => {
+  const user = c.get('user') as SessionUser;
+  const requestedOutlet = c.req.query('outletId');
+  const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
+  if (!canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
+  }
   return c.json(buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId));
 });
 

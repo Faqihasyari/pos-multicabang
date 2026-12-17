@@ -1,7 +1,17 @@
-import { describe, it, expect } from 'bun:test';
+import { describe, it, expect, beforeAll } from 'bun:test';
 import app, { _testing } from '../src/server/app';
+import { loginAs, authHeaders } from './helpers/authHelper';
 
 describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Cabang', () => {
+  let ownerCookie = '';
+  beforeAll(async () => {
+    ownerCookie = await loginAs('owner@pos.id');
+  });
+  const req = (path: string, init?: RequestInit) =>
+    app.request(path, {
+      ...init,
+      headers: authHeaders(ownerCookie, (init?.headers as Record<string, string>) || {}),
+    });
   describe('E2E Flow 1: POS Cash Checkout -> Stock Deduction -> Void/Return -> Financial Report Exclusion', () => {
     it('should execute full cash checkout, verify receipt & stock, void with reason, and restore stock atomically', async () => {
       const productId = 'p-1';
@@ -9,12 +19,12 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       const initialT2 = _testing.getInventory()[productId].t2Stock;
 
       // 1. Report baseline before transaction
-      const repBeforeRes = await app.request('/api/analytics/financial-report?outletId=toko-1');
+      const repBeforeRes = await req('/api/analytics/financial-report?outletId=toko-1');
       expect(repBeforeRes.status).toBe(200);
       const repBefore = await repBeforeRes.json();
 
       // 2. Cashier executes Cash Checkout at Toko 1 (2 units x Rp76.000 = Rp152.000, cash Rp200.000 -> change Rp48.000)
-      const checkoutRes = await app.request('/api/pos/checkout', {
+      const checkoutRes = await req('/api/pos/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -36,16 +46,16 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2);
 
       // 4. Verify order appears in POS order history & increases Toko 1 financial report revenue
-      const historyRes = await app.request('/api/pos/orders?outletId=toko-1');
+      const historyRes = await req('/api/pos/orders?outletId=toko-1');
       expect(historyRes.status).toBe(200);
       const history = await historyRes.json();
       expect(history.some((o: any) => o.id === checkoutData.order.id)).toBe(true);
 
-      const repAfterCheckout = await (await app.request('/api/analytics/financial-report?outletId=toko-1')).json();
+      const repAfterCheckout = await (await req('/api/analytics/financial-report?outletId=toko-1')).json();
       expect(repAfterCheckout.totalRevenue).toBe(repBefore.totalRevenue + 152000);
 
       // 5. Cashier voids/returns the transaction with mandatory audit reason (F-13)
-      const voidRes = await app.request(`/api/pos/orders/${checkoutData.order.id}/void`, {
+      const voidRes = await req(`/api/pos/orders/${checkoutData.order.id}/void`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -60,7 +70,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
 
       // 6. Verify stock is atomically restored and revenue returns to baseline
       expect(_testing.getInventory()[productId].t1Stock).toBe(initialT1);
-      const repAfterVoid = await (await app.request('/api/analytics/financial-report?outletId=toko-1')).json();
+      const repAfterVoid = await (await req('/api/analytics/financial-report?outletId=toko-1')).json();
       expect(repAfterVoid.totalRevenue).toBe(repBefore.totalRevenue);
     });
   });
@@ -71,7 +81,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       const initialT2 = _testing.getInventory()[productId].t2Stock;
 
       // 1. Create Midtrans QRIS Sandbox charge at Toko 2
-      const chargeRes = await app.request('/api/pos/midtrans/charge', {
+      const chargeRes = await req('/api/pos/midtrans/charge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -91,7 +101,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2);
 
       // 3. Check polling status endpoint while pending
-      const pendingStatus = await (await app.request(`/api/pos/midtrans/status/${chargeData.orderId}`)).json();
+      const pendingStatus = await (await req(`/api/pos/midtrans/status/${chargeData.orderId}`)).json();
       expect(pendingStatus.status).toBe('pending');
 
       // 4. Simulate Midtrans settlement webhook callback
@@ -103,7 +113,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
         signature_key: 'sandbox-valid-sig',
       };
 
-      const settleRes = await app.request('/api/pos/midtrans/webhook', {
+      const settleRes = await req('/api/pos/midtrans/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(webhookPayload),
@@ -118,7 +128,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2 - 2);
 
       // 6. Replay exact same webhook (idempotency guard) -> stock must NOT deduct again
-      const replayRes = await app.request('/api/pos/midtrans/webhook', {
+      const replayRes = await req('/api/pos/midtrans/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(webhookPayload),
@@ -129,7 +139,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2 - 2);
 
       // 7. Status endpoint reflects settlement
-      const finalStatus = await (await app.request(`/api/pos/midtrans/status/${chargeData.orderId}`)).json();
+      const finalStatus = await (await req(`/api/pos/midtrans/status/${chargeData.orderId}`)).json();
       expect(finalStatus.status).toBe('settlement');
 
       // Restore stock for test isolation
@@ -144,7 +154,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       const customerPhone = '081288001122';
 
       // 1. Customer places DELIVERY order for 1 unit (Rp36.500 -> >= 30k, < 50k -> Rp5.000 shipping fee = Rp41.500)
-      const createRes = await app.request('/api/online-orders', {
+      const createRes = await req('/api/online-orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -168,14 +178,14 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t1Stock).toBe(initialT1);
 
       // 2. Cashier receives live pending-count alert for Toko 1
-      const alertRes = await app.request('/api/online-orders/pending-count?outletId=toko-1');
+      const alertRes = await req('/api/online-orders/pending-count?outletId=toko-1');
       expect(alertRes.status).toBe(200);
       const alertData = await alertRes.json();
       expect(alertData.pendingCount).toBeGreaterThanOrEqual(1);
       expect(alertData.latestOrder.id).toBe(created.order.id);
 
       // 3. Cashier moves order PENDING -> PROCESSING (stock deducted atomically)
-      const procRes = await app.request(`/api/online-orders/${created.order.id}/status`, {
+      const procRes = await req(`/api/online-orders/${created.order.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'PROCESSING' }),
@@ -184,13 +194,13 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t1Stock).toBe(initialT1 - 1);
 
       // 4. Customer looks up order history via normalized +62 phone format (F-22)
-      const lookupRes = await app.request('/api/online-orders?phone=6281288001122');
+      const lookupRes = await req('/api/online-orders?phone=6281288001122');
       expect(lookupRes.status).toBe(200);
       const lookupList = await lookupRes.json();
       expect(lookupList.some((o: any) => o.id === created.order.id && o.status === 'PROCESSING')).toBe(true);
 
       // 5. Customer triggers 1-click Re-Order validation (F-22)
-      const reorderRes = await app.request(`/api/online-orders/${created.order.id}/reorder`);
+      const reorderRes = await req(`/api/online-orders/${created.order.id}/reorder`);
       expect(reorderRes.status).toBe(200);
       const reorderData = await reorderRes.json();
       expect(reorderData.success).toBe(true);
@@ -199,7 +209,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(reorderData.items[0].currentUnitPrice).toBe(36500);
 
       // 6. Cancel order after PROCESSING -> verify atomic rollback
-      const cancelRes = await app.request(`/api/online-orders/${created.order.id}/status`, {
+      const cancelRes = await req(`/api/online-orders/${created.order.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'CANCELLED' }),
@@ -216,7 +226,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       const initialT2 = _testing.getInventory()[productId].t2Stock;
 
       // 1. Stage 1: Toko 2 requests 5 units from Toko 1 (stocks untouched)
-      const reqRes = await app.request('/api/transfers/request', {
+      const reqRes = await req('/api/transfers/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -232,7 +242,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2);
 
       // 2. Stage 2: Warehouse dispatches 5 units (Toko 1 deducted, Toko 2 still untouched)
-      const dispRes = await app.request(`/api/transfers/${transferId}/dispatch`, {
+      const dispRes = await req(`/api/transfers/${transferId}/dispatch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ courierName: 'Kurir E2E', dispatchedBy: 'Rian Kurniawan' }),
@@ -242,7 +252,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2);
 
       // 3. Stage 3: Branch Staff confirms goods receipt (Toko 2 credited +5)
-      const recRes = await app.request(`/api/transfers/${transferId}/receive`, {
+      const recRes = await req(`/api/transfers/${transferId}/receive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ receivedBy: 'Agus Setiawan' }),
@@ -251,7 +261,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(_testing.getInventory()[productId].t2Stock).toBe(initialT2 + 5);
 
       // 4. Physical Stock Opname at Toko 2 (-1 damaged pack) with mandatory reason
-      const opnameRes = await app.request('/api/inventory/stock-opname', {
+      const opnameRes = await req('/api/inventory/stock-opname', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -274,7 +284,7 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
 
   describe('E2E Flow 5: Separated Per-Store Dashboard KPI Consistency', () => {
     it('should return consistent HQ, Toko 1, and Toko 2 metrics from /api/analytics/dashboard', async () => {
-      const res = await app.request('/api/analytics/dashboard');
+      const res = await req('/api/analytics/dashboard');
       expect(res.status).toBe(200);
       const data = await res.json();
 

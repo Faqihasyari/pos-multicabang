@@ -1,7 +1,12 @@
-import { describe, it, expect, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeAll, beforeEach } from 'bun:test';
 import app, { _testing } from '../src/server/app';
+import { loginAs, authHeaders } from './helpers/authHelper';
 
 describe('Inventory Stock Opname & Audit Logging Test Suite (Proposal F-08 & F-09)', () => {
+  let ownerCookie = '';
+  beforeAll(async () => {
+    ownerCookie = await loginAs('owner@pos.id');
+  });
   beforeEach(() => {
     // Reset baseline stock for predictable assertions
     _testing.setStock('p-1', 85, 10);
@@ -12,7 +17,7 @@ describe('Inventory Stock Opname & Audit Logging Test Suite (Proposal F-08 & F-0
     // Toko 2 has 10 units of p-1. Physical count reveals only 8 units (difference -2).
     const res = await app.request('/api/inventory/stock-opname', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         productId: 'p-1',
@@ -38,7 +43,7 @@ describe('Inventory Stock Opname & Audit Logging Test Suite (Proposal F-08 & F-0
   it('should reject stock opname if reason is not provided (Business Rule 11)', async () => {
     const res = await app.request('/api/inventory/stock-opname', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         productId: 'p-1',
@@ -54,7 +59,9 @@ describe('Inventory Stock Opname & Audit Logging Test Suite (Proposal F-08 & F-0
   });
 
   it('should return opname history audit log', async () => {
-    const auditRes = await app.request('/api/inventory/stock-opname/audit?outletId=toko-2');
+    const auditRes = await app.request('/api/inventory/stock-opname/audit?outletId=toko-2', {
+      headers: authHeaders(ownerCookie),
+    });
     expect(auditRes.status).toBe(200);
     const auditList = await auditRes.json();
     expect(Array.isArray(auditList)).toBe(true);

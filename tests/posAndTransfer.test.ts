@@ -1,7 +1,17 @@
-import { describe, it, expect, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeAll, beforeEach } from 'bun:test';
 import app, { _testing } from '../src/server/app';
+import { loginAs, authHeaders } from './helpers/authHelper';
 
 describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
+  let ownerCookie = '';
+  beforeAll(async () => {
+    ownerCookie = await loginAs('owner@pos.id');
+  });
+  const req = (path: string, init?: RequestInit) =>
+    app.request(path, {
+      ...init,
+      headers: authHeaders(ownerCookie, (init?.headers as Record<string, string>) || {}),
+    });
   beforeEach(() => {
     // Reset baseline stock for predictable test assertions
     _testing.setStock('p-1', 85, 4);  // Beras Pandan Wangi (minAlert: 6 -> Toko 2 Low!)
@@ -11,14 +21,14 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
 
   describe('Group 1: Outlets & Catalog Isolation', () => {
     it('should return healthy status', async () => {
-      const res = await app.request('/api/health');
+      const res = await req('/api/health');
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.status).toBe('healthy');
     });
 
     it('should return 2 distinct outlets with warehouse and branch designations', async () => {
-      const res = await app.request('/api/outlets');
+      const res = await req('/api/outlets');
       expect(res.status).toBe(200);
       const outlets = await res.json();
       expect(outlets.length).toBe(2);
@@ -31,12 +41,12 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
     });
 
     it('should return outlet-isolated stock on /api/products query', async () => {
-      const resT1 = await app.request('/api/products?outletId=toko-1&q=Beras');
+      const resT1 = await req('/api/products?outletId=toko-1&q=Beras');
       const dataT1 = await resT1.json();
       expect(dataT1.length).toBeGreaterThan(0);
       expect(dataT1[0].stock).toBe(85); // Toko 1 warehouse stock
 
-      const resT2 = await app.request('/api/products?outletId=toko-2&q=Beras');
+      const resT2 = await req('/api/products?outletId=toko-2&q=Beras');
       const dataT2 = await resT2.json();
       expect(dataT2[0].stock).toBe(4); // Toko 2 satellite branch stock
       expect(dataT2[0].isLow).toBe(true); // 4 <= minAlert(6)
@@ -49,7 +59,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const t1Before = invBefore.t1Stock; // 95
       const t2Before = invBefore.t2Stock; // 18
 
-      const checkoutRes = await app.request('/api/pos/checkout', {
+      const checkoutRes = await req('/api/pos/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -79,7 +89,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(invBefore.t2Stock).toBe(4);
 
       // Attempt to purchase 10 units at Toko 2 when only 4 are available
-      const overOrderRes = await app.request('/api/pos/checkout', {
+      const overOrderRes = await req('/api/pos/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -103,7 +113,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const invBefore = _testing.getInventory()['p-3'];
       const t2Before = invBefore.t2Stock; // 18
 
-      const chargeRes = await app.request('/api/pos/midtrans/charge', {
+      const chargeRes = await req('/api/pos/midtrans/charge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -130,7 +140,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const t2Before = invBefore.t2Stock;
 
       // 1. Create charge
-      const chargeRes = await app.request('/api/pos/midtrans/charge', {
+      const chargeRes = await req('/api/pos/midtrans/charge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -142,7 +152,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const orderId = (await chargeRes.json()).orderId;
 
       // 2. Midtrans Webhook Callback (settlement)
-      const webhookRes = await app.request('/api/pos/midtrans/webhook', {
+      const webhookRes = await req('/api/pos/midtrans/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -163,7 +173,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(_testing.getInventory()['p-3'].t2Stock).toBe(t2Before - 2);
 
       // 3. Idempotency test: duplicate webhook must NOT deduct stock a second time!
-      const duplicateRes = await app.request('/api/pos/midtrans/webhook', {
+      const duplicateRes = await req('/api/pos/midtrans/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -188,7 +198,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const t2Before = invBefore.t2Stock;
 
       // 1. Create charge
-      const chargeRes = await app.request('/api/pos/midtrans/charge', {
+      const chargeRes = await req('/api/pos/midtrans/charge', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -199,7 +209,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const orderId = (await chargeRes.json()).orderId;
 
       // 2. Webhook Callback (expire)
-      const webhookRes = await app.request('/api/pos/midtrans/webhook', {
+      const webhookRes = await req('/api/pos/midtrans/webhook', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -222,7 +232,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const t1Before = _testing.getInventory()['p-1'].t1Stock;
 
       // 1. Create a POS cash order at toko-1 for 2 units of p-1
-      const checkoutRes = await app.request('/api/pos/checkout', {
+      const checkoutRes = await req('/api/pos/checkout', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -238,7 +248,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(_testing.getInventory()['p-1'].t1Stock).toBe(t1Before - 2);
 
       // 2. Reject void without reason
-      const rejectRes = await app.request(`/api/pos/orders/${orderId}/void`, {
+      const rejectRes = await req(`/api/pos/orders/${orderId}/void`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: '' }),
@@ -246,7 +256,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(rejectRes.status).toBe(400);
 
       // 3. Void with valid reason -> stock rolled back atomically
-      const voidRes = await app.request(`/api/pos/orders/${orderId}/void`, {
+      const voidRes = await req(`/api/pos/orders/${orderId}/void`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: 'Kemasan bocor saat serah terima', voidedBy: 'Fajar Ramadhan' }),
@@ -259,7 +269,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(_testing.getInventory()['p-1'].t1Stock).toBe(t1Before);
 
       // 4. Reject duplicate void (must not double-restore stock)
-      const dupRes = await app.request(`/api/pos/orders/${orderId}/void`, {
+      const dupRes = await req(`/api/pos/orders/${orderId}/void`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ reason: 'Duplikat retur' }),
@@ -274,7 +284,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const t1StockBefore = _testing.getInventory()['p-2'].t1Stock;
       const t2StockBefore = _testing.getInventory()['p-2'].t2Stock;
 
-      const reqRes = await app.request('/api/transfers/request', {
+      const reqRes = await req('/api/transfers/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -296,7 +306,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const transferId = reqData.transfer.id;
 
       // Stage 2: DISPATCHED from Toko 1 (Gudang Pusat)
-      const dispatchRes = await app.request(`/api/transfers/${transferId}/dispatch`, {
+      const dispatchRes = await req(`/api/transfers/${transferId}/dispatch`, {
         method: 'POST',
       });
       expect(dispatchRes.status).toBe(200);
@@ -310,7 +320,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(_testing.getInventory()['p-2'].t2Stock).toBe(t2StockBefore);
 
       // Stage 3: RECEIVED at Toko 2 (Cabang Satelit)
-      const receiveRes = await app.request(`/api/transfers/${transferId}/receive`, {
+      const receiveRes = await req(`/api/transfers/${transferId}/receive`, {
         method: 'POST',
       });
       expect(receiveRes.status).toBe(200);
@@ -329,7 +339,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       const t2Before = _testing.getInventory()['p-4'].t2Stock; // 20
 
       // Stage 1: Request return from Toko 2 to Toko 1
-      const reqRes = await app.request('/api/transfers/request', {
+      const reqRes = await req('/api/transfers/request', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -351,7 +361,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
 
       // Stage 2: Dispatch from Toko 2 with courier
       const transferId = reqData.transfer.id;
-      const dispatchRes = await app.request(`/api/transfers/${transferId}/dispatch`, {
+      const dispatchRes = await req(`/api/transfers/${transferId}/dispatch`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -370,7 +380,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       expect(_testing.getInventory()['p-4'].t1Stock).toBe(t1Before);
 
       // Stage 3: Receive at Toko 1
-      const receiveRes = await app.request(`/api/transfers/${transferId}/receive`, {
+      const receiveRes = await req(`/api/transfers/${transferId}/receive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -390,7 +400,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
 
   describe('Group 4: Monitoring Alerts & Executive KPIs', () => {
     it('should compute low-stock alerts correctly in monitoring matrix', async () => {
-      const res = await app.request('/api/inventory/monitoring');
+      const res = await req('/api/inventory/monitoring');
       expect(res.status).toBe(200);
       const matrix = await res.json();
 
@@ -402,7 +412,7 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
     });
 
     it('should calculate executive dashboard KPIs and sales trend without zero errors', async () => {
-      const res = await app.request('/api/analytics/dashboard');
+      const res = await req('/api/analytics/dashboard');
       expect(res.status).toBe(200);
       const dashboard = await res.json();
 

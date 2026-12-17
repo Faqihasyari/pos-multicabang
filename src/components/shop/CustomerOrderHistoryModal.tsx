@@ -109,7 +109,7 @@ export function CustomerOrderHistoryModal({
     setReorderWarnings([]);
     setReorderSuccessMsg(null);
     try {
-      const res = await fetch(`/api/online-orders?phone=${encodeURIComponent(trimmed)}`);
+      const res = await fetch(`/api/online-orders/customer-lookup?phone=${encodeURIComponent(trimmed)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setOrders(Array.isArray(data) ? data : []);

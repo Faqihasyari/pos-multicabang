@@ -3,7 +3,7 @@ import { db, queryClient } from '../src/db/client';
 import { seedDatabase } from '../src/db/seed';
 import { DbService } from '../src/db/service';
 
-describe('Neon PostgreSQL Database Suite', () => {
+describe.skipIf(!process.env.DATABASE_URL)('Neon PostgreSQL Database Suite', () => {
 
   it('should successfully connect to Neon Postgres instance', async () => {
     const isConn = await DbService.testConnection();
@@ -20,7 +20,7 @@ describe('Neon PostgreSQL Database Suite', () => {
     const prods = await DbService.getProductsWithInventory();
     expect(prods).not.toBeNull();
     expect(prods!.length).toBeGreaterThanOrEqual(12);
-  });
+  }, 15000);
 
   it('should atomically record a POS order and deduct stock in Neon DB', async () => {
     const orderId = `TRX-TEST-${Date.now().toString().slice(-4)}`;
