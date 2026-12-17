@@ -1,6 +1,7 @@
 import { createRootRoute, Outlet } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { themeStore } from '@/lib/themeStore';
+import { authStore } from '@/lib/authStore';
 
 export const Route = createRootRoute({
   component: RootComponent,
@@ -18,6 +19,7 @@ function RootComponent() {
     };
     applyTheme(themeStore.getTheme());
     const unsub = themeStore.subscribe(applyTheme);
+    authStore.initSession();
     return unsub;
   }, []);
 

@@ -12,6 +12,7 @@ import {
   requireRoles,
   canAccessOutlet,
 } from './auth.js';
+import { checkRateLimit, clearRateLimit } from './rateLimit.js';
 import {
   INITIAL_OUTLETS,
   INITIAL_PRODUCTS,
@@ -71,7 +72,10 @@ app.get('/health', (c) => {
   });
 });
 
-// 0. Authentication & Session Management (HttpOnly Cookie)
+// 0. Authentication & Session Management (HttpOnly Cookie + Login Rate Limit)
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+
 app.post('/auth/login', async (c) => {
   const body = await c.req.json().catch(() => ({}));
   const email = typeof body.email === 'string' ? body.email.trim() : '';
@@ -81,11 +85,30 @@ app.post('/auth/login', async (c) => {
     return c.json({ success: false, error: 'Email dan password wajib diisi' }, 400);
   }
 
+  const clientIp =
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    c.req.header('x-real-ip') ||
+    'unknown';
+  const rateKey = `login:${clientIp}:${email.toLowerCase()}`;
+  const preCheck = checkRateLimit(rateKey, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS, false);
+  if (!preCheck.allowed) {
+    c.header('Retry-After', String(preCheck.retryAfterSeconds));
+    return c.json(
+      {
+        success: false,
+        error: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${Math.ceil(preCheck.retryAfterSeconds / 60)} menit.`,
+      },
+      429
+    );
+  }
+
   const user = await authenticateUser(email, password);
   if (!user) {
+    checkRateLimit(rateKey, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS, true);
     return c.json({ success: false, error: 'Email atau password salah' }, 401);
   }
 
+  clearRateLimit(rateKey);
   const token = signSessionToken(user);
   setSessionCookie(c, token);
   return c.json({ success: true, user });

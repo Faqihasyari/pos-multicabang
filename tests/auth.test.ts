@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'bun:test';
 import app from '../src/server/app';
 import { loginAs, authHeaders } from './helpers/authHelper';
+import { resetAllRateLimits } from '../src/server/rateLimit';
 
 describe('Authentication & RBAC Server Guards (Tiket 1)', () => {
   it('allows public endpoints without authentication', async () => {
@@ -139,4 +140,31 @@ describe('Authentication & RBAC Server Guards (Tiket 1)', () => {
     expect(first.customerName).not.toBe('Siti Aminah');
     expect(first.customerName).toContain('*');
   });
+
+  it('rate-limits repeated failed login attempts per IP and account (429)', async () => {
+    resetAllRateLimits();
+    const headers = {
+      'Content-Type': 'application/json',
+      'x-forwarded-for': '198.51.100.77',
+    };
+
+    for (let i = 0; i < 5; i++) {
+      const res = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ email: 'kasir1@pos.id', password: 'wrong-password' }),
+      });
+      expect(res.status).toBe(401);
+    }
+
+    const lockedRes = await app.request('/api/auth/login', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ email: 'kasir1@pos.id', password: 'password123' }),
+    });
+    expect(lockedRes.status).toBe(429);
+    expect(lockedRes.headers.get('Retry-After')).toBeTruthy();
+
+    resetAllRateLimits();
+  }, 15000);
 });

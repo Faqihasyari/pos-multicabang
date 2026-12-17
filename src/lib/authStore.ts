@@ -20,7 +20,15 @@ export interface DemoAccount {
   user: UserProfile;
 }
 
-export const DEMO_ACCOUNTS: DemoAccount[] = [
+const ENABLE_DEMO_LOGIN =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
+export function isDemoLoginEnabled(): boolean {
+  return ENABLE_DEMO_LOGIN;
+}
+
+export const DEMO_ACCOUNTS: DemoAccount[] = ENABLE_DEMO_LOGIN
+  ? [
   {
     label: 'Pemilik Toko (Super Admin)',
     email: 'owner@pos.id',
@@ -96,31 +104,56 @@ export const DEMO_ACCOUNTS: DemoAccount[] = [
       avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&h=100&fit=crop&crop=faces',
     },
   },
-];
+]
+  : [];
 
 type AuthListener = (user: UserProfile | null) => void;
 
 class AuthStore {
   private currentUser: UserProfile | null = null;
   private listeners: Set<AuthListener> = new Set();
+  private initPromise: Promise<UserProfile | null> | null = null;
+  private sessionChecked = false;
 
   constructor() {
+    // Never auto-login or trust client localStorage in production.
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('pos_auth_user');
-        if (saved) {
-          this.currentUser = JSON.parse(saved);
-        } else {
-          // Default initial session is Toko 2 Cashier for immediate readiness
-          this.currentUser = DEMO_ACCOUNTS[1].user;
-          localStorage.setItem('pos_auth_user', JSON.stringify(this.currentUser));
-        }
-      } catch {
-        this.currentUser = DEMO_ACCOUNTS[1].user;
-      }
-    } else {
-      this.currentUser = DEMO_ACCOUNTS[1].user;
+        localStorage.removeItem('pos_auth_user');
+      } catch {}
     }
+  }
+
+  public isSessionChecked(): boolean {
+    return this.sessionChecked;
+  }
+
+  public async initSession(): Promise<UserProfile | null> {
+    if (typeof window === 'undefined') return this.currentUser;
+    if (this.initPromise) return this.initPromise;
+
+    this.initPromise = (async () => {
+      try {
+        const res = await fetch('/api/auth/me', { credentials: 'include' });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.user) {
+            this.setUser(data.user);
+            return this.currentUser;
+          }
+        }
+        this.currentUser = null;
+        this.listeners.forEach((fn) => fn(null));
+        return null;
+      } catch {
+        return this.currentUser;
+      } finally {
+        this.sessionChecked = true;
+        this.initPromise = null;
+      }
+    })();
+
+    return this.initPromise;
   }
 
   public getUser(): UserProfile | null {
@@ -131,32 +164,41 @@ class AuthStore {
     return this.currentUser !== null;
   }
 
-  public login(email: string, password: string): { success: boolean; error?: string } {
-    const account = DEMO_ACCOUNTS.find(
-      (acc) => acc.email.toLowerCase() === email.trim().toLowerCase()
-    );
-
-    if (!account) {
-      return { success: false, error: 'Email atau password salah.' };
+  public async login(email: string, password: string): Promise<{ success: boolean; error?: string }> {
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.user) {
+        return { success: false, error: data?.error || 'Email atau password salah.' };
+      }
+      this.setUser(data.user);
+      this.sessionChecked = true;
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Gagal terhubung ke server autentikasi.' };
     }
-
-    if (password !== account.password && password !== 'password123') {
-      return { success: false, error: 'Password tidak sesuai.' };
-    }
-
-    this.setUser(account.user);
-    return { success: true };
   }
 
-  public loginWithDemo(account: DemoAccount) {
-    this.setUser(account.user);
+  public async loginWithDemo(account: DemoAccount): Promise<{ success: boolean; error?: string }> {
+    if (!ENABLE_DEMO_LOGIN) {
+      return { success: false, error: 'Login demo dinonaktifkan di lingkungan produksi.' };
+    }
+    return this.login(account.email, account.password);
   }
 
-  public logout() {
+  public async logout(): Promise<void> {
     this.currentUser = null;
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem('pos_auth_user');
+      } catch {}
+      try {
+        await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
       } catch {}
     }
     this.listeners.forEach((fn) => fn(null));
@@ -164,11 +206,6 @@ class AuthStore {
 
   public setUser(user: UserProfile) {
     this.currentUser = user;
-    if (typeof window !== 'undefined') {
-      try {
-        localStorage.setItem('pos_auth_user', JSON.stringify(user));
-      } catch {}
-    }
 
     // Automatically synchronize with outletStore
     if (user.outletId === 'toko-1' || user.outletId === 'toko-2') {

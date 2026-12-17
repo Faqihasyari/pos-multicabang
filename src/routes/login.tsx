@@ -13,7 +13,7 @@ import {
   EyeOff,
   Sparkles,
 } from 'lucide-react';
-import { authStore, DEMO_ACCOUNTS, DemoAccount } from '@/lib/authStore';
+import { authStore, DEMO_ACCOUNTS, DemoAccount, isDemoLoginEnabled } from '@/lib/authStore';
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -35,20 +35,24 @@ function LoginPage() {
     setError(null);
   };
 
-  const handleQuickLogin = (acc: DemoAccount) => {
+  const handleQuickLogin = async (acc: DemoAccount) => {
+    setError(null);
     setLoading(true);
-    authStore.loginWithDemo(acc);
-    setTimeout(() => {
+    const res = await authStore.loginWithDemo(acc);
+    if (res.success) {
       navigate({ to: '/dashboard' });
-    }, 250);
+    } else {
+      setError(res.error || 'Login demo gagal.');
+      setLoading(false);
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setLoading(true);
 
-    const res = authStore.login(email, password);
+    const res = await authStore.login(email, password);
     if (res.success) {
       navigate({ to: '/dashboard' });
     } else {
@@ -75,8 +79,10 @@ function LoginPage() {
 
         {/* Card Container */}
         <div className="mt-6 bg-white dark:bg-zinc-900 py-8 px-6 shadow-xs border border-zinc-200/80 dark:border-zinc-800 rounded-3xl space-y-6">
-          {/* Quick 1-Click Auto Fill Selector */}
-          <div className="space-y-2">
+          {isDemoLoginEnabled() && DEMO_ACCOUNTS.length > 0 && (
+            <>
+              {/* Quick 1-Click Auto Fill Selector (Dev Only) */}
+              <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
                 <Zap className="size-3 text-amber-500 fill-amber-500" />
@@ -158,6 +164,8 @@ function LoginPage() {
               </span>
             </div>
           </div>
+            </>
+          )}
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4 text-xs">
