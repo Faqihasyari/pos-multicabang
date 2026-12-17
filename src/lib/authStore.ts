@@ -20,8 +20,10 @@ export interface DemoAccount {
   user: UserProfile;
 }
 
-const ENABLE_DEMO_LOGIN =
-  import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+// Keputusan produk Rizqi (17 Des 2026): panel auto-fill demo penuh
+// (termasuk password + Masuk Langsung) tetap tampil di production.
+// Matikan hanya bila VITE_ENABLE_DEMO_LOGIN=false secara eksplisit.
+const ENABLE_DEMO_LOGIN = import.meta.env.VITE_ENABLE_DEMO_LOGIN !== 'false';
 
 export function isDemoLoginEnabled(): boolean {
   return ENABLE_DEMO_LOGIN;
