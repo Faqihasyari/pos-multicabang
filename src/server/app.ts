@@ -14,6 +14,15 @@ import {
 } from './auth.js';
 import { checkRateLimit, clearRateLimit } from './rateLimit.js';
 import {
+  posCheckoutSchema,
+  midtransChargeSchema,
+  onlineOrderSchema,
+  stockOpnameSchema,
+  voidOrderSchema,
+  onlineOrderStatusSchema,
+  transferRequestSchema,
+} from './validation.js';
+import {
   INITIAL_OUTLETS,
   INITIAL_PRODUCTS,
   INITIAL_INVENTORY,
@@ -343,8 +352,12 @@ app.get('/inventory/stock-opname/audit', requireAuth, (c) => {
 
 app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const body = await c.req.json();
-  const { outletId, productId, actualStock, reason, adjustedBy } = body;
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = stockOpnameSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input stock opname tidak valid' }, 400);
+  }
+  const { outletId, productId, actualStock, reason, adjustedBy } = parsed.data;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
   if (!canAccessOutlet(user, targetOutletId)) {
@@ -354,18 +367,10 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
   const prod = PRODUCTS.find((p) => p.id === productId);
 
   if (!prod) {
-    return c.json({ success: false, error: 'Produk tidak ditemukan' }, 404);
+    return c.json({ success: false, error: 'Produk tidak ditemukan' }, 400);
   }
 
-  if (actualStock === undefined || actualStock === null || isNaN(Number(actualStock)) || Number(actualStock) < 0) {
-    return c.json({ success: false, error: 'Jumlah stok fisik riil harus berupa angka positif' }, 400);
-  }
-
-  if (!reason || typeof reason !== 'string' || !reason.trim()) {
-    return c.json({ success: false, error: 'Alasan penyesuaian wajib diisi untuk jejak audit (Aturan Bisnis 11)' }, 400);
-  }
-
-  const parsedActual = Math.floor(Number(actualStock));
+  const parsedActual = actualStock;
   const inv = INVENTORY[prod.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
   const previousStock = targetOutletId === 'toko-1' ? inv.t1Stock : inv.t2Stock;
   const difference = parsedActual - previousStock;
@@ -409,8 +414,12 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
 // 4. POS Checkout
 app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const body = await c.req.json();
-  const { outletId, items, paymentMethod, cashReceived } = body;
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = posCheckoutSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input checkout tidak valid' }, 400);
+  }
+  const { outletId, items, paymentMethod, cashReceived } = parsed.data;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
   if (!canAccessOutlet(user, targetOutletId)) {
@@ -418,22 +427,20 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
   }
   const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    return c.json({ success: false, error: 'Keranjang belanja kosong' }, 400);
-  }
-
-  // 1. Validasi Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
+  // 1. Validasi Produk & Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
   for (const item of items) {
+    const prod = PRODUCTS.find((p) => p.id === item.productId);
+    if (!prod) {
+      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
+    }
     const inv = INVENTORY[item.productId];
     const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    const prodName = prod?.name || item.name || item.productId;
 
     if (available < item.qty) {
       return c.json(
         {
           success: false,
-          error: `Stok "${prodName}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+          error: `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
         },
         400
       );
@@ -442,9 +449,9 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
 
   let totalAmount = 0;
 
-  const processedItems = items.map((item: any) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    const unitPrice = prod?.sellingPrice || item.price || item.unitPrice || 0;
+  const processedItems = items.map((item) => {
+    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
+    const unitPrice = prod.sellingPrice; // Server-authoritative price
     const subtotal = unitPrice * item.qty;
     totalAmount += subtotal;
 
@@ -460,7 +467,7 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
 
     return {
       productId: item.productId,
-      productName: prod?.name || item.name || item.productName,
+      productName: prod.name,
       qty: item.qty,
       unitPrice,
       subtotal,
@@ -516,13 +523,13 @@ app.get('/pos/orders', requireAuth, (c) => {
 app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
   const id = c.req.param('id');
-  const body = await c.req.json();
-  const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
-  const voidedBy = typeof body.voidedBy === 'string' && body.voidedBy.trim() ? body.voidedBy.trim() : user.name;
-
-  if (!reason) {
-    return c.json({ success: false, error: 'Alasan pembatalan/retur wajib diisi (Proposal F-13)' }, 400);
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = voidOrderSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Alasan pembatalan/retur wajib diisi (Proposal F-13)' }, 400);
   }
+  const reason = parsed.data.reason;
+  const voidedBy = parsed.data.voidedBy || user.name;
 
   const order = ORDERS.find((o) => o.id === id);
   if (!order) {
@@ -583,8 +590,12 @@ const PROCESSED_WEBHOOK_IDS = new Set<string>();
 
 app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const body = await c.req.json();
-  const { outletId, items, cashierName } = body;
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = midtransChargeSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input charge tidak valid' }, 400);
+  }
+  const { outletId, items, cashierName } = parsed.data;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
   if (!canAccessOutlet(user, targetOutletId)) {
@@ -592,22 +603,20 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
   }
   const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
-  if (!items || !Array.isArray(items) || items.length === 0) {
-    return c.json({ success: false, error: 'Keranjang belanja kosong' }, 400);
-  }
-
-  // Pre-validate stock availability (WITHOUT deducting yet!)
+  // Pre-validate product existence and stock availability (WITHOUT deducting yet!)
   for (const item of items) {
+    const prod = PRODUCTS.find((p) => p.id === item.productId);
+    if (!prod) {
+      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
+    }
     const inv = INVENTORY[item.productId];
     const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    const prodName = prod?.name || item.name || item.productId;
 
     if (available < item.qty) {
       return c.json(
         {
           success: false,
-          error: `Stok "${prodName}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+          error: `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
         },
         400
       );
@@ -615,15 +624,15 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
   }
 
   let grossAmount = 0;
-  const processedItems = items.map((item: any) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    const unitPrice = prod?.sellingPrice || item.price || item.unitPrice || 0;
+  const processedItems = items.map((item) => {
+    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
+    const unitPrice = prod.sellingPrice; // Server-authoritative price
     const subtotal = unitPrice * item.qty;
     grossAmount += subtotal;
 
     return {
       productId: item.productId,
-      productName: prod?.name || item.name || item.productName || item.productId,
+      productName: prod.name,
       qty: item.qty,
       unitPrice,
       subtotal,
@@ -758,18 +767,37 @@ app.get('/transfers', requireAuth, (c) => {
 
 app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const body = await c.req.json();
-  const rawItems = Array.isArray(body.items) ? body.items : [body];
-  if (rawItems.length === 0) {
-    return c.json({ success: false, error: 'Daftar item mutasi tidak boleh kosong' }, 400);
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = transferRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input mutasi stok tidak valid' }, 400);
+  }
+  const body = parsed.data as {
+    items?: Array<{ productId: string; qtyRequested: number }>;
+    productId?: string;
+    qtyRequested?: number;
+    fromOutletId?: 'toko-1' | 'toko-2';
+    toOutletId?: 'toko-1' | 'toko-2';
+    type?: 'RESTOCK' | 'RETURN';
+    courierName?: string | null;
+    notes?: string;
+  };
+  const rawItems = Array.isArray(body.items)
+    ? body.items
+    : [{ productId: body.productId!, qtyRequested: body.qtyRequested! }];
+
+  for (const item of rawItems) {
+    if (!PRODUCTS.some((p) => p.id === item.productId)) {
+      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
+    }
   }
 
-  const items = rawItems.map((item: any) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
+  const items = rawItems.map((item) => {
+    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
     return {
       productId: item.productId,
-      productName: prod?.name || item.productName || item.productId,
-      qtyRequested: Math.max(1, Number(item.qtyRequested) || 1),
+      productName: prod.name,
+      qtyRequested: item.qtyRequested,
       qtyDispatched: 0,
       qtyReceived: 0,
     };
@@ -1075,30 +1103,34 @@ app.get('/online-orders/:id/reorder', (c) => {
 });
 
 app.post('/online-orders', async (c) => {
-  const body = await c.req.json();
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = onlineOrderSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input pesanan online tidak valid' }, 400);
+  }
+  const body = parsed.data;
   const outletId = body.outletId || 'toko-1';
   const targetOutlet = OUTLETS.find((o) => o.id === outletId);
   if (!targetOutlet) {
     return c.json({ success: false, error: 'Outlet tidak valid' }, 400);
   }
 
-  const rawItems = Array.isArray(body.items) ? body.items : [];
-  if (rawItems.length === 0) {
-    return c.json({ success: false, error: 'Keranjang belanja tidak boleh kosong' }, 400);
-  }
+  const rawItems = body.items;
 
-  // Pre-validate stock availability at selected outlet
+  // Pre-validate product existence and stock availability at selected outlet
   for (const item of rawItems) {
+    const prod = PRODUCTS.find((p) => p.id === item.productId);
+    if (!prod) {
+      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
+    }
     const inv = INVENTORY[item.productId];
     const available = outletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    const prodName = prod?.name || item.name || item.productId;
 
     if (available < item.qty) {
       return c.json(
         {
           success: false,
-          error: `Stok "${prodName}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+          error: `Stok "${prod.name}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
         },
         400
       );
@@ -1106,15 +1138,15 @@ app.post('/online-orders', async (c) => {
   }
 
   let subtotalAmount = 0;
-  const processedItems = rawItems.map((item: any) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    const unitPrice = prod?.sellingPrice || item.unitPrice || 0;
+  const processedItems = rawItems.map((item) => {
+    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
+    const unitPrice = prod.sellingPrice; // Server-authoritative price
     const itemSubtotal = unitPrice * item.qty;
     subtotalAmount += itemSubtotal;
 
     return {
       productId: item.productId,
-      productName: prod?.name || item.productName || item.productId,
+      productName: prod.name,
       qty: item.qty,
       unitPrice,
       subtotal: itemSubtotal,
@@ -1177,8 +1209,12 @@ app.post('/online-orders', async (c) => {
 app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHIER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
   const id = c.req.param('id');
-  const body = await c.req.json();
-  const newStatus = body.status;
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = onlineOrderStatusSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: 'Status pesanan tidak valid' }, 400);
+  }
+  const newStatus = parsed.data.status;
 
   const order = ONLINE_ORDERS.find((o) => o.id === id);
   if (!order) {
