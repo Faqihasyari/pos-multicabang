@@ -1081,14 +1081,9 @@ export class DbService {
         }
       }
 
-      // Skip double deduction only if legacy PROCESSING/READY order already deducted stock
-      const skipDeductForLegacyProcessed =
-        pulledOnline && (pulledOnline.status === 'PROCESSING' || pulledOnline.status === 'READY');
-
-      // Atomic stock deduction per item with stock >= qty guard (supports integer & decimal base units)
+      // Tiket 08 + 12: online orders no longer pre-deduct stock at PROCESSING, so POS always deducts once atomically on payment
       const movementRows: any[] = [];
-      if (!skipDeductForLegacyProcessed) {
-        for (const item of orderData.items) {
+      for (const item of orderData.items) {
           const deductQty = item.baseQtyDeducted ?? item.qty;
           const intDeduct = Math.round(deductQty);
           const updated = await tx
@@ -1134,7 +1129,6 @@ export class DbService {
             }),
             statusCode: 200,
           });
-        }
       }
 
       if (pulledOnline) {
@@ -1415,6 +1409,7 @@ export class DbService {
     id: string;
     newStatus: 'PENDING' | 'PROCESSING' | 'READY' | 'COMPLETED' | 'CANCELLED';
     allowedOutletId?: string | 'ALL';
+    actorName?: string;
   }) {
     return await db.transaction(async (tx) => {
       const rows = await tx.select().from(onlineOrders).where(eq(onlineOrders.id, params.id)).limit(1);
@@ -1429,43 +1424,7 @@ export class DbService {
       const items = await tx.select().from(onlineOrderItems).where(eq(onlineOrderItems.orderId, order.id));
       const previousStatus = order.status;
 
-      if (
-        previousStatus === 'PENDING' &&
-        (params.newStatus === 'PROCESSING' || params.newStatus === 'READY' || params.newStatus === 'COMPLETED')
-      ) {
-        for (const item of items) {
-          const updated = await tx
-            .update(inventory)
-            .set({
-              stockQty: sql`${inventory.stockQty} - ${item.qty}`,
-              updatedAt: new Date(),
-            })
-            .where(
-              and(
-                eq(inventory.outletId, order.outletId),
-                eq(inventory.productId, item.productId),
-                gte(inventory.stockQty, item.qty)
-              )
-            )
-            .returning();
-
-          if (updated.length === 0) {
-            throw new DomainError(`Stok "${item.productName}" tidak mencukupi untuk memproses pesanan`, 400);
-          }
-        }
-      }
-
-      if ((previousStatus === 'PROCESSING' || previousStatus === 'READY') && params.newStatus === 'CANCELLED') {
-        for (const item of items) {
-          await tx
-            .update(inventory)
-            .set({
-              stockQty: sql`${inventory.stockQty} + ${item.qty}`,
-              updatedAt: new Date(),
-            })
-            .where(and(eq(inventory.outletId, order.outletId), eq(inventory.productId, item.productId)));
-        }
-      }
+      // Tiket 12: Alur lama potong stok saat PROCESSING/rollback saat CANCELLED dihapus; stok hanya berkurang saat dilunasi di POS
 
       const updatedRows = await tx
         .update(onlineOrders)
@@ -1477,9 +1436,29 @@ export class DbService {
         throw new DomainError('Status pesanan berubah secara bersamaan, silakan muat ulang', 409);
       }
 
+      const auditId = `AUD-${randomUUID()}`;
+      await tx.insert(idempotencyKeys).values({
+        key: `audit-log:${auditId}`,
+        endpoint: '/api/admin/audit-logs',
+        responseJson: JSON.stringify({
+          id: auditId,
+          actorId: params.actorName || 'Admin',
+          actorName: params.actorName || 'Admin',
+          action: 'ONLINE_ORDER_STATUS_CHANGE',
+          entityType: 'online_order',
+          entityId: order.id,
+          oldValue: { status: previousStatus },
+          newValue: { status: params.newStatus },
+          reason: `Perubahan status pesanan online (${previousStatus} -> ${params.newStatus})`,
+          createdAt: new Date().toISOString(),
+        }),
+        statusCode: 200,
+      });
+
       const updated = updatedRows[0];
       return {
         id: updated.id,
+        orderNumber: `#SMB-${updated.id.slice(-6).toUpperCase()}`,
         outletId: updated.outletId,
         customerName: updated.customerName,
         customerPhone: updated.customerPhone,

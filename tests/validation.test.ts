@@ -1,15 +1,18 @@
 import { describe, it, expect, beforeAll, beforeEach } from 'bun:test';
 import app, { _testing } from '../src/server/app';
 import { loginAs, authHeaders } from './helpers/authHelper';
+import { resetAllRateLimits } from '../src/server/rateLimit';
 
 describe('Input Validation & Server-Side Pricing (Tiket 3)', () => {
   let ownerCookie = '';
 
   beforeAll(async () => {
+    resetAllRateLimits();
     ownerCookie = await loginAs('owner@pos.id');
   });
 
   beforeEach(() => {
+    resetAllRateLimits();
     _testing.setStock('p-1', 50, 20);
   });
 

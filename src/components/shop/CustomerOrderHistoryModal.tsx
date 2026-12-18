@@ -27,6 +27,9 @@ interface OnlineOrderItem {
 
 interface CustomerOrder {
   id: string;
+  orderNumber?: string;
+  officialWhatsapp?: string;
+  whatsappUrl?: string;
   outletId: string;
   customerName: string;
   customerPhone: string;
@@ -90,13 +93,30 @@ export function CustomerOrderHistoryModal({
     if (isOpen) {
       setReorderWarnings([]);
       setReorderSuccessMsg(null);
-      try {
-        const savedPhone = localStorage.getItem('pos_last_customer_phone') || '';
-        if (savedPhone && !phoneQuery) {
-          setPhoneQuery(savedPhone);
-          fetchOrdersByPhone(savedPhone);
-        }
-      } catch {}
+      fetch('/api/online-orders/my', { credentials: 'include' })
+        .then(async (res) => {
+          if (res.ok) {
+            const mine = await res.json();
+            if (Array.isArray(mine) && mine.length > 0) {
+              setOrders(mine);
+              setSearched(true);
+              return true;
+            }
+          }
+          return false;
+        })
+        .then((loadedMine) => {
+          if (!loadedMine) {
+            try {
+              const savedPhone = localStorage.getItem('pos_last_customer_phone') || '';
+              if (savedPhone && !phoneQuery) {
+                setPhoneQuery(savedPhone);
+                fetchOrdersByPhone(savedPhone);
+              }
+            } catch {}
+          }
+        })
+        .catch(() => {});
     }
   }, [isOpen]);
 
@@ -180,12 +200,14 @@ export function CustomerOrderHistoryModal({
   };
 
   const buildWhatsAppFollowUp = (order: CustomerOrder) => {
-    const storePhone = order.outletId === 'toko-1' ? '6281122334455' : '6281234567890';
+    if (order.whatsappUrl) return order.whatsappUrl;
+    const storePhone =
+      order.officialWhatsapp || (order.outletId === 'toko-1' ? '6281122334401' : '6281122334402');
     const outletName = order.outletId === 'toko-1' ? 'Toko 1 (Pusat & Gudang)' : 'Toko 2 (Cabang Satelit)';
     const statusLabel = STATUS_META[order.status]?.label || order.status;
     const msg =
       `Halo Admin ${outletName}, saya ingin menanyakan status pesanan saya:\n\n` +
-      `No. Pesanan: *${order.id}*\n` +
+      `No. Pesanan: *${order.orderNumber || order.id}*\n` +
       `Nama: ${order.customerName}\n` +
       `Status Terakhir: *${statusLabel}*\n` +
       `Total: *${formatRupiah(order.totalAmount)}*\n\n` +
@@ -347,7 +369,7 @@ export function CustomerOrderHistoryModal({
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-xs font-extrabold text-gray-900 dark:text-neutral-50">
-                              {order.id}
+                              {order.orderNumber || order.id}
                             </span>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeClass}`}>
                               {meta.label}

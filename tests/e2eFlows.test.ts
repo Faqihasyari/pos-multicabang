@@ -186,14 +186,14 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       expect(alertData.pendingCount).toBeGreaterThanOrEqual(1);
       expect(alertData.latestOrder.id).toBe(created.order.id);
 
-      // 3. Cashier moves order PENDING -> PROCESSING (stock deducted atomically)
+      // 3. Cashier moves order PENDING -> PROCESSING (stock stays untouched until settled via POS)
       const procRes = await req(`/api/online-orders/${created.order.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: 'PROCESSING' }),
       });
       expect(procRes.status).toBe(200);
-      expect(_testing.getInventory()[productId].t1Stock).toBe(initialT1 - 1);
+      expect(_testing.getInventory()[productId].t1Stock).toBe(initialT1);
 
       // 4. Customer looks up order history via normalized +62 phone format (F-22)
       const lookupRes = await req('/api/online-orders?phone=6281288001122');

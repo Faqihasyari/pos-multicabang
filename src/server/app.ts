@@ -448,6 +448,27 @@ const CUSTOMER_PROFILES = new Map<string, any>();
 const PULLED_ONLINE_ORDERS = new Set<string>();
 const formatSmbOrderNumber = (id: string) => `#SMB-${id.slice(-6).toUpperCase()}`;
 
+function buildWaOrderUrl(officialWhatsapp: string | undefined | null, order: any, outletName: string): string {
+  const digits = String(officialWhatsapp || '6281122334401').replace(/\D/g, '');
+  const waNum = digits.startsWith('0') ? `62${digits.slice(1)}` : digits || '6281122334401';
+  const ordNo = order.orderNumber || formatSmbOrderNumber(order.id);
+  const itemLines = (order.items || [])
+    .map((it: any) => `- ${it.productName} x${it.qty} = Rp ${Number(it.subtotal).toLocaleString('id-ID')}`)
+    .join('\n');
+  const msg = [
+    `Halo ${outletName}, konfirmasi pesanan ${ordNo}:`,
+    `Nama: ${order.customerName}`,
+    `Layanan: ${order.fulfillmentType}`,
+    order.deliveryAddress ? `Alamat: ${order.deliveryAddress}` : null,
+    itemLines,
+    `Ongkir: ${Number(order.deliveryFee || 0) > 0 ? `Rp ${Number(order.deliveryFee).toLocaleString('id-ID')}` : 'GRATIS'}`,
+    `Total: Rp ${Number(order.totalAmount).toLocaleString('id-ID')}`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return `https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`;
+}
+
 function recordMemoryStockMovement(entry: {
   outletId: string;
   productId: string;
@@ -1012,8 +1033,6 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
   // 1. Validasi Produk, Satuan (curah/karungan) & Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
   let itemsSubtotal = 0;
   let processedItems: Array<ReturnType<typeof resolveProductLineItem>>;
-  const skipStockDeduct =
-    pulledOnlineOrder && (pulledOnlineOrder.status === 'PROCESSING' || pulledOnlineOrder.status === 'READY');
 
   try {
     processedItems = items.map((item) => {
@@ -1022,15 +1041,13 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
         throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
       }
       const resolved = resolveProductLineItem(prod, item);
-      if (!skipStockDeduct) {
-        const inv = INVENTORY[item.productId];
-        const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-        if (available < resolved.baseQtyDeducted) {
-          throw new DomainError(
-            `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
-            400
-          );
-        }
+      const inv = INVENTORY[item.productId];
+      const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+      if (available < resolved.baseQtyDeducted) {
+        throw new DomainError(
+          `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
+          400
+        );
       }
       itemsSubtotal += resolved.subtotal;
       return resolved;
@@ -1058,43 +1075,41 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
   }
 
   const orderId = generateId('TRX');
-  if (!skipStockDeduct) {
-    for (const resolved of processedItems) {
-      const inv = INVENTORY[resolved.productId];
-      if (inv) {
-        if (targetOutletId === 'toko-1') {
-          const before = inv.t1Stock;
-          const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
-          inv.t1Stock = after;
-          recordMemoryStockMovement({
-            outletId: currentOutlet.id,
-            productId: resolved.productId,
-            productName: resolved.productName,
-            beforeQty: before,
-            deltaQty: -resolved.baseQtyDeducted,
-            afterQty: after,
-            source: 'POS_CHECKOUT',
-            referenceId: orderId,
-            actorName: user.name || 'Kasir',
-            reason: `Penjualan POS (${resolvedPaymentMethod})`,
-          });
-        } else {
-          const before = inv.t2Stock;
-          const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
-          inv.t2Stock = after;
-          recordMemoryStockMovement({
-            outletId: currentOutlet.id,
-            productId: resolved.productId,
-            productName: resolved.productName,
-            beforeQty: before,
-            deltaQty: -resolved.baseQtyDeducted,
-            afterQty: after,
-            source: 'POS_CHECKOUT',
-            referenceId: orderId,
-            actorName: user.name || 'Kasir',
-            reason: `Penjualan POS (${resolvedPaymentMethod})`,
-          });
-        }
+  for (const resolved of processedItems) {
+    const inv = INVENTORY[resolved.productId];
+    if (inv) {
+      if (targetOutletId === 'toko-1') {
+        const before = inv.t1Stock;
+        const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
+        inv.t1Stock = after;
+        recordMemoryStockMovement({
+          outletId: currentOutlet.id,
+          productId: resolved.productId,
+          productName: resolved.productName,
+          beforeQty: before,
+          deltaQty: -resolved.baseQtyDeducted,
+          afterQty: after,
+          source: 'POS_CHECKOUT',
+          referenceId: orderId,
+          actorName: user.name || 'Kasir',
+          reason: `Penjualan POS (${resolvedPaymentMethod})`,
+        });
+      } else {
+        const before = inv.t2Stock;
+        const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
+        inv.t2Stock = after;
+        recordMemoryStockMovement({
+          outletId: currentOutlet.id,
+          productId: resolved.productId,
+          productName: resolved.productName,
+          beforeQty: before,
+          deltaQty: -resolved.baseQtyDeducted,
+          afterQty: after,
+          source: 'POS_CHECKOUT',
+          referenceId: orderId,
+          actorName: user.name || 'Kasir',
+          reason: `Penjualan POS (${resolvedPaymentMethod})`,
+        });
       }
     }
   }
@@ -2082,11 +2097,42 @@ app.get('/online-orders/pending-count', requireAuth, requireStaff, async (c) => 
   });
 });
 
+app.get('/online-orders/my', requireAuth, async (c) => {
+  const user = c.get('user') as SessionUser;
+  const outs = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+  const prof = useDb() ? await DbService.getCustomerProfile(user.id) : CUSTOMER_PROFILES.get(user.id);
+  const myPhoneNorm = normalizePhone(prof?.whatsapp || '');
+
+  const source = useDb() ? await DbService.getOnlineOrders('ALL').catch(() => null) : ONLINE_ORDERS;
+  if (!source) {
+    return c.json({ success: false, error: 'Gagal memuat riwayat pesanan Anda' }, 500);
+  }
+
+  const mine = source
+    .filter((o: any) => {
+      if (o.customerId && o.customerId === user.id) return true;
+      const ordPhone = normalizePhone(o.customerPhone || '');
+      return myPhoneNorm.length >= 6 && ordPhone === myPhoneNorm;
+    })
+    .map((o: any) => {
+      const out = outs.find((x) => x.id === o.outletId) || outs[0];
+      return {
+        ...o,
+        orderNumber: o.orderNumber || formatSmbOrderNumber(o.id),
+        officialWhatsapp: out?.officialWhatsapp || '6281122334401',
+        whatsappUrl: buildWaOrderUrl(out?.officialWhatsapp, o, out?.name || 'Toko'),
+      };
+    });
+
+  return c.json(mine);
+});
+
 app.get('/online-orders/:id/reorder', async (c) => {
   const id = c.req.param('id');
+  const sessionUser = getSessionUser(c);
   let order: any;
   let dbProducts: Awaited<ReturnType<typeof DbService.getProductsWithInventory>> = null;
-  let targetOutlet: { id: string; name: string } | undefined;
+  let targetOutlet: any;
 
   if (useDb()) {
     try {
@@ -2120,6 +2166,7 @@ app.get('/online-orders/:id/reorder', async (c) => {
   }
   const resolvedOutlet = targetOutlet;
   const warnings: string[] = [];
+  let subtotalEstimate = 0;
 
   const validatedItems = (order.items || []).map((item: any) => {
     const dbProd = dbProducts?.find((p) => p.id === item.productId);
@@ -2136,6 +2183,7 @@ app.get('/online-orders/:id/reorder', async (c) => {
     const priceChanged = currentUnitPrice !== item.unitPrice;
     const outOfStock = availableQty <= 0;
     const adjustedQty = Math.min(item.qty, availableQty);
+    subtotalEstimate += Math.round(adjustedQty * currentUnitPrice);
 
     if (outOfStock) {
       warnings.push(`Stok "${item.productName}" sedang habis di ${resolvedOutlet.name}.`);
@@ -2163,11 +2211,49 @@ app.get('/online-orders/:id/reorder', async (c) => {
     };
   });
 
+  // Validate delivery radius & shipping fee cleanly for reorder
+  let roadDistanceKm: number | null = order.roadDistanceKm ?? null;
+  const savedProf = sessionUser
+    ? useDb()
+      ? await DbService.getCustomerProfile(sessionUser.id)
+      : CUSTOMER_PROFILES.get(sessionUser.id)
+    : null;
+  const lat = order.latitude ?? savedProf?.latitude ?? null;
+  const lng = order.longitude ?? savedProf?.longitude ?? null;
+  if (typeof lat === 'number' && typeof lng === 'number') {
+    const dist = await computeRoadDistanceKm(
+      { latitude: lat, longitude: lng },
+      { latitude: resolvedOutlet.latitude ?? -6.72, longitude: resolvedOutlet.longitude ?? 108.55 }
+    );
+    roadDistanceKm = dist.distanceKm;
+  }
+  const maxRadius = resolvedOutlet.maxDeliveryRadiusKm ?? 5;
+  const deliveryEligible =
+    order.fulfillmentType === 'PICKUP'
+      ? true
+      : roadDistanceKm !== null
+        ? evaluateDeliveryEligibility(roadDistanceKm, maxRadius)
+        : false;
+  if (order.fulfillmentType === 'DELIVERY' && roadDistanceKm !== null && !deliveryEligible) {
+    warnings.push(`Lokasi (${roadDistanceKm} km) di luar radius delivery ${maxRadius} km. Dialihkan ke Pick-up.`);
+  }
+  const deliveryFeeEstimate =
+    order.fulfillmentType === 'DELIVERY' && deliveryEligible && subtotalEstimate >= 30000
+      ? subtotalEstimate < 50000
+        ? 5000
+        : 0
+      : 0;
+
   return c.json({
     success: true,
     orderId: order.id,
     outletId: resolvedOutlet.id,
     outletName: resolvedOutlet.name,
+    fulfillmentType: order.fulfillmentType,
+    roadDistanceKm,
+    deliveryEligible,
+    subtotalEstimate,
+    deliveryFeeEstimate,
     items: validatedItems,
     warnings,
   });
@@ -2312,6 +2398,12 @@ app.post('/online-orders', requireAuth, async (c) => {
       if (result.response?.order) {
         result.response.order.roadDistanceKm = roadDistanceKm;
         result.response.order.customerId = user.id;
+        result.response.order.officialWhatsapp = targetOutlet.officialWhatsapp || '6281122334401';
+        result.response.order.whatsappUrl = buildWaOrderUrl(
+          targetOutlet.officialWhatsapp,
+          result.response.order,
+          targetOutlet.name
+        );
       }
       return c.json(result.response, result.statusCode as any);
     } catch (err) {
@@ -2412,25 +2504,30 @@ app.post('/online-orders', requireAuth, async (c) => {
   }
 
   const onlId = generateId('ONL');
-  const newOrder = {
+  const orderNumber = formatSmbOrderNumber(onlId);
+  const newOrder: any = {
     id: onlId,
-    orderNumber: formatSmbOrderNumber(onlId),
+    orderNumber,
     outletId,
     customerId: user.id,
     customerName: body.customerName || savedProf?.name || user.name || 'Pelanggan Online',
     customerPhone: body.customerPhone || savedProf?.whatsapp || '-',
     fulfillmentType,
     deliveryAddress: body.deliveryAddress || savedProf?.address || null,
+    latitude: custLat,
+    longitude: custLng,
     roadDistanceKm,
     status: 'PENDING',
     subtotal: subtotalAmount,
     deliveryFee,
     totalAmount,
     notes: body.notes || '',
+    officialWhatsapp: targetOutlet.officialWhatsapp || '6281122334401',
     items: processedItems,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),
   };
+  newOrder.whatsappUrl = buildWaOrderUrl(targetOutlet.officialWhatsapp, newOrder, targetOutlet.name);
 
   ONLINE_ORDERS.unshift(newOrder);
 
@@ -2458,6 +2555,7 @@ app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHI
         id,
         newStatus,
         allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+        actorName: user.name,
       });
       return c.json({ success: true, order: updated });
     } catch (err) {
@@ -2475,38 +2573,23 @@ app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHI
   }
 
   const previousStatus = order.status;
-
-  // If moving from PENDING to PROCESSING -> deduct stock
-  if (previousStatus === 'PENDING' && (newStatus === 'PROCESSING' || newStatus === 'READY' || newStatus === 'COMPLETED')) {
-    // Check and deduct stock
-    for (const item of order.items) {
-      const inv = INVENTORY[item.productId];
-      if (inv) {
-        if (order.outletId === 'toko-1') {
-          inv.t1Stock = Math.max(0, inv.t1Stock - item.qty);
-        } else {
-          inv.t2Stock = Math.max(0, inv.t2Stock - item.qty);
-        }
-      }
-    }
-  }
-
-  // If order was already PROCESSING or READY and is now CANCELLED -> rollback stock
-  if ((previousStatus === 'PROCESSING' || previousStatus === 'READY') && newStatus === 'CANCELLED') {
-    for (const item of order.items) {
-      const inv = INVENTORY[item.productId];
-      if (inv) {
-        if (order.outletId === 'toko-1') {
-          inv.t1Stock += item.qty;
-        } else {
-          inv.t2Stock += item.qty;
-        }
-      }
-    }
-  }
+  // Tiket 12: Alur lama potong stok saat PROCESSING & rollback CANCELLED dihapus; stok hanya dipotong saat transaksi dilunasi di POS.
 
   order.status = newStatus;
   order.updatedAt = new Date().toISOString();
+
+  AUDIT_LOGS.unshift({
+    id: `AUD-${randomUUID()}`,
+    actorId: user.id,
+    actorName: user.name || 'Admin',
+    action: 'ONLINE_ORDER_STATUS_CHANGE',
+    entityType: 'online_order',
+    entityId: order.id,
+    oldValue: { status: previousStatus },
+    newValue: { status: newStatus },
+    reason: `Perubahan status pesanan online (${previousStatus} -> ${newStatus})`,
+    createdAt: order.updatedAt,
+  });
 
   return c.json({ success: true, order });
 });

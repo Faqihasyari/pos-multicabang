@@ -69,7 +69,7 @@ describe('Online Customer Store & Order Management Test Suite', () => {
     expect(body.error).toContain('tidak mencukupi');
   });
 
-  it('should deduct stock atomically when cashier updates status to PROCESSING', async () => {
+  it('should NOT deduct stock on PROCESSING status change and deducts only when settled via POS (Tiket 12)', async () => {
     const t2StockBefore = _testing.getInventory()['p-2'].t2Stock; // 4
 
     // 1. Create order
@@ -89,7 +89,7 @@ describe('Online Customer Store & Order Management Test Suite', () => {
     });
     const orderId = (await createRes.json()).order.id;
 
-    // 2. Transition PENDING -> PROCESSING
+    // 2. Transition PENDING -> PROCESSING (stock stays UNTOUCHED)
     const processRes = await req(`/api/online-orders/${orderId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
@@ -99,28 +99,26 @@ describe('Online Customer Store & Order Management Test Suite', () => {
     expect(processRes.status).toBe(200);
     const processBody = await processRes.json();
     expect(processBody.order.status).toBe('PROCESSING');
+    expect(_testing.getInventory()['p-2'].t2Stock).toBe(t2StockBefore);
 
-    // Toko 2 stock must decrease by 2! Toko 1 untouched!
+    // 3. Pull to POS checkout -> deducts stock cleanly once & marks COMPLETED
+    const pullRes = await req('/api/pos/checkout', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        outletId: 'toko-2',
+        onlineOrderId: orderId,
+        items: [{ productId: 'p-2', qty: 2 }],
+        paymentMethod: 'CASH',
+        cashReceived: 100000,
+      }),
+    });
+    expect(pullRes.status).toBe(200);
     expect(_testing.getInventory()['p-2'].t2Stock).toBe(t2StockBefore - 2);
     expect(_testing.getInventory()['p-2'].t1Stock).toBe(100);
-
-    // 3. Transition to READY then COMPLETED
-    const readyRes = await req(`/api/online-orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'READY' }),
-    });
-    expect(readyRes.status).toBe(200);
-
-    const completeRes = await req(`/api/online-orders/${orderId}/status`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ status: 'COMPLETED' }),
-    });
-    expect(completeRes.status).toBe(200);
   });
 
-  it('should rollback branch stock if order is CANCELLED after PROCESSING', async () => {
+  it('keeps branch stock untouched if order is CANCELLED after PROCESSING', async () => {
     const t1StockBefore = _testing.getInventory()['p-1'].t1Stock; // 80
 
     // 1. Order at Toko 1
@@ -137,15 +135,15 @@ describe('Online Customer Store & Order Management Test Suite', () => {
     });
     const orderId = (await createRes.json()).order.id;
 
-    // 2. Move to PROCESSING -> stock deducted
+    // 2. Move to PROCESSING -> stock still untouched
     await req(`/api/online-orders/${orderId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: 'PROCESSING' }),
     });
-    expect(_testing.getInventory()['p-1'].t1Stock).toBe(t1StockBefore - 10);
+    expect(_testing.getInventory()['p-1'].t1Stock).toBe(t1StockBefore);
 
-    // 3. Cancel order -> stock must be rolled back!
+    // 3. Cancel order -> stock still intact
     const cancelRes = await req(`/api/online-orders/${orderId}/status`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },

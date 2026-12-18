@@ -3,6 +3,9 @@ import { CheckCircle2, MessageCircle } from 'lucide-react';
 
 export interface CompletedOrderData {
   id: string;
+  orderNumber?: string;
+  officialWhatsapp?: string;
+  whatsappUrl?: string;
   customerName: string;
   customerPhone?: string;
   fulfillmentType: 'PICKUP' | 'DELIVERY';
@@ -44,7 +47,7 @@ export function CompletedOrderModal({
               <p className="text-xs text-gray-500 dark:text-neutral-400">
                 ID Pesanan:{' '}
                 <strong className="font-mono text-gray-800 dark:text-neutral-200 font-bold">
-                  {order.id}
+                  {order.orderNumber || order.id}
                 </strong>
               </p>
             </div>
@@ -86,13 +89,16 @@ export function CompletedOrderModal({
 
             <div className="space-y-2 pt-2">
               <a
-                href={`https://wa.me/6281234567801?text=${encodeURIComponent(
-                  `Halo Admin Toko Sembako, saya ingin konfirmasi pesanan:\n• ID Pesanan: *${order.id}*\n• Nama: *${order.customerName}*\n• Layanan: *${order.fulfillmentType}*\n• Subtotal: *${formatRupiah(
-                    order.subtotal || order.totalAmount
-                  )}*\n• Ongkir: *${(order.deliveryFee ?? 0) > 0 ? formatRupiah(order.deliveryFee!) : 'GRATIS'}*\n• Total Tagihan: *${formatRupiah(
-                    order.totalAmount
-                  )}*${order.deliveryAddress ? `\n• Alamat: ${order.deliveryAddress}` : ''}\n\nMohon diproses ya. Terima kasih!`
-                )}`}
+                href={
+                  order.whatsappUrl ||
+                  `https://wa.me/${order.officialWhatsapp || '6281122334401'}?text=${encodeURIComponent(
+                    `Halo Admin Toko Sembako, saya ingin konfirmasi pesanan:\n• ID Pesanan: *${order.orderNumber || order.id}*\n• Nama: *${order.customerName}*\n• Layanan: *${order.fulfillmentType}*\n• Subtotal: *${formatRupiah(
+                      order.subtotal || order.totalAmount
+                    )}*\n• Ongkir: *${(order.deliveryFee ?? 0) > 0 ? formatRupiah(order.deliveryFee!) : 'GRATIS'}*\n• Total Tagihan: *${formatRupiah(
+                      order.totalAmount
+                    )}*${order.deliveryAddress ? `\n• Alamat: ${order.deliveryAddress}` : ''}\n\nMohon diproses ya. Terima kasih!`
+                  )}`
+                }
                 target="_blank"
                 rel="noreferrer"
                 className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
