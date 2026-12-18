@@ -251,4 +251,76 @@ describe.skipIf(!process.env.DATABASE_URL)('Fase 2 Real Postgres Concurrency & K
       _testing.setUseDb(false);
     }
   }, 20000);
+
+  it('persists idempotency key in PostgreSQL idempotency_keys table and avoids duplicate stock deduction', async () => {
+    _testing.setUseDb(true);
+    const prodsBefore = await DbService.getProductsWithInventory();
+    const p1Before = prodsBefore?.find((p) => p.id === 'p-1');
+    const originalT1 = p1Before?.t1Stock ?? 85;
+    const idemKey = `db-idem-${crypto.randomUUID()}`;
+
+    try {
+      await DbService.executeStockOpname({
+        id: `OPN-IDEM-${crypto.randomUUID()}`,
+        outletId: 'toko-1',
+        outletName: 'Toko 1 (Pusat & Gudang)',
+        productId: 'p-1',
+        productName: 'Beras Pandan Wangi 5kg',
+        sku: 'BRG-001',
+        actualStock: 10,
+        reason: 'Setup tes idempotency Postgres',
+        adjustedBy: 'Test Runner',
+      });
+
+      const firstRes = await app.request('/api/pos/checkout', {
+        method: 'POST',
+        headers: authHeaders(ownerCookie, {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idemKey,
+        }),
+        body: JSON.stringify({
+          outletId: 'toko-1',
+          items: [{ productId: 'p-1', qty: 2 }],
+          paymentMethod: 'CASH',
+          cashReceived: 200000,
+        }),
+      });
+      expect(firstRes.status).toBe(200);
+      const firstData = await firstRes.json();
+
+      const retryRes = await app.request('/api/pos/checkout', {
+        method: 'POST',
+        headers: authHeaders(ownerCookie, {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idemKey,
+        }),
+        body: JSON.stringify({
+          outletId: 'toko-1',
+          items: [{ productId: 'p-1', qty: 2 }],
+          paymentMethod: 'CASH',
+          cashReceived: 200000,
+        }),
+      });
+      expect(retryRes.status).toBe(200);
+      const retryData = await retryRes.json();
+      expect(retryData.order.id).toBe(firstData.order.id);
+
+      const prodsAfter = await DbService.getProductsWithInventory();
+      const p1After = prodsAfter?.find((p) => p.id === 'p-1');
+      expect(p1After?.t1Stock).toBe(8);
+    } finally {
+      await DbService.executeStockOpname({
+        id: `OPN-RESTORE-${crypto.randomUUID()}`,
+        outletId: 'toko-1',
+        outletName: 'Toko 1 (Pusat & Gudang)',
+        productId: 'p-1',
+        productName: 'Beras Pandan Wangi 5kg',
+        sku: 'BRG-001',
+        actualStock: originalT1,
+        reason: 'Restore stok setelah tes idempotency Postgres',
+        adjustedBy: 'Test Runner',
+      });
+      _testing.setUseDb(false);
+    }
+  }, 20000);
 });

@@ -8,7 +8,7 @@ describe.skipIf(!process.env.DATABASE_URL)('Neon PostgreSQL Database Suite', () 
   it('should successfully connect to Neon Postgres instance', async () => {
     const isConn = await DbService.testConnection();
     expect(isConn).toBe(true);
-  });
+  }, 15000);
 
   it('should seed and read real records in Neon PostgreSQL', async () => {
     await seedDatabase();
