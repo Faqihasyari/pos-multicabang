@@ -2,6 +2,10 @@ import { z } from 'zod';
 
 export const outletIdSchema = z.enum(['toko-1', 'toko-2']);
 
+export const positiveQtySchema = z
+  .number({ message: 'Qty harus berupa angka' })
+  .positive('Qty harus bernilai positif');
+
 export const positiveIntQtySchema = z
   .number({ message: 'Qty harus berupa angka' })
   .int('Qty harus bilangan bulat')
@@ -10,7 +14,9 @@ export const positiveIntQtySchema = z
 export const cartItemSchema = z
   .object({
     productId: z.string().trim().min(1, 'productId wajib diisi'),
-    qty: positiveIntQtySchema,
+    qty: positiveQtySchema,
+    unitName: z.string().trim().optional(),
+    unitId: z.string().trim().optional(),
   })
   .passthrough();
 
@@ -49,7 +55,6 @@ export const stockOpnameSchema = z
     productId: z.string().trim().min(1, 'productId wajib diisi'),
     actualStock: z
       .number({ message: 'Jumlah stok fisik riil harus berupa angka' })
-      .int('Jumlah stok fisik riil harus bilangan bulat')
       .nonnegative('Jumlah stok fisik riil tidak boleh negatif'),
     reason: z.string().trim().min(1, 'Alasan penyesuaian wajib diisi (Aturan Bisnis 11)'),
     adjustedBy: z.string().trim().optional(),
@@ -129,6 +134,35 @@ export const adminOutletSchema = z.object({
   maxDeliveryRadiusKm: z.number().positive('Radius maksimal harus positif').max(50).optional(),
   isPusat: z.boolean().optional(),
 });
+
+export const adminCategorySchema = z.object({
+  name: z.string().trim().min(2, 'Nama kategori minimal 2 karakter'),
+});
+
+export const productUnitInputSchema = z.object({
+  id: z.string().trim().optional(),
+  unitName: z.string().trim().min(1, 'Nama satuan wajib diisi'),
+  conversionToBase: z.number().positive('Konversi harus positif'),
+  sellingPrice: z.number().int().nonnegative('Harga satuan harus integer non-negatif'),
+  isDefault: z.boolean().optional(),
+});
+
+export const adminCreateProductSchema = z.object({
+  sku: z.string().trim().min(2, 'SKU wajib diisi'),
+  barcode: z.string().trim().optional(),
+  name: z.string().trim().min(2, 'Nama produk wajib diisi'),
+  category: z.string().trim().min(2, 'Kategori wajib diisi'),
+  unit: z.string().trim().min(1, 'Satuan dasar wajib diisi'),
+  allowDecimal: z.boolean().optional(),
+  costPrice: z.number().int().nonnegative('HPP tidak boleh negatif'),
+  sellingPrice: z.number().int().nonnegative('Harga jual tidak boleh negatif'),
+  minAlert: z.number().nonnegative('Ambang batas minimum tidak boleh negatif').optional(),
+  image: z.string().trim().nullable().optional(),
+  isActive: z.boolean().optional(),
+  units: z.array(productUnitInputSchema).optional(),
+});
+
+export const adminUpdateProductSchema = adminCreateProductSchema.partial();
 
 export const adminCreateOutletSchema = z.object({
   id: z.string().trim().min(2, 'ID gerai wajib diisi').regex(/^[a-z0-9-]+$/, 'ID hanya huruf kecil, angka, dan tanda hubung'),

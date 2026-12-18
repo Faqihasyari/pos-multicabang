@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { DbService, DomainError, isDbEnabled } from '../db/service.js';
-import { SEED_ROLES } from '../db/seed.js';
+import { SEED_ROLES, SEED_CATEGORIES } from '../db/seed.js';
 import {
   type SessionUser,
   type ServerUserRole,
@@ -33,7 +33,11 @@ import {
   adminUpdateUserSchema,
   adminOutletSchema,
   adminCreateOutletSchema,
+  adminCategorySchema,
+  adminCreateProductSchema,
+  adminUpdateProductSchema,
 } from './validation.js';
+import { resolveProductLineItem, roundQty3 } from './pricingHelper.js';
 import {
   INITIAL_OUTLETS,
   INITIAL_PRODUCTS,
@@ -208,10 +212,17 @@ const generateId = (prefix: string) => `${prefix}-${randomUUID()}`;
 const IN_MEMORY_IDEMPOTENCY = new Map<string, { statusCode: number; response: any }>();
 
 const OUTLETS: any[] = INITIAL_OUTLETS.map((o) => ({ ...o }));
-let PRODUCTS = INITIAL_PRODUCTS.map((p) => ({ ...p }));
+let PRODUCTS: any[] = INITIAL_PRODUCTS.map((p) => ({
+  ...p,
+  allowDecimal: false,
+  isActive: true,
+  units: [],
+}));
 let INVENTORY: Record<string, { t1Stock: number; t2Stock: number; minAlert: number }> = Object.fromEntries(
   Object.entries(INITIAL_INVENTORY).map(([k, v]) => [k, { ...v }])
 );
+let CATEGORIES: Array<{ id: string; name: string; slug: string }> = SEED_CATEGORIES.map((c) => ({ ...c }));
+const AUDIT_LOGS: any[] = [];
 let TRANSFERS: any[] = [...INITIAL_TRANSFERS];
 let ORDERS: any[] = [...INITIAL_ORDERS];
 const SALES_TREND = [...INITIAL_SALES_TREND];
@@ -226,7 +237,7 @@ app.get('/outlets', async (c) => {
   return c.json(OUTLETS);
 });
 
-// 2. Master Products & Search
+// 2. Master Products & Search (Public catalog: active only, NEVER leaks HPP/costPrice)
 app.get('/products', async (c) => {
   const q = c.req.query('q')?.toLowerCase() || '';
   const outletId = c.req.query('outletId') || 'toko-2';
@@ -235,6 +246,7 @@ app.get('/products', async (c) => {
     const dbProds = await DbService.getProductsWithInventory();
     if (!dbProds) return c.json({ success: false, error: 'Gagal memuat produk dari database' }, 500);
     const filtered = dbProds
+      .filter((p) => p.isActive !== false)
       .filter(
         (p) =>
           p.name.toLowerCase().includes(q) ||
@@ -242,7 +254,7 @@ app.get('/products', async (c) => {
           (p.barcode && p.barcode.includes(q)) ||
           p.category.toLowerCase().includes(q)
       )
-      .map((p) => {
+      .map(({ costPrice: _hiddenHpp, ...p }) => {
         const fallbackImg = INITIAL_PRODUCTS.find((ip) => ip.id === p.id)?.image || '';
         const stock = outletId === 'toko-1' ? p.t1Stock : p.t2Stock;
         return {
@@ -255,24 +267,27 @@ app.get('/products', async (c) => {
     return c.json(filtered);
   }
 
-  const filtered = PRODUCTS.filter(
-    (p) =>
-      p.name.toLowerCase().includes(q) ||
-      p.sku.toLowerCase().includes(q) ||
-      (p.barcode && p.barcode.includes(q)) ||
-      p.category.toLowerCase().includes(q)
-  ).map((p) => {
-    const inv = INVENTORY[p.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
-    const stock = outletId === 'toko-1' ? inv.t1Stock : inv.t2Stock;
-    return {
-      ...p,
-      stock,
-      t1Stock: inv.t1Stock,
-      t2Stock: inv.t2Stock,
-      minAlert: inv.minAlert,
-      isLow: stock <= inv.minAlert,
-    };
-  });
+  const filtered = PRODUCTS
+    .filter((p) => p.isActive !== false)
+    .filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        (p.barcode && p.barcode.includes(q)) ||
+        p.category.toLowerCase().includes(q)
+    )
+    .map(({ costPrice: _hiddenHpp, ...p }) => {
+      const inv = INVENTORY[p.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
+      const stock = outletId === 'toko-1' ? inv.t1Stock : inv.t2Stock;
+      return {
+        ...p,
+        stock,
+        t1Stock: inv.t1Stock,
+        t2Stock: inv.t2Stock,
+        minAlert: inv.minAlert,
+        isLow: stock <= inv.minAlert,
+      };
+    });
   return c.json(filtered);
 });
 
@@ -527,11 +542,14 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
   if (!prod) {
     return c.json({ success: false, error: 'Produk tidak ditemukan' }, 400);
   }
+  if (!prod.allowDecimal && !Number.isInteger(actualStock)) {
+    return c.json({ success: false, error: 'Stok fisik produk satuan utuh harus bilangan bulat' }, 400);
+  }
 
-  const parsedActual = actualStock;
+  const parsedActual = roundQty3(actualStock);
   const inv = INVENTORY[prod.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
   const previousStock = targetOutletId === 'toko-1' ? inv.t1Stock : inv.t2Stock;
-  const difference = parsedActual - previousStock;
+  const difference = roundQty3(parsedActual - previousStock);
 
   // Apply atomic adjustment to memory inventory
   if (targetOutletId === 'toko-1') {
@@ -611,16 +629,9 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
         if (!prod) {
           throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
         }
-        const unitPrice = prod.sellingPrice;
-        const subtotal = unitPrice * item.qty;
-        totalAmount += subtotal;
-        return {
-          productId: item.productId,
-          productName: prod.name,
-          qty: item.qty,
-          unitPrice,
-          subtotal,
-        };
+        const resolved = resolveProductLineItem(prod, item);
+        totalAmount += resolved.subtotal;
+        return resolved;
       });
 
       const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
@@ -643,52 +654,42 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
     }
   }
 
-  // 1. Validasi Produk & Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
-  for (const item of items) {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    if (!prod) {
-      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
-    }
-    const inv = INVENTORY[item.productId];
-    const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-
-    if (available < item.qty) {
-      return c.json(
-        {
-          success: false,
-          error: `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
-        },
-        400
-      );
-    }
+  // 1. Validasi Produk, Satuan (curah/karungan) & Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
+  let totalAmount = 0;
+  let processedItems: Array<ReturnType<typeof resolveProductLineItem>>;
+  try {
+    processedItems = items.map((item) => {
+      const prod = PRODUCTS.find((p) => p.id === item.productId);
+      if (!prod) {
+        throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+      }
+      const resolved = resolveProductLineItem(prod, item);
+      const inv = INVENTORY[item.productId];
+      const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+      if (available < resolved.baseQtyDeducted) {
+        throw new DomainError(
+          `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
+          400
+        );
+      }
+      totalAmount += resolved.subtotal;
+      return resolved;
+    });
+  } catch (err) {
+    if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+    return c.json({ success: false, error: 'Item keranjang tidak valid' }, 400);
   }
 
-  let totalAmount = 0;
-
-  const processedItems = items.map((item) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
-    const unitPrice = prod.sellingPrice; // Server-authoritative price
-    const subtotal = unitPrice * item.qty;
-    totalAmount += subtotal;
-
-    // Deduct stock atomik dari outlet terkait
-    const inv = INVENTORY[item.productId];
+  for (const resolved of processedItems) {
+    const inv = INVENTORY[resolved.productId];
     if (inv) {
       if (targetOutletId === 'toko-1') {
-        inv.t1Stock = Math.max(0, inv.t1Stock - item.qty);
+        inv.t1Stock = roundQty3(Math.max(0, inv.t1Stock - resolved.baseQtyDeducted));
       } else {
-        inv.t2Stock = Math.max(0, inv.t2Stock - item.qty);
+        inv.t2Stock = roundQty3(Math.max(0, inv.t2Stock - resolved.baseQtyDeducted));
       }
     }
-
-    return {
-      productId: item.productId,
-      productName: prod.name,
-      qty: item.qty,
-      unitPrice,
-      subtotal,
-    };
-  });
+  }
 
   const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
   const order = {
@@ -1629,23 +1630,16 @@ app.post('/online-orders', async (c) => {
         if (!prod) {
           throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
         }
+        const resolved = resolveProductLineItem(prod, item);
         const available = outletId === 'toko-1' ? prod.t1Stock : prod.t2Stock;
-        if (available < item.qty) {
+        if (available < resolved.baseQtyDeducted) {
           throw new DomainError(
-            `Stok "${prod.name}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+            `Stok "${prod.name}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
             400
           );
         }
-        const unitPrice = prod.sellingPrice;
-        const itemSubtotal = unitPrice * item.qty;
-        subtotalAmount += itemSubtotal;
-        return {
-          productId: item.productId,
-          productName: prod.name,
-          qty: item.qty,
-          unitPrice,
-          subtotal: itemSubtotal,
-        };
+        subtotalAmount += resolved.subtotal;
+        return resolved;
       });
 
       const fulfillmentType = body.fulfillmentType || 'PICKUP';
@@ -1689,41 +1683,30 @@ app.post('/online-orders', async (c) => {
     return c.json({ success: false, error: 'Outlet tidak valid' }, 400);
   }
 
-  // Pre-validate product existence and stock availability at selected outlet
-  for (const item of rawItems) {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    if (!prod) {
-      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
-    }
-    const inv = INVENTORY[item.productId];
-    const available = outletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-
-    if (available < item.qty) {
-      return c.json(
-        {
-          success: false,
-          error: `Stok "${prod.name}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
-        },
-        400
-      );
-    }
-  }
-
   let subtotalAmount = 0;
-  const processedItems = rawItems.map((item) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
-    const unitPrice = prod.sellingPrice; // Server-authoritative price
-    const itemSubtotal = unitPrice * item.qty;
-    subtotalAmount += itemSubtotal;
-
-    return {
-      productId: item.productId,
-      productName: prod.name,
-      qty: item.qty,
-      unitPrice,
-      subtotal: itemSubtotal,
-    };
-  });
+  let processedItems: Array<ReturnType<typeof resolveProductLineItem>>;
+  try {
+    processedItems = rawItems.map((item) => {
+      const prod = PRODUCTS.find((p) => p.id === item.productId);
+      if (!prod) {
+        throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+      }
+      const resolved = resolveProductLineItem(prod, item);
+      const inv = INVENTORY[item.productId];
+      const available = outletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+      if (available < resolved.baseQtyDeducted) {
+        throw new DomainError(
+          `Stok "${prod.name}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
+          400
+        );
+      }
+      subtotalAmount += resolved.subtotal;
+      return resolved;
+    });
+  } catch (err) {
+    if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+    return c.json({ success: false, error: 'Item pesanan online tidak valid' }, 400);
+  }
 
   const fulfillmentType = body.fulfillmentType || 'PICKUP';
 
@@ -2295,6 +2278,222 @@ app.patch('/admin/outlets/:id', requireAuth, requireRoles('OWNER'), async (c) =>
         : OUTLETS[idx].type,
   };
   return c.json({ success: true, outlet: OUTLETS[idx] });
+});
+
+// 10. Admin Master Produk, Kategori, Satuan & Audit Harga/HPP (Tiket 05)
+app.get('/admin/categories', requireAuth, requireStaff, async (c) => {
+  if (useDb()) {
+    try {
+      return c.json(await DbService.getCategories());
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat kategori dari database' }, 500);
+    }
+  }
+  return c.json(CATEGORIES);
+});
+
+app.post('/admin/categories', requireAuth, requireRoles('OWNER'), async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminCategorySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Nama kategori tidak valid' }, 400);
+  }
+  if (useDb()) {
+    try {
+      const cat = await DbService.createCategory(parsed.data.name);
+      return c.json({ success: true, category: cat }, 201);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal membuat kategori di database' }, 500);
+    }
+  }
+  const trimmed = parsed.data.name.trim();
+  const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (CATEGORIES.some((cat) => cat.slug === slug)) {
+    return c.json({ success: false, error: `Kategori "${trimmed}" sudah ada` }, 409);
+  }
+  const cat = { id: `cat-${slug}`, name: trimmed, slug };
+  CATEGORIES.push(cat);
+  return c.json({ success: true, category: cat }, 201);
+});
+
+app.get('/admin/products', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  if (useDb()) {
+    const rows = await DbService.getProductsWithInventory();
+    if (!rows) return c.json({ success: false, error: 'Gagal memuat master produk dari database' }, 500);
+    return c.json(rows);
+  }
+  return c.json(
+    PRODUCTS.map((p) => {
+      const inv = INVENTORY[p.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
+      return {
+        ...p,
+        t1Stock: inv.t1Stock,
+        t2Stock: inv.t2Stock,
+        minAlert: inv.minAlert,
+      };
+    })
+  );
+});
+
+app.post('/admin/products', requireAuth, requireRoles('OWNER'), async (c) => {
+  const actor = c.get('user') as SessionUser;
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminCreateProductSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input produk tidak valid' }, 400);
+  }
+  const data = parsed.data;
+  const newId = `p-${randomUUID().slice(0, 8)}`;
+
+  if (useDb()) {
+    try {
+      const product = await DbService.createAdminProduct(
+        {
+          id: newId,
+          ...data,
+        },
+        { id: actor.id, name: actor.name }
+      );
+      return c.json({ success: true, product }, 201);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal membuat produk baru di database' }, 500);
+    }
+  }
+
+  if (PRODUCTS.some((p) => p.sku.toLowerCase() === data.sku.toLowerCase())) {
+    return c.json({ success: false, error: `SKU "${data.sku}" sudah digunakan produk lain` }, 409);
+  }
+  const unitsWithIds = (data.units || []).map((u, idx) => ({
+    id: u.id || `unit-${newId}-${idx + 1}`,
+    ...u,
+  }));
+  const newProd = {
+    id: newId,
+    sku: data.sku,
+    barcode: data.barcode || data.sku,
+    name: data.name,
+    category: data.category,
+    unit: data.unit,
+    allowDecimal: Boolean(data.allowDecimal),
+    costPrice: data.costPrice,
+    sellingPrice: data.sellingPrice,
+    image: data.image || '',
+    isActive: data.isActive ?? true,
+    units: unitsWithIds,
+  };
+  PRODUCTS.push(newProd);
+  INVENTORY[newId] = { t1Stock: 0, t2Stock: 0, minAlert: data.minAlert ?? 5 };
+  AUDIT_LOGS.unshift({
+    id: `AUD-${randomUUID()}`,
+    actorId: actor.id,
+    actorName: actor.name,
+    action: 'CREATE_PRODUCT',
+    entityType: 'product',
+    entityId: newId,
+    oldValue: null,
+    newValue: {
+      sku: data.sku,
+      name: data.name,
+      costPrice: data.costPrice,
+      sellingPrice: data.sellingPrice,
+      unit: data.unit,
+      allowDecimal: Boolean(data.allowDecimal),
+    },
+    reason: 'Pembuatan master produk baru',
+    createdAt: new Date().toISOString(),
+  });
+  return c.json(
+    {
+      success: true,
+      product: {
+        ...newProd,
+        t1Stock: 0,
+        t2Stock: 0,
+        minAlert: data.minAlert ?? 5,
+      },
+    },
+    201
+  );
+});
+
+app.patch('/admin/products/:id', requireAuth, requireRoles('OWNER'), async (c) => {
+  const actor = c.get('user') as SessionUser;
+  const id = c.req.param('id') || '';
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminUpdateProductSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input pembaruan produk tidak valid' }, 400);
+  }
+  const patch = parsed.data;
+
+  if (useDb()) {
+    try {
+      const updated = await DbService.updateAdminProduct(id, patch, { id: actor.id, name: actor.name });
+      return c.json({ success: true, product: updated });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memperbarui produk di database' }, 500);
+    }
+  }
+
+  const idx = PRODUCTS.findIndex((p) => p.id === id);
+  if (idx === -1) {
+    return c.json({ success: false, error: 'Produk tidak ditemukan' }, 404);
+  }
+  const prev = PRODUCTS[idx];
+  const nextUnits = patch.units
+    ? patch.units.map((u, uIdx) => ({ id: u.id || `unit-${id}-${uIdx + 1}`, ...u }))
+    : prev.units;
+
+  const updated = {
+    ...prev,
+    ...patch,
+    units: nextUnits,
+  };
+  PRODUCTS[idx] = updated;
+  if (patch.minAlert !== undefined && INVENTORY[id]) {
+    INVENTORY[id].minAlert = patch.minAlert;
+  }
+  if (
+    (patch.costPrice !== undefined && patch.costPrice !== prev.costPrice) ||
+    (patch.sellingPrice !== undefined && patch.sellingPrice !== prev.sellingPrice)
+  ) {
+    AUDIT_LOGS.unshift({
+      id: `AUD-${randomUUID()}`,
+      actorId: actor.id,
+      actorName: actor.name,
+      action: 'PRICE_HPP_CHANGE',
+      entityType: 'product',
+      entityId: id,
+      oldValue: { costPrice: prev.costPrice, sellingPrice: prev.sellingPrice },
+      newValue: { costPrice: updated.costPrice, sellingPrice: updated.sellingPrice },
+      reason: 'Pembaruan harga jual / HPP master produk',
+      createdAt: new Date().toISOString(),
+    });
+  }
+  const inv = INVENTORY[id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
+  return c.json({
+    success: true,
+    product: {
+      ...updated,
+      t1Stock: inv.t1Stock,
+      t2Stock: inv.t2Stock,
+      minAlert: inv.minAlert,
+    },
+  });
+});
+
+app.get('/admin/audit-logs', requireAuth, requireRoles('OWNER'), async (c) => {
+  if (useDb()) {
+    try {
+      return c.json(await DbService.getAuditLogs());
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat audit log dari database' }, 500);
+    }
+  }
+  return c.json(AUDIT_LOGS);
 });
 
 // Helper testing state accessors

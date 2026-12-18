@@ -15,12 +15,14 @@ import {
   Package,
   ClipboardCheck,
   ImagePlus,
+  Plus,
 } from 'lucide-react';
 import { outletStore, OutletId, OUTLET_CONFIG } from '@/lib/outletStore';
 import { authStore } from '@/lib/authStore';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { StockOpnameModal } from '@/components/inventory/StockOpnameModal';
 import { ProductImageUploadModal } from '@/components/inventory/ProductImageUploadModal';
+import { AdminProductModal } from '@/components/inventory/AdminProductModal';
 
 export const Route = createFileRoute('/inventory')({
   component: InventoryPage,
@@ -35,6 +37,9 @@ function InventoryPage() {
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
   const [isOpnameModalOpen, setIsOpnameModalOpen] = useState(false);
+  const [isProductModalOpen, setIsProductModalOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<any | null>(null);
+  const [categories, setCategories] = useState<string[]>([]);
   const [uploadTargetProduct, setUploadTargetProduct] = useState<{
     id: string;
     sku: string;
@@ -78,6 +83,12 @@ function InventoryPage() {
   useEffect(() => {
     if (!currentUser) return;
     loadMonitoring();
+    fetch('/api/admin/categories')
+      .then((res) => (res.ok ? res.json() : []))
+      .then((cats) => {
+        if (Array.isArray(cats)) setCategories(cats.map((c: any) => c.name));
+      })
+      .catch(() => {});
   }, [currentUser]);
 
   // Filtered rows
@@ -130,6 +141,19 @@ function InventoryPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {currentUser?.role === 'OWNER' && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingProduct(null);
+                setIsProductModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold shadow-xs cursor-pointer transition-all hover:opacity-90"
+            >
+              <Plus className="size-3.5" />
+              <span>Tambah Produk</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsOpnameModalOpen(true)}
@@ -344,9 +368,31 @@ function InventoryPage() {
                             </span>
                           </button>
                           <div>
-                            <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500 block">
-                              {row.product.sku}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-mono text-[10px] text-zinc-400 dark:text-zinc-500">
+                                {row.product.sku}
+                              </span>
+                              {row.product.allowDecimal && (
+                                <span className="rounded bg-blue-500/10 px-1 py-0.2 text-[9px] font-bold text-blue-700 dark:text-blue-300">
+                                  CURAH
+                                </span>
+                              )}
+                              {currentUser?.role === 'OWNER' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingProduct({
+                                      ...row.product,
+                                      minAlert: row.minAlertQty,
+                                    });
+                                    setIsProductModalOpen(true);
+                                  }}
+                                  className="text-[10px] font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 underline cursor-pointer"
+                                >
+                                  Edit Master
+                                </button>
+                              )}
+                            </div>
                             <strong className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs block">
                               {row.product.name}
                             </strong>
@@ -565,6 +611,15 @@ function InventoryPage() {
             )
           );
         }}
+      />
+
+      {/* Admin Product Master CRUD Modal */}
+      <AdminProductModal
+        isOpen={isProductModalOpen}
+        onClose={() => setIsProductModalOpen(false)}
+        editingProduct={editingProduct}
+        categories={categories}
+        onSaved={loadMonitoring}
       />
     </DashboardLayout>
   );

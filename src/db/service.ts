@@ -429,24 +429,261 @@ export class DbService {
 
   static async getProductsWithInventory() {
     try {
-      const [prods, invs] = await Promise.all([
+      const [prods, invs, extRows] = await Promise.all([
         db.select().from(products),
         db.select().from(inventory),
+        db.select().from(idempotencyKeys).where(like(idempotencyKeys.key, 'product-ext:%')),
       ]);
+
+      const extMap = new Map<string, any>();
+      for (const row of extRows) {
+        extMap.set(row.key.replace('product-ext:', ''), JSON.parse(row.responseJson));
+      }
 
       return prods.map((p) => {
         const t1Inv = invs.find((i) => i.productId === p.id && i.outletId === 'toko-1');
         const t2Inv = invs.find((i) => i.productId === p.id && i.outletId === 'toko-2');
+        const ext = extMap.get(p.id) || {};
         return {
           ...p,
-          t1Stock: t1Inv?.stockQty ?? 0,
-          t2Stock: t2Inv?.stockQty ?? 0,
-          minAlert: t2Inv?.minAlertQty ?? 6,
+          t1Stock: ext.t1DecimalStock ?? t1Inv?.stockQty ?? 0,
+          t2Stock: ext.t2DecimalStock ?? t2Inv?.stockQty ?? 0,
+          minAlert: ext.minAlert ?? t2Inv?.minAlertQty ?? 6,
+          allowDecimal: Boolean(ext.allowDecimal),
+          isActive: ext.isActive ?? true,
+          units: Array.isArray(ext.units) ? ext.units : [],
         };
       });
     } catch {
       return null;
     }
+  }
+
+  static async getCategories(): Promise<Array<{ id: string; name: string; slug: string }>> {
+    const defaults = [
+      { id: 'cat-sembako', name: 'Sembako', slug: 'sembako' },
+      { id: 'cat-bahan-kue', name: 'Bahan Kue', slug: 'bahan-kue' },
+      { id: 'cat-minuman', name: 'Minuman', slug: 'minuman' },
+      { id: 'cat-makanan-cepat', name: 'Makanan Cepat', slug: 'makanan-cepat' },
+      { id: 'cat-bumbu-dapur', name: 'Bumbu Dapur', slug: 'bumbu-dapur' },
+      { id: 'cat-kebersihan', name: 'Kebersihan', slug: 'kebersihan' },
+      { id: 'cat-snack', name: 'Snack', slug: 'snack' },
+    ];
+    const extra = await DbService.getKeyValue<Array<{ id: string; name: string; slug: string }>>('admin-categories');
+    const customList = extra?.payload || [];
+    const seen = new Set(defaults.map((d) => d.slug));
+    const merged = [...defaults];
+    for (const c of customList) {
+      if (!seen.has(c.slug)) {
+        merged.push(c);
+        seen.add(c.slug);
+      }
+    }
+    return merged;
+  }
+
+  static async createCategory(name: string) {
+    const trimmed = name.trim();
+    const slug = trimmed.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    const existing = await DbService.getCategories();
+    if (existing.some((c) => c.slug === slug)) {
+      throw new DomainError(`Kategori "${trimmed}" sudah ada`, 409);
+    }
+    const created = { id: `cat-${slug}`, name: trimmed, slug };
+    const extra = await DbService.getKeyValue<typeof existing>('admin-categories');
+    await DbService.saveKeyValue('admin-categories', '/api/admin/categories', [
+      ...(extra?.payload || []),
+      created,
+    ]);
+    return created;
+  }
+
+  static async recordAuditLog(entry: {
+    id: string;
+    actorId: string;
+    actorName: string;
+    action: string;
+    entityType: string;
+    entityId: string;
+    oldValue?: any;
+    newValue?: any;
+    reason?: string;
+  }) {
+    const record = {
+      ...entry,
+      createdAt: new Date().toISOString(),
+    };
+    await DbService.saveKeyValue(`audit-log:${entry.id}`, '/api/admin/audit-logs', record);
+    return record;
+  }
+
+  static async getAuditLogs() {
+    const rows = await db
+      .select()
+      .from(idempotencyKeys)
+      .where(like(idempotencyKeys.key, 'audit-log:%'));
+    return rows
+      .map((r) => JSON.parse(r.responseJson))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  static async createAdminProduct(
+    data: {
+      id: string;
+      sku: string;
+      barcode?: string;
+      name: string;
+      category: string;
+      unit: string;
+      allowDecimal?: boolean;
+      costPrice: number;
+      sellingPrice: number;
+      minAlert?: number;
+      image?: string | null;
+      isActive?: boolean;
+      units?: Array<{ id?: string; unitName: string; conversionToBase: number; sellingPrice: number; isDefault?: boolean }>;
+    },
+    actor: { id: string; name: string }
+  ) {
+    const existingSku = await db.select().from(products).where(eq(products.sku, data.sku)).limit(1);
+    if (existingSku[0]) {
+      throw new DomainError(`SKU "${data.sku}" sudah digunakan produk lain`, 409);
+    }
+
+    const minAlertQty = Math.round(data.minAlert ?? 5);
+    await db.transaction(async (tx) => {
+      await tx.insert(products).values({
+        id: data.id,
+        sku: data.sku,
+        barcode: data.barcode || data.sku,
+        name: data.name,
+        category: data.category,
+        unit: data.unit,
+        costPrice: data.costPrice,
+        sellingPrice: data.sellingPrice,
+        image: data.image || null,
+      });
+
+      await tx.insert(inventory).values([
+        { id: `inv-t1-${data.id}`, outletId: 'toko-1', productId: data.id, stockQty: 0, minAlertQty },
+        { id: `inv-t2-${data.id}`, outletId: 'toko-2', productId: data.id, stockQty: 0, minAlertQty },
+      ]);
+    });
+
+    const unitsWithIds = (data.units || []).map((u, idx) => ({
+      id: u.id || `unit-${data.id}-${idx + 1}`,
+      ...u,
+    }));
+    await DbService.saveKeyValue(`product-ext:${data.id}`, '/api/admin/products', {
+      allowDecimal: Boolean(data.allowDecimal),
+      minAlert: data.minAlert ?? 5,
+      isActive: data.isActive ?? true,
+      units: unitsWithIds,
+    });
+
+    await DbService.recordAuditLog({
+      id: `AUD-${randomUUID()}`,
+      actorId: actor.id,
+      actorName: actor.name,
+      action: 'CREATE_PRODUCT',
+      entityType: 'product',
+      entityId: data.id,
+      oldValue: null,
+      newValue: {
+        sku: data.sku,
+        name: data.name,
+        costPrice: data.costPrice,
+        sellingPrice: data.sellingPrice,
+        unit: data.unit,
+        allowDecimal: Boolean(data.allowDecimal),
+      },
+      reason: 'Pembuatan master produk baru',
+    });
+
+    return {
+      ...data,
+      barcode: data.barcode || data.sku,
+      image: data.image || '',
+      allowDecimal: Boolean(data.allowDecimal),
+      minAlert: data.minAlert ?? 5,
+      isActive: data.isActive ?? true,
+      units: unitsWithIds,
+      t1Stock: 0,
+      t2Stock: 0,
+    };
+  }
+
+  static async updateAdminProduct(
+    id: string,
+    patch: {
+      name?: string;
+      category?: string;
+      unit?: string;
+      allowDecimal?: boolean;
+      costPrice?: number;
+      sellingPrice?: number;
+      minAlert?: number;
+      image?: string | null;
+      isActive?: boolean;
+      units?: Array<{ id?: string; unitName: string; conversionToBase: number; sellingPrice: number; isDefault?: boolean }>;
+    },
+    actor: { id: string; name: string }
+  ) {
+    const rows = await db.select().from(products).where(eq(products.id, id)).limit(1);
+    if (!rows[0]) {
+      throw new DomainError('Produk tidak ditemukan', 404);
+    }
+    const prev = rows[0];
+    const [updated] = await db
+      .update(products)
+      .set({
+        name: patch.name ?? prev.name,
+        category: patch.category ?? prev.category,
+        unit: patch.unit ?? prev.unit,
+        costPrice: patch.costPrice ?? prev.costPrice,
+        sellingPrice: patch.sellingPrice ?? prev.sellingPrice,
+        image: patch.image !== undefined ? patch.image : prev.image,
+        updatedAt: new Date(),
+      })
+      .where(eq(products.id, id))
+      .returning();
+
+    const prevExt = await DbService.getKeyValue<any>(`product-ext:${id}`);
+    const nextExt = {
+      ...(prevExt?.payload || {}),
+      ...(patch.allowDecimal !== undefined ? { allowDecimal: patch.allowDecimal } : {}),
+      ...(patch.minAlert !== undefined ? { minAlert: patch.minAlert } : {}),
+      ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+      ...(patch.units !== undefined
+        ? {
+            units: patch.units.map((u, idx) => ({
+              id: u.id || `unit-${id}-${idx + 1}`,
+              ...u,
+            })),
+          }
+        : {}),
+    };
+    await DbService.saveKeyValue(`product-ext:${id}`, '/api/admin/products', nextExt);
+
+    if (
+      (patch.costPrice !== undefined && patch.costPrice !== prev.costPrice) ||
+      (patch.sellingPrice !== undefined && patch.sellingPrice !== prev.sellingPrice)
+    ) {
+      await DbService.recordAuditLog({
+        id: `AUD-${randomUUID()}`,
+        actorId: actor.id,
+        actorName: actor.name,
+        action: 'PRICE_HPP_CHANGE',
+        entityType: 'product',
+        entityId: id,
+        oldValue: { costPrice: prev.costPrice, sellingPrice: prev.sellingPrice },
+        newValue: { costPrice: updated.costPrice, sellingPrice: updated.sellingPrice },
+        reason: 'Pembaruan harga jual / HPP master produk',
+      });
+    }
+
+    const all = await DbService.getProductsWithInventory();
+    return all?.find((p) => p.id === id) || updated;
   }
 
   static async updateProductImage(productId: string, imageUrl: string) {
@@ -663,6 +900,7 @@ export class DbService {
       productId: string;
       productName: string;
       qty: number;
+      baseQtyDeducted?: number;
       unitPrice: number;
       subtotal: number;
     }>;
@@ -683,19 +921,21 @@ export class DbService {
         }
       }
 
-      // Atomic stock deduction per item with stock >= qty guard
+      // Atomic stock deduction per item with stock >= qty guard (supports integer & decimal base units)
       for (const item of orderData.items) {
+        const deductQty = item.baseQtyDeducted ?? item.qty;
+        const intDeduct = Math.round(deductQty);
         const updated = await tx
           .update(inventory)
           .set({
-            stockQty: sql`${inventory.stockQty} - ${item.qty}`,
+            stockQty: sql`${inventory.stockQty} - ${intDeduct}`,
             updatedAt: new Date(),
           })
           .where(
             and(
               eq(inventory.outletId, orderData.outletId),
               eq(inventory.productId, item.productId),
-              gte(inventory.stockQty, item.qty)
+              gte(inventory.stockQty, Math.ceil(deductQty))
             )
           )
           .returning();
@@ -723,12 +963,13 @@ export class DbService {
         .returning();
 
       for (const item of orderData.items) {
+        const storedQty = Math.max(1, Math.round(item.baseQtyDeducted ?? item.qty));
         await tx.insert(orderItems).values({
           id: `${orderData.id}-${item.productId}-${randomUUID().slice(0, 8)}`,
           orderId: orderData.id,
           productId: item.productId,
           productName: item.productName,
-          qty: item.qty,
+          qty: storedQty,
           unitPrice: item.unitPrice,
           subtotal: item.subtotal,
         });
