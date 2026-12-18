@@ -59,6 +59,15 @@ import {
 import { buildFinancialReport, buildSalesTrend7Days } from './reportsHelper.js';
 import { isSwaggerEnabled, buildOpenApiSpec, renderSwaggerHtml } from './openapi.js';
 import {
+  chargeMidtransQrisGateway,
+  computeMidtransSignature,
+  fetchMidtransStatusGateway,
+  getEffectiveWebhookSecret,
+  isMidtransLiveMode,
+  refundMidtransGateway,
+  verifyMidtransWebhook,
+} from './midtransHelper.js';
+import {
   isS3Configured,
   validateProductImageFile,
   validateImageMagicBytes,
@@ -1259,21 +1268,157 @@ app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', '
   });
 });
 
-// 4.1. Midtrans Sandbox Digital Payment (QRIS & Webhook with Idempotency)
+// 4.1. Midtrans Sandbox / Simulasi Digital Payment (QRIS & SHA-512 Idempotent Webhook)
+type MidtransResolvedItem = ReturnType<typeof resolveProductLineItem>;
+
 interface MidtransTx {
   orderId: string;
   outletId: string;
+  outletName?: string;
+  onlineOrderId?: string | null;
+  deliveryFee: number;
   grossAmount: number;
-  items: Array<{ productId: string; productName: string; qty: number; unitPrice: number; subtotal: number }>;
+  items: MidtransResolvedItem[];
   paymentType: string;
   status: 'pending' | 'settlement' | 'expire' | 'cancel';
   qrString: string;
+  expiresAt: string;
+  mode: 'live_sandbox' | 'simulation';
   cashierName: string;
   createdAt: string;
+  settledOrder?: any;
 }
 
 const MIDTRANS_TRANSACTIONS: Record<string, MidtransTx> = {};
 const PROCESSED_WEBHOOK_IDS = new Set<string>();
+
+async function finalizeMidtransSettlement(tx: MidtransTx) {
+  if (tx.status === 'expire' || tx.status === 'cancel' || new Date(tx.expiresAt).getTime() <= Date.now()) {
+    tx.status = tx.status === 'cancel' ? 'cancel' : 'expire';
+    if (useDb()) {
+      await DbService.saveKeyValue(`midtrans-tx:${tx.orderId}`, '/api/pos/midtrans/charge', tx).catch(() => null);
+    }
+    throw new DomainError('Tagihan QRIS sudah kedaluwarsa atau dibatalkan; stok tidak dipotong', 409);
+  }
+
+  const targetOutletId = tx.outletId;
+
+  if (useDb()) {
+    const dbOutlets = await DbService.getOutlets();
+    if (!dbOutlets) throw new DomainError('Gagal memuat outlet dari database', 500);
+    const currentOutlet = dbOutlets.find((o) => o.id === targetOutletId);
+    const result = await DbService.executePosCheckout({
+      id: tx.orderId,
+      outletId: tx.outletId,
+      outletName: tx.outletName || currentOutlet?.name || targetOutletId,
+      onlineOrderId: tx.onlineOrderId || undefined,
+      deliveryFee: tx.deliveryFee || 0,
+      totalAmount: tx.grossAmount,
+      paymentMethod: 'QRIS_MIDTRANS',
+      cashReceived: tx.grossAmount,
+      cashChange: 0,
+      cashierName: tx.cashierName,
+      idempotencyKey: `midtrans:${tx.orderId}`,
+      items: tx.items,
+    });
+    PROCESSED_WEBHOOK_IDS.add(tx.orderId);
+    tx.status = 'settlement';
+    tx.settledOrder = result.response.order;
+    await DbService.saveKeyValue(`midtrans-tx:${tx.orderId}`, '/api/pos/midtrans/charge', tx);
+    return { alreadyProcessed: result.replayed, order: result.response.order };
+  }
+
+  const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
+
+  // Validate stock & pulled online order atomically before mutating memory state
+  if (tx.onlineOrderId) {
+    const pulled = ONLINE_ORDERS.find((o) => o.id === tx.onlineOrderId);
+    if (!pulled) throw new DomainError('Pesanan online tidak ditemukan', 404);
+    if (PULLED_ONLINE_ORDERS.has(pulled.id) || pulled.status === 'COMPLETED') {
+      throw new DomainError('Pesanan online sudah pernah ditarik & dilunasi sebelumnya', 409);
+    }
+  }
+
+  for (const item of tx.items) {
+    const inv = INVENTORY[item.productId];
+    const needed = item.baseQtyDeducted ?? item.qty;
+    const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+    if (!inv || available < needed) {
+      throw new DomainError(`Stok "${item.productName}" tidak mencukupi saat settlement QRIS`, 400);
+    }
+  }
+
+  if (tx.onlineOrderId) {
+    const pulled = ONLINE_ORDERS.find((o) => o.id === tx.onlineOrderId);
+    if (pulled) {
+      PULLED_ONLINE_ORDERS.add(pulled.id);
+      pulled.status = 'COMPLETED';
+      pulled.updatedAt = new Date().toISOString();
+    }
+  }
+
+  for (const item of tx.items) {
+    const inv = INVENTORY[item.productId];
+    const deducted = item.baseQtyDeducted ?? item.qty;
+    if (inv) {
+      if (targetOutletId === 'toko-1') {
+        const before = inv.t1Stock;
+        const after = roundQty3(Math.max(0, before - deducted));
+        inv.t1Stock = after;
+        recordMemoryStockMovement({
+          outletId: targetOutletId,
+          productId: item.productId,
+          productName: item.productName,
+          beforeQty: before,
+          deltaQty: -deducted,
+          afterQty: after,
+          source: 'POS_CHECKOUT',
+          referenceId: tx.orderId,
+          actorName: tx.cashierName,
+          reason: 'Penjualan POS (QRIS_MIDTRANS)',
+        });
+      } else {
+        const before = inv.t2Stock;
+        const after = roundQty3(Math.max(0, before - deducted));
+        inv.t2Stock = after;
+        recordMemoryStockMovement({
+          outletId: targetOutletId,
+          productId: item.productId,
+          productName: item.productName,
+          beforeQty: before,
+          deltaQty: -deducted,
+          afterQty: after,
+          source: 'POS_CHECKOUT',
+          referenceId: tx.orderId,
+          actorName: tx.cashierName,
+          reason: 'Penjualan POS (QRIS_MIDTRANS)',
+        });
+      }
+    }
+  }
+
+  const order = {
+    id: tx.orderId,
+    outletId: tx.outletId,
+    outletName: tx.outletName || currentOutlet.name,
+    onlineOrderId: tx.onlineOrderId || null,
+    deliveryFee: tx.deliveryFee || 0,
+    status: 'COMPLETED',
+    totalAmount: tx.grossAmount,
+    paymentMethod: 'QRIS_MIDTRANS',
+    cashReceived: tx.grossAmount,
+    cashChange: 0,
+    cashierName: tx.cashierName,
+    items: tx.items,
+    createdAt: new Date().toISOString(),
+  };
+
+  ORDERS.unshift(order);
+  PROCESSED_WEBHOOK_IDS.add(tx.orderId);
+  tx.status = 'settlement';
+  tx.settledOrder = order;
+  return { alreadyProcessed: false, order };
+}
 
 app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
@@ -1282,7 +1427,7 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
   if (!parsed.success) {
     return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input charge tidak valid' }, 400);
   }
-  const { outletId, items, cashierName } = parsed.data;
+  const { outletId, onlineOrderId, items, cashierName } = parsed.data;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
   if (!canAccessOutlet(user, targetOutletId)) {
@@ -1290,8 +1435,9 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
   }
 
   let currentOutlet: { id: string; name: string };
-  let grossAmount = 0;
-  let processedItems: Array<{ productId: string; productName: string; qty: number; unitPrice: number; subtotal: number }>;
+  let itemsSubtotal = 0;
+  let deliveryFee = 0;
+  let processedItems: MidtransResolvedItem[];
 
   if (useDb()) {
     try {
@@ -1313,24 +1459,32 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
         if (!prod) {
           throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
         }
+        const resolved = resolveProductLineItem(prod, item);
         const available = targetOutletId === 'toko-1' ? prod.t1Stock : prod.t2Stock;
-        if (available < item.qty) {
+        if (available < resolved.baseQtyDeducted) {
           throw new DomainError(
-            `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+            `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
             400
           );
         }
-        const unitPrice = prod.sellingPrice;
-        const subtotal = unitPrice * item.qty;
-        grossAmount += subtotal;
-        return {
-          productId: item.productId,
-          productName: prod.name,
-          qty: item.qty,
-          unitPrice,
-          subtotal,
-        };
+        itemsSubtotal += resolved.subtotal;
+        return resolved;
       });
+
+      if (onlineOrderId) {
+        const pulled = await DbService.getOnlineOrderById(onlineOrderId);
+        if (!pulled) return c.json({ success: false, error: 'Pesanan online tidak ditemukan' }, 404);
+        if (pulled.outletId !== targetOutletId) {
+          return c.json({ success: false, error: 'Forbidden: Pesanan online bukan milik gerai ini' }, 403);
+        }
+        if (pulled.status === 'CANCELLED') {
+          return c.json({ success: false, error: 'Pesanan online ini telah dibatalkan' }, 400);
+        }
+        if (pulled.status === 'COMPLETED') {
+          return c.json({ success: false, error: 'Pesanan online sudah pernah ditarik & dilunasi sebelumnya' }, 409);
+        }
+        deliveryFee = pulled.deliveryFee ?? 0;
+      }
     } catch (err) {
       if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
       return c.json({ success: false, error: 'Gagal memvalidasi tagihan QRIS ke database' }, 500);
@@ -1338,114 +1492,120 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
   } else {
     currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
-    for (const item of items) {
-      const prod = PRODUCTS.find((p) => p.id === item.productId);
-      if (!prod) {
-        return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
+    if (onlineOrderId) {
+      const pulled = ONLINE_ORDERS.find((o) => o.id === onlineOrderId);
+      if (!pulled) return c.json({ success: false, error: 'Pesanan online tidak ditemukan' }, 404);
+      if (pulled.outletId !== targetOutletId) {
+        return c.json({ success: false, error: 'Forbidden: Pesanan online bukan milik gerai ini' }, 403);
       }
-      const inv = INVENTORY[item.productId];
-      const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-
-      if (available < item.qty) {
-        return c.json(
-          {
-            success: false,
-            error: `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
-          },
-          400
-        );
+      if (pulled.status === 'CANCELLED') {
+        return c.json({ success: false, error: 'Pesanan online ini telah dibatalkan' }, 400);
       }
+      if (pulled.status === 'COMPLETED' || PULLED_ONLINE_ORDERS.has(onlineOrderId)) {
+        return c.json({ success: false, error: 'Pesanan online sudah pernah ditarik & dilunasi sebelumnya' }, 409);
+      }
+      deliveryFee = pulled.deliveryFee ?? 0;
     }
 
-    processedItems = items.map((item) => {
-      const prod = PRODUCTS.find((p) => p.id === item.productId)!;
-      const unitPrice = prod.sellingPrice;
-      const subtotal = unitPrice * item.qty;
-      grossAmount += subtotal;
-
-      return {
-        productId: item.productId,
-        productName: prod.name,
-        qty: item.qty,
-        unitPrice,
-        subtotal,
-      };
-    });
+    try {
+      processedItems = items.map((item) => {
+        const prod = PRODUCTS.find((p) => p.id === item.productId);
+        if (!prod) {
+          throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+        }
+        const resolved = resolveProductLineItem(prod, item);
+        const inv = INVENTORY[item.productId];
+        const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+        if (available < resolved.baseQtyDeducted) {
+          throw new DomainError(
+            `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
+            400
+          );
+        }
+        itemsSubtotal += resolved.subtotal;
+        return resolved;
+      });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Item keranjang QRIS tidak valid' }, 400);
+    }
   }
 
+  const grossAmount = itemsSubtotal + deliveryFee;
   const orderId = generateId('TRX');
-  const qrString = `00020101021226580016ID.CO.MIDTRANS.WWW01189360091800000000005204541153033605802ID5914POS MULTICABANG6007CIREBON62070703A016304${orderId.slice(-4)}`;
+  const resolvedCashierName = cashierName || user.name || 'Kasir';
+
+  let gatewayCharge: Awaited<ReturnType<typeof chargeMidtransQrisGateway>>;
+  try {
+    gatewayCharge = await chargeMidtransQrisGateway({
+      orderId,
+      grossAmount,
+      cashierName: resolvedCashierName,
+    });
+  } catch (err: any) {
+    return c.json({ success: false, error: err?.message || 'Gagal menghubungi gateway Midtrans QRIS' }, 502);
+  }
 
   const tx: MidtransTx = {
     orderId,
     outletId: currentOutlet.id,
+    outletName: currentOutlet.name,
+    onlineOrderId: onlineOrderId || null,
+    deliveryFee,
     grossAmount,
     items: processedItems,
     paymentType: 'qris',
     status: 'pending',
-    qrString,
-    cashierName: cashierName || user.name || 'Kasir',
+    qrString: gatewayCharge.qrString,
+    expiresAt: gatewayCharge.expiresAt,
+    mode: gatewayCharge.mode,
+    cashierName: resolvedCashierName,
     createdAt: new Date().toISOString(),
   };
 
   if (useDb()) {
     try {
-      await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', {
-        ...tx,
-        outletName: currentOutlet.name,
-      });
+      await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx);
     } catch {
       return c.json({ success: false, error: 'Gagal menyimpan tagihan QRIS ke database' }, 500);
     }
   }
   MIDTRANS_TRANSACTIONS[orderId] = tx;
 
+  const simulationSignature = !isMidtransLiveMode()
+    ? computeMidtransSignature(orderId, '200', `${grossAmount}.00`, getEffectiveWebhookSecret())
+    : undefined;
+
   return c.json({
     success: true,
     orderId,
     grossAmount,
+    deliveryFee,
+    onlineOrderId: tx.onlineOrderId,
     paymentType: 'qris',
     transactionStatus: 'pending',
-    qrString,
+    qrString: tx.qrString,
+    expiresAt: tx.expiresAt,
     outletName: currentOutlet.name,
     environment: 'sandbox',
+    mode: tx.mode,
+    ...(simulationSignature ? { simulationSignature } : {}),
   });
 });
 
 app.post('/pos/midtrans/webhook', async (c) => {
-  const body = await c.req.json();
-  const orderId = body.order_id || body.orderId;
-  const transactionStatus = (body.transaction_status || body.transactionStatus || '').toLowerCase();
+  const body = await c.req.json().catch(() => ({} as Record<string, any>));
+  const orderId = String(body.order_id || body.orderId || '').trim();
+  const transactionStatus = String(body.transaction_status || body.transactionStatus || '').toLowerCase();
 
   if (!orderId) {
     return c.json({ success: false, error: 'order_id wajib disertakan' }, 400);
   }
 
-  if (useDb()) {
-    try {
-      const existingSettled = await DbService.getKeyValue(`midtrans:${orderId}`);
-      if (existingSettled) {
-        return c.json({
-          success: true,
-          alreadyProcessed: true,
-          message: 'Notifikasi webhook telah diproses sebelumnya (Idempotency Active)',
-        });
-      }
-    } catch {
-      return c.json({ success: false, error: 'Gagal memverifikasi idempotency webhook di database' }, 500);
-    }
-  } else if (PROCESSED_WEBHOOK_IDS.has(orderId)) {
-    return c.json({
-      success: true,
-      alreadyProcessed: true,
-      message: 'Notifikasi webhook telah diproses sebelumnya (Idempotency Active)',
-    });
-  }
-
-  let tx: (MidtransTx & { outletName?: string }) | undefined = MIDTRANS_TRANSACTIONS[orderId];
+  let tx: MidtransTx | undefined = MIDTRANS_TRANSACTIONS[orderId];
   if (!tx && useDb()) {
     try {
-      const persisted = await DbService.getKeyValue<MidtransTx & { outletName?: string }>(`midtrans-tx:${orderId}`);
+      const persisted = await DbService.getKeyValue<MidtransTx>(`midtrans-tx:${orderId}`);
       tx = persisted?.payload;
     } catch {
       return c.json({ success: false, error: 'Gagal memuat transaksi QRIS dari database' }, 500);
@@ -1455,80 +1615,67 @@ app.post('/pos/midtrans/webhook', async (c) => {
     return c.json({ success: false, error: 'Transaksi tidak ditemukan' }, 404);
   }
 
-  if (transactionStatus === 'settlement' || transactionStatus === 'capture') {
-    const targetOutletId = tx.outletId;
+  const verification = verifyMidtransWebhook({
+    orderId,
+    statusCode: body.status_code ? String(body.status_code) : '200',
+    grossAmountRaw: body.gross_amount ?? body.grossAmount,
+    expectedGrossAmount: tx.grossAmount,
+    signatureKey: body.signature_key || body.signatureKey,
+  });
+  if (!verification.ok) {
+    return c.json({ success: false, error: verification.error }, verification.statusCode);
+  }
 
-    if (useDb()) {
-      try {
-        const dbOutlets = await DbService.getOutlets();
-        if (!dbOutlets) return c.json({ success: false, error: 'Gagal memuat outlet dari database' }, 500);
-        const currentOutlet = dbOutlets.find((o) => o.id === targetOutletId);
-        const result = await DbService.executePosCheckout({
-          id: tx.orderId,
-          outletId: tx.outletId,
-          outletName: tx.outletName || currentOutlet?.name || targetOutletId,
-          totalAmount: tx.grossAmount,
-          paymentMethod: 'QRIS_MIDTRANS',
-          cashReceived: tx.grossAmount,
-          cashChange: 0,
-          cashierName: tx.cashierName,
-          idempotencyKey: `midtrans:${tx.orderId}`,
-          items: tx.items,
-        });
-        PROCESSED_WEBHOOK_IDS.add(orderId);
-        tx.status = 'settlement';
-        await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx);
+  if (useDb()) {
+    try {
+      const existingSettled = await DbService.getKeyValue(`midtrans:${orderId}`);
+      if (existingSettled) {
         return c.json({
           success: true,
           status: 'SETTLED',
-          alreadyProcessed: result.replayed,
-          order: result.response.order,
+          alreadyProcessed: true,
+          order: tx.settledOrder || null,
+          message: 'Notifikasi webhook telah diproses sebelumnya (Idempotency Active)',
         });
-      } catch (err) {
-        if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
-        return c.json({ success: false, error: 'Gagal menyimpan settlement Midtrans ke database' }, 500);
       }
+    } catch {
+      return c.json({ success: false, error: 'Gagal memverifikasi idempotency webhook di database' }, 500);
     }
-    const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
+  } else if (PROCESSED_WEBHOOK_IDS.has(orderId)) {
+    return c.json({
+      success: true,
+      status: 'SETTLED',
+      alreadyProcessed: true,
+      order: tx.settledOrder || null,
+      message: 'Notifikasi webhook telah diproses sebelumnya (Idempotency Active)',
+    });
+  }
 
-    // In-memory atomic fallback when DB is disabled in tests
-    for (const item of tx.items) {
-      const inv = INVENTORY[item.productId];
-      if (inv) {
-        if (targetOutletId === 'toko-1') {
-          inv.t1Stock = Math.max(0, inv.t1Stock - item.qty);
-        } else {
-          inv.t2Stock = Math.max(0, inv.t2Stock - item.qty);
-        }
-      }
+  if (transactionStatus === 'settlement' || transactionStatus === 'capture') {
+    try {
+      const finalized = await finalizeMidtransSettlement(tx);
+      return c.json({
+        success: true,
+        status: 'SETTLED',
+        alreadyProcessed: finalized.alreadyProcessed,
+        order: finalized.order,
+      });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal menyimpan settlement Midtrans ke database' }, 500);
     }
-
-    const order = {
-      id: tx.orderId,
-      outletId: tx.outletId,
-      outletName: currentOutlet.name,
-      totalAmount: tx.grossAmount,
-      paymentMethod: 'QRIS_MIDTRANS',
-      cashReceived: tx.grossAmount,
-      cashChange: 0,
-      cashierName: tx.cashierName,
-      items: tx.items,
-      createdAt: new Date().toISOString(),
-    };
-
-    ORDERS.unshift(order);
-    PROCESSED_WEBHOOK_IDS.add(orderId);
-    tx.status = 'settlement';
-
-    return c.json({ success: true, status: 'SETTLED', order });
   }
 
   if (transactionStatus === 'expire' || transactionStatus === 'cancel' || transactionStatus === 'deny') {
-    tx.status = 'expire';
+    tx.status = transactionStatus === 'cancel' ? 'cancel' : 'expire';
     if (useDb()) {
       await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx).catch(() => null);
     }
-    return c.json({ success: true, status: 'EXPIRED', message: 'Transaksi kedaluwarsa atau dibatalkan. Stok aman.' });
+    return c.json({
+      success: true,
+      status: 'EXPIRED',
+      message: 'Transaksi kedaluwarsa atau dibatalkan. Stok aman.',
+    });
   }
 
   return c.json({ success: true, status: tx.status });
@@ -1550,7 +1697,41 @@ app.get('/pos/midtrans/status/:orderId', requireAuth, requireStaff, async (c) =>
   if (!canAccessOutlet(user, tx.outletId)) {
     return c.json({ error: 'Forbidden' }, 403);
   }
-  return c.json({ orderId, status: tx.status, grossAmount: tx.grossAmount });
+
+  if (tx.status === 'pending' && new Date(tx.expiresAt).getTime() <= Date.now()) {
+    tx.status = 'expire';
+    if (useDb()) {
+      await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx).catch(() => null);
+    }
+  }
+
+  if (tx.status === 'pending') {
+    try {
+      const remote = await fetchMidtransStatusGateway(orderId);
+      if (remote.liveChecked && (remote.transactionStatus === 'settlement' || remote.transactionStatus === 'capture')) {
+        await finalizeMidtransSettlement(tx);
+      } else if (
+        remote.liveChecked &&
+        (remote.transactionStatus === 'expire' || remote.transactionStatus === 'cancel' || remote.transactionStatus === 'deny')
+      ) {
+        tx.status = remote.transactionStatus === 'cancel' ? 'cancel' : 'expire';
+      }
+    } catch {
+      // Keep local status if gateway status temporarily unreachable
+    }
+  }
+
+  return c.json({
+    orderId,
+    status: tx.status,
+    grossAmount: tx.grossAmount,
+    expiresAt: tx.expiresAt,
+    qrString: tx.qrString,
+    mode: tx.mode,
+    deliveryFee: tx.deliveryFee,
+    onlineOrderId: tx.onlineOrderId,
+    order: tx.settledOrder || null,
+  });
 });
 
 // 5. Stock Transfers (Request, Dispatch, Receive)
@@ -3274,6 +3455,10 @@ export const _testing = {
   clearIdempotency: () => {
     IN_MEMORY_IDEMPOTENCY.clear();
     PULLED_ONLINE_ORDERS.clear();
+    PROCESSED_WEBHOOK_IDS.clear();
+    for (const k of Object.keys(MIDTRANS_TRANSACTIONS)) {
+      delete MIDTRANS_TRANSACTIONS[k];
+    }
   },
   setStock: (productId: string, t1: number, t2: number) => {
     if (INVENTORY[productId]) {

@@ -104,13 +104,14 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
       const pendingStatus = await (await req(`/api/pos/midtrans/status/${chargeData.orderId}`)).json();
       expect(pendingStatus.status).toBe('pending');
 
-      // 4. Simulate Midtrans settlement webhook callback
+      // 4. Simulate Midtrans settlement webhook callback with valid SHA-512 simulation signature
       const webhookPayload = {
         order_id: chargeData.orderId,
+        status_code: '200',
         transaction_status: 'settlement',
         payment_type: 'qris',
         gross_amount: '35000.00',
-        signature_key: 'sandbox-valid-sig',
+        signature_key: chargeData.simulationSignature,
       };
 
       const settleRes = await req('/api/pos/midtrans/webhook', {

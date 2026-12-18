@@ -149,7 +149,8 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
           cashierName: 'Dewi Lestari',
         }),
       });
-      const orderId = (await chargeRes.json()).orderId;
+      const chargeData = await chargeRes.json();
+      const orderId = chargeData.orderId;
 
       // 2. Midtrans Webhook Callback (settlement)
       const webhookRes = await req('/api/pos/midtrans/webhook', {
@@ -157,10 +158,11 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           order_id: orderId,
+          status_code: '200',
           transaction_status: 'settlement',
           payment_type: 'qris',
           gross_amount: '35000.00',
-          signature_key: 'mock-valid-signature',
+          signature_key: chargeData.simulationSignature,
         }),
       });
 
@@ -178,10 +180,11 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           order_id: orderId,
+          status_code: '200',
           transaction_status: 'settlement',
           payment_type: 'qris',
           gross_amount: '35000.00',
-          signature_key: 'mock-valid-signature',
+          signature_key: chargeData.simulationSignature,
         }),
       });
 
@@ -206,7 +209,8 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
           items: [{ productId: 'p-3', qty: 1 }],
         }),
       });
-      const orderId = (await chargeRes.json()).orderId;
+      const chargeData2 = await chargeRes.json();
+      const orderId = chargeData2.orderId;
 
       // 2. Webhook Callback (expire)
       const webhookRes = await req('/api/pos/midtrans/webhook', {
@@ -214,9 +218,11 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           order_id: orderId,
+          status_code: '200',
           transaction_status: 'expire',
           payment_type: 'qris',
           gross_amount: '17500.00',
+          signature_key: chargeData2.simulationSignature,
         }),
       });
 
