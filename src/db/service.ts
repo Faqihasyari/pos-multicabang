@@ -968,6 +968,7 @@ export class DbService {
       }
 
       // Atomic stock deduction per item with stock >= qty guard (supports integer & decimal base units)
+      const movementRows: any[] = [];
       for (const item of orderData.items) {
         const deductQty = item.baseQtyDeducted ?? item.qty;
         const intDeduct = Math.round(deductQty);
@@ -994,17 +995,25 @@ export class DbService {
         }
 
         const afterQty = Number(updated[0].stockQty);
-        await DbService.insertStockMovementTx(tx, {
-          outletId: orderData.outletId,
-          productId: item.productId,
-          productName: item.productName,
-          beforeQty: afterQty + intDeduct,
-          deltaQty: -intDeduct,
-          afterQty,
-          source: 'POS_CHECKOUT',
-          referenceId: orderData.id,
-          actorName: orderData.cashierName || 'Kasir',
-          reason: `Penjualan POS (${orderData.paymentMethod})`,
+        const movId = `MOV-${randomUUID()}`;
+        movementRows.push({
+          key: `stock-mov:${movId}`,
+          endpoint: '/api/inventory/movements',
+          responseJson: JSON.stringify({
+            id: movId,
+            outletId: orderData.outletId,
+            productId: item.productId,
+            productName: item.productName,
+            beforeQty: afterQty + intDeduct,
+            deltaQty: -intDeduct,
+            afterQty,
+            source: 'POS_CHECKOUT',
+            referenceId: orderData.id,
+            actorName: orderData.cashierName || 'Kasir',
+            reason: `Penjualan POS (${orderData.paymentMethod})`,
+            createdAt: new Date().toISOString(),
+          }),
+          statusCode: 200,
         });
       }
 
@@ -1022,17 +1031,20 @@ export class DbService {
         })
         .returning();
 
-      for (const item of orderData.items) {
-        const storedQty = Math.max(1, Math.round(item.baseQtyDeducted ?? item.qty));
-        await tx.insert(orderItems).values({
-          id: `${orderData.id}-${item.productId}-${randomUUID().slice(0, 8)}`,
-          orderId: orderData.id,
-          productId: item.productId,
-          productName: item.productName,
-          qty: storedQty,
-          unitPrice: item.unitPrice,
-          subtotal: item.subtotal,
-        });
+      const itemRows = orderData.items.map((item) => ({
+        id: `${orderData.id}-${item.productId}-${randomUUID().slice(0, 8)}`,
+        orderId: orderData.id,
+        productId: item.productId,
+        productName: item.productName,
+        qty: Math.max(1, Math.round(item.baseQtyDeducted ?? item.qty)),
+        unitPrice: item.unitPrice,
+        subtotal: item.subtotal,
+      }));
+      if (itemRows.length > 0) {
+        await tx.insert(orderItems).values(itemRows);
+      }
+      if (movementRows.length > 0) {
+        await tx.insert(idempotencyKeys).values(movementRows);
       }
 
       const orderObj = {
@@ -1425,6 +1437,7 @@ export class DbService {
     courierName?: string;
     dispatchedBy: string;
     allowedOutletId?: string | 'ALL';
+    items?: Array<{ productId: string; qtyDispatched: number }>;
   }) {
     return await db.transaction(async (tx) => {
       const rows = await tx.select().from(stockTransfers).where(eq(stockTransfers.id, params.id)).limit(1);
@@ -1440,18 +1453,28 @@ export class DbService {
       }
 
       const items = await tx.select().from(transferItems).where(eq(transferItems.transferId, transfer.id));
+      const shippedMap = new Map((params.items || []).map((it) => [it.productId, it.qtyDispatched]));
+      const shippedResults: Array<{ productId: string; qtyRequested: number; qtyDispatched: number; qtyReceived: number }> = [];
+
       for (const item of items) {
+        const dispatchQty = shippedMap.has(item.productId)
+          ? shippedMap.get(item.productId)!
+          : item.qtyRequested;
+        if (dispatchQty <= 0) {
+          throw new DomainError('Jumlah kirim harus lebih dari 0', 400);
+        }
+
         const updated = await tx
           .update(inventory)
           .set({
-            stockQty: sql`${inventory.stockQty} - ${item.qtyRequested}`,
+            stockQty: sql`${inventory.stockQty} - ${dispatchQty}`,
             updatedAt: new Date(),
           })
           .where(
             and(
               eq(inventory.outletId, transfer.fromOutletId),
               eq(inventory.productId, item.productId),
-              gte(inventory.stockQty, item.qtyRequested)
+              gte(inventory.stockQty, dispatchQty)
             )
           )
           .returning();
@@ -1462,8 +1485,29 @@ export class DbService {
 
         await tx
           .update(transferItems)
-          .set({ qtyDispatched: item.qtyRequested })
+          .set({ qtyDispatched: dispatchQty })
           .where(eq(transferItems.id, item.id));
+
+        const afterQty = updated[0].stockQty;
+        await DbService.insertStockMovementTx(tx, {
+          outletId: transfer.fromOutletId,
+          productId: item.productId,
+          productName: item.productId,
+          beforeQty: afterQty + dispatchQty,
+          deltaQty: -dispatchQty,
+          afterQty,
+          source: 'TRANSFER_DISPATCH',
+          referenceId: transfer.id,
+          actorName: params.dispatchedBy,
+          reason: `Kirim mutasi ke ${transfer.toOutletId}`,
+        });
+
+        shippedResults.push({
+          productId: item.productId,
+          qtyRequested: item.qtyRequested,
+          qtyDispatched: dispatchQty,
+          qtyReceived: 0,
+        });
       }
 
       const updatedTr = await tx
@@ -1492,12 +1536,7 @@ export class DbService {
         dispatchedBy: t.dispatchedBy,
         receivedBy: t.receivedBy,
         notes: t.notes || '',
-        items: items.map((it) => ({
-          productId: it.productId,
-          qtyRequested: it.qtyRequested,
-          qtyDispatched: it.qtyRequested,
-          qtyReceived: 0,
-        })),
+        items: shippedResults,
         requestedAt: t.requestedAt.toISOString(),
         dispatchedAt: t.dispatchedAt?.toISOString(),
       };
@@ -1507,7 +1546,9 @@ export class DbService {
   static async executeReceiveTransfer(params: {
     id: string;
     receivedBy: string;
+    notes?: string;
     allowedOutletId?: string | 'ALL';
+    items?: Array<{ productId: string; qtyReceived: number }>;
   }) {
     return await db.transaction(async (tx) => {
       const rows = await tx.select().from(stockTransfers).where(eq(stockTransfers.id, params.id)).limit(1);
@@ -1523,24 +1564,92 @@ export class DbService {
       }
 
       const items = await tx.select().from(transferItems).where(eq(transferItems.transferId, transfer.id));
-      for (const item of items) {
-        const receiveQty = item.qtyDispatched ?? item.qtyRequested;
-        const updatedInv = await tx
-          .update(inventory)
-          .set({
-            stockQty: sql`${inventory.stockQty} + ${receiveQty}`,
-            updatedAt: new Date(),
-          })
-          .where(and(eq(inventory.outletId, transfer.toOutletId), eq(inventory.productId, item.productId)))
-          .returning();
+      const recvMap = new Map((params.items || []).map((it) => [it.productId, it.qtyReceived]));
+      const resultItems: Array<{
+        productId: string;
+        qtyRequested: number;
+        qtyDispatched: number;
+        qtyReceived: number;
+        qtyDamaged: number;
+      }> = [];
 
-        if (updatedInv.length === 0) {
-          await tx.insert(inventory).values({
-            id: `inv-${transfer.toOutletId}-${item.productId}`,
+      for (const item of items) {
+        const dispatchedQty = item.qtyDispatched ?? item.qtyRequested;
+        const receiveQty = recvMap.has(item.productId) ? recvMap.get(item.productId)! : dispatchedQty;
+        if (receiveQty < 0 || receiveQty > dispatchedQty) {
+          throw new DomainError(
+            `Jumlah diterima (${receiveQty}) tidak boleh negatif atau melebihi jumlah kirim (${dispatchedQty})`,
+            400
+          );
+        }
+        const damagedQty = Math.max(0, dispatchedQty - receiveQty);
+
+        if (receiveQty > 0) {
+          const updatedInv = await tx
+            .update(inventory)
+            .set({
+              stockQty: sql`${inventory.stockQty} + ${receiveQty}`,
+              updatedAt: new Date(),
+            })
+            .where(and(eq(inventory.outletId, transfer.toOutletId), eq(inventory.productId, item.productId)))
+            .returning();
+
+          if (updatedInv.length === 0) {
+            await tx.insert(inventory).values({
+              id: `inv-${transfer.toOutletId}-${item.productId}`,
+              outletId: transfer.toOutletId,
+              productId: item.productId,
+              stockQty: receiveQty,
+              minAlertQty: 6,
+            });
+          }
+
+          const afterQty = updatedInv[0]?.stockQty ?? receiveQty;
+          await DbService.insertStockMovementTx(tx, {
             outletId: transfer.toOutletId,
             productId: item.productId,
-            stockQty: receiveQty,
-            minAlertQty: 6,
+            productName: item.productId,
+            beforeQty: afterQty - receiveQty,
+            deltaQty: receiveQty,
+            afterQty,
+            source: 'TRANSFER_RECEIVE',
+            referenceId: transfer.id,
+            actorName: params.receivedBy,
+            reason: `Terima mutasi dari ${transfer.fromOutletId}`,
+          });
+        }
+
+        if (damagedQty > 0) {
+          await DbService.insertStockMovementTx(tx, {
+            outletId: transfer.toOutletId,
+            productId: item.productId,
+            productName: item.productId,
+            beforeQty: 0,
+            deltaQty: -damagedQty,
+            afterQty: 0,
+            source: 'DAMAGED_LOSS',
+            referenceId: transfer.id,
+            actorName: params.receivedBy,
+            reason: params.notes || 'Selisih barang rusak saat pengiriman mutasi',
+          });
+
+          const auditId = `AUD-${randomUUID()}`;
+          await tx.insert(idempotencyKeys).values({
+            key: `audit-log:${auditId}`,
+            endpoint: '/api/admin/audit-logs',
+            responseJson: JSON.stringify({
+              id: auditId,
+              actorId: params.receivedBy,
+              actorName: params.receivedBy,
+              action: 'TRANSFER_DAMAGED_LOSS',
+              entityType: 'stock_transfer',
+              entityId: transfer.id,
+              oldValue: { productId: item.productId, qtyDispatched: dispatchedQty },
+              newValue: { productId: item.productId, qtyReceived: receiveQty, qtyDamaged: damagedQty },
+              reason: params.notes || 'Barang rusak/susut saat pengiriman mutasi',
+              createdAt: new Date().toISOString(),
+            }),
+            statusCode: 200,
           });
         }
 
@@ -1548,6 +1657,14 @@ export class DbService {
           .update(transferItems)
           .set({ qtyReceived: receiveQty })
           .where(eq(transferItems.id, item.id));
+
+        resultItems.push({
+          productId: item.productId,
+          qtyRequested: item.qtyRequested,
+          qtyDispatched: dispatchedQty,
+          qtyReceived: receiveQty,
+          qtyDamaged: damagedQty,
+        });
       }
 
       const updatedTr = await tx
@@ -1556,6 +1673,7 @@ export class DbService {
           status: 'RECEIVED',
           receivedBy: params.receivedBy,
           receivedAt: new Date(),
+          ...(params.notes ? { notes: `${transfer.notes ? transfer.notes + ' | ' : ''}${params.notes}` } : {}),
         })
         .where(and(eq(stockTransfers.id, transfer.id), eq(stockTransfers.status, 'DISPATCHED')))
         .returning();
@@ -1575,15 +1693,59 @@ export class DbService {
         dispatchedBy: t.dispatchedBy,
         receivedBy: t.receivedBy,
         notes: t.notes || '',
-        items: items.map((it) => ({
-          productId: it.productId,
-          qtyRequested: it.qtyRequested,
-          qtyDispatched: it.qtyDispatched ?? it.qtyRequested,
-          qtyReceived: it.qtyDispatched ?? it.qtyRequested,
-        })),
+        items: resultItems,
         requestedAt: t.requestedAt.toISOString(),
         dispatchedAt: t.dispatchedAt?.toISOString(),
         receivedAt: t.receivedAt?.toISOString(),
+      };
+    });
+  }
+
+  static async executeRejectTransfer(params: {
+    id: string;
+    reason: string;
+    rejectedBy: string;
+    allowedOutletId?: string | 'ALL';
+  }) {
+    return await db.transaction(async (tx) => {
+      const rows = await tx.select().from(stockTransfers).where(eq(stockTransfers.id, params.id)).limit(1);
+      const transfer = rows[0];
+      if (!transfer) {
+        throw new DomainError('Transfer not found', 404);
+      }
+      if (params.allowedOutletId && params.allowedOutletId !== 'ALL' && transfer.fromOutletId !== params.allowedOutletId) {
+        throw new DomainError('Forbidden: Hanya outlet pengirim atau Owner yang dapat menolak mutasi', 403);
+      }
+      if (transfer.status !== 'REQUESTED') {
+        throw new DomainError('Mutasi hanya dapat ditolak dari status REQUESTED', 400);
+      }
+
+      const updatedTr = await tx
+        .update(stockTransfers)
+        .set({
+          status: 'CANCELLED',
+          notes: `${transfer.notes ? transfer.notes + ' | ' : ''}Ditolak (${params.rejectedBy}): ${params.reason}`,
+        })
+        .where(and(eq(stockTransfers.id, transfer.id), eq(stockTransfers.status, 'REQUESTED')))
+        .returning();
+
+      if (updatedTr.length === 0) {
+        throw new DomainError('Status mutasi berubah secara bersamaan', 409);
+      }
+      const items = await tx.select().from(transferItems).where(eq(transferItems.transferId, transfer.id));
+      const t = updatedTr[0];
+      return {
+        id: t.id,
+        fromOutletId: t.fromOutletId,
+        toOutletId: t.toOutletId,
+        type: t.type,
+        status: t.status,
+        courierName: t.courierName,
+        dispatchedBy: t.dispatchedBy,
+        receivedBy: t.receivedBy,
+        notes: t.notes || '',
+        items,
+        requestedAt: t.requestedAt.toISOString(),
       };
     });
   }

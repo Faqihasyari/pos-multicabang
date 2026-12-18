@@ -164,6 +164,36 @@ export const adminCreateProductSchema = z.object({
 
 export const adminUpdateProductSchema = adminCreateProductSchema.partial();
 
+export const transferDispatchSchema = z.object({
+  courierName: z.string().trim().optional(),
+  dispatchedBy: z.string().trim().optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1),
+        qtyDispatched: z.number().positive('Jumlah kirim harus positif'),
+      })
+    )
+    .optional(),
+});
+
+export const transferReceiveSchema = z.object({
+  receivedBy: z.string().trim().optional(),
+  notes: z.string().trim().optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1),
+        qtyReceived: z.number().nonnegative('Jumlah diterima tidak boleh negatif'),
+      })
+    )
+    .optional(),
+});
+
+export const transferRejectSchema = z.object({
+  reason: z.string().trim().min(1, 'Alasan penolakan mutasi wajib diisi'),
+});
+
 export const adminCreateOutletSchema = z.object({
   id: z.string().trim().min(2, 'ID gerai wajib diisi').regex(/^[a-z0-9-]+$/, 'ID hanya huruf kecil, angka, dan tanda hubung'),
   name: z.string().trim().min(2, 'Nama gerai wajib diisi'),

@@ -36,6 +36,9 @@ import {
   adminCategorySchema,
   adminCreateProductSchema,
   adminUpdateProductSchema,
+  transferDispatchSchema,
+  transferReceiveSchema,
+  transferRejectSchema,
 } from './validation.js';
 import { resolveProductLineItem, roundQty3 } from './pricingHelper.js';
 import {
@@ -1352,7 +1355,12 @@ app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', '
 app.post('/transfers/:id/dispatch', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
   const id = c.req.param('id') || '';
-  const body = await c.req.json().catch(() => ({}));
+  const rawBody = await c.req.json().catch(() => ({}));
+  const parsed = transferDispatchSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input kirim mutasi tidak valid' }, 400);
+  }
+  const body = parsed.data;
 
   if (useDb()) {
     try {
@@ -1361,6 +1369,7 @@ app.post('/transfers/:id/dispatch', requireAuth, requireRoles('OWNER', 'WAREHOUS
         courierName: body.courierName,
         dispatchedBy: body.dispatchedBy || user.name || 'Petugas Gudang',
         allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+        items: body.items,
       });
       return c.json({ success: true, transfer });
     } catch (err) {
@@ -1374,42 +1383,127 @@ app.post('/transfers/:id/dispatch', requireAuth, requireRoles('OWNER', 'WAREHOUS
   if (!canAccessOutlet(user, transfer.fromOutletId)) {
     return c.json({ success: false, error: 'Forbidden: Hanya outlet pengirim atau Owner yang dapat mengirim barang' }, 403);
   }
+  if (transfer.status !== 'REQUESTED') {
+    return c.json({ success: false, error: 'Mutasi hanya dapat dikirim dari status REQUESTED' }, 400);
+  }
 
-  // Deduct from source outlet (fromOutletId)
+  const shippedMap = new Map((body.items || []).map((it) => [it.productId, it.qtyDispatched]));
+  const actorName = body.dispatchedBy || user.name || (transfer.fromOutletId === 'toko-1' ? 'Gudang Pusat Toko 1' : 'Staf Toko 2');
+
+  // Pre-validate stock before mutating
+  for (const item of transfer.items) {
+    const inv = INVENTORY[item.productId];
+    const dispatchQty = shippedMap.has(item.productId) ? shippedMap.get(item.productId)! : item.qtyRequested;
+    const available = transfer.fromOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+    if (dispatchQty <= 0 || available < dispatchQty) {
+      return c.json({ success: false, error: `Stok sumber tidak mencukupi untuk "${item.productName || item.productId}"` }, 400);
+    }
+  }
+
   transfer.items.forEach((item: any) => {
     const inv = INVENTORY[item.productId];
+    const dispatchQty = shippedMap.has(item.productId) ? shippedMap.get(item.productId)! : item.qtyRequested;
     if (inv) {
       if (transfer.fromOutletId === 'toko-1') {
-        const dispatchQty = Math.min(inv.t1Stock, item.qtyRequested);
-        inv.t1Stock = Math.max(0, inv.t1Stock - dispatchQty);
+        const before = inv.t1Stock;
+        inv.t1Stock = roundQty3(before - dispatchQty);
         item.qtyDispatched = dispatchQty;
+        recordMemoryStockMovement({
+          outletId: transfer.fromOutletId,
+          productId: item.productId,
+          productName: item.productName || item.productId,
+          beforeQty: before,
+          deltaQty: -dispatchQty,
+          afterQty: inv.t1Stock,
+          source: 'TRANSFER_DISPATCH',
+          referenceId: transfer.id,
+          actorName,
+          reason: `Kirim mutasi ke ${transfer.toOutletId}`,
+        });
       } else {
-        const dispatchQty = Math.min(inv.t2Stock, item.qtyRequested);
-        inv.t2Stock = Math.max(0, inv.t2Stock - dispatchQty);
+        const before = inv.t2Stock;
+        inv.t2Stock = roundQty3(before - dispatchQty);
         item.qtyDispatched = dispatchQty;
+        recordMemoryStockMovement({
+          outletId: transfer.fromOutletId,
+          productId: item.productId,
+          productName: item.productName || item.productId,
+          beforeQty: before,
+          deltaQty: -dispatchQty,
+          afterQty: inv.t2Stock,
+          source: 'TRANSFER_DISPATCH',
+          referenceId: transfer.id,
+          actorName,
+          reason: `Kirim mutasi ke ${transfer.toOutletId}`,
+        });
       }
     }
   });
 
   transfer.status = 'DISPATCHED';
   if (body.courierName) transfer.courierName = body.courierName;
-  transfer.dispatchedBy = body.dispatchedBy || (transfer.fromOutletId === 'toko-1' ? 'Gudang Pusat Toko 1' : 'Staf Toko 2');
+  transfer.dispatchedBy = actorName;
   transfer.dispatchedAt = new Date().toISOString();
 
+  return c.json({ success: true, transfer });
+});
+
+app.post('/transfers/:id/reject', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
+  const id = c.req.param('id') || '';
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = transferRejectSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Alasan penolakan mutasi wajib diisi' }, 400);
+  }
+  const { reason } = parsed.data;
+
+  if (useDb()) {
+    try {
+      const transfer = await DbService.executeRejectTransfer({
+        id,
+        reason,
+        rejectedBy: user.name || 'Petugas Gudang',
+        allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+      });
+      return c.json({ success: true, transfer });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal menolak mutasi di database' }, 500);
+    }
+  }
+
+  const transfer = TRANSFERS.find((t) => t.id === id);
+  if (!transfer) return c.json({ error: 'Transfer not found' }, 404);
+  if (!canAccessOutlet(user, transfer.fromOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Hanya outlet pengirim atau Owner yang dapat menolak mutasi' }, 403);
+  }
+  if (transfer.status !== 'REQUESTED') {
+    return c.json({ success: false, error: 'Mutasi hanya dapat ditolak dari status REQUESTED' }, 400);
+  }
+  transfer.status = 'CANCELLED';
+  transfer.notes = `${transfer.notes ? transfer.notes + ' | ' : ''}Ditolak (${user.name}): ${reason}`;
   return c.json({ success: true, transfer });
 });
 
 app.post('/transfers/:id/receive', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
   const id = c.req.param('id') || '';
-  const body = await c.req.json().catch(() => ({}));
+  const rawBody = await c.req.json().catch(() => ({}));
+  const parsed = transferReceiveSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input penerimaan mutasi tidak valid' }, 400);
+  }
+  const body = parsed.data;
 
   if (useDb()) {
     try {
       const transfer = await DbService.executeReceiveTransfer({
         id,
         receivedBy: body.receivedBy || user.name || 'Petugas Penerima',
+        notes: body.notes,
         allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+        items: body.items,
       });
       return c.json({ success: true, transfer });
     } catch (err) {
@@ -1423,24 +1517,101 @@ app.post('/transfers/:id/receive', requireAuth, requireRoles('OWNER', 'WAREHOUSE
   if (!canAccessOutlet(user, transfer.toOutletId)) {
     return c.json({ success: false, error: 'Forbidden: Hanya outlet penerima atau Owner yang dapat konfirmasi penerimaan' }, 403);
   }
+  if (transfer.status !== 'DISPATCHED') {
+    return c.json({ success: false, error: 'Mutasi hanya dapat diterima dari status DISPATCHED' }, 400);
+  }
 
-  // Add to destination outlet (toOutletId)
-  transfer.items.forEach((item: any) => {
-    const inv = INVENTORY[item.productId];
-    if (inv) {
-      const receiveQty = item.qtyDispatched ?? item.qtyRequested;
-      if (transfer.toOutletId === 'toko-1') {
-        inv.t1Stock += receiveQty;
-      } else {
-        inv.t2Stock += receiveQty;
-      }
-      item.qtyReceived = receiveQty;
+  const recvMap = new Map((body.items || []).map((it) => [it.productId, it.qtyReceived]));
+  const actorName = body.receivedBy || user.name || (transfer.toOutletId === 'toko-1' ? 'Kepala Gudang Toko 1' : 'Staf Toko 2');
+
+  for (const item of transfer.items) {
+    const dispatchedQty = item.qtyDispatched ?? item.qtyRequested;
+    const receiveQty = recvMap.has(item.productId) ? recvMap.get(item.productId)! : dispatchedQty;
+    if (receiveQty < 0 || receiveQty > dispatchedQty) {
+      return c.json(
+        { success: false, error: `Jumlah diterima (${receiveQty}) tidak boleh melebihi jumlah dikirim (${dispatchedQty})` },
+        400
+      );
     }
+  }
+
+  transfer.items.forEach((item: any) => {
+    const dispatchedQty = item.qtyDispatched ?? item.qtyRequested;
+    const receiveQty = recvMap.has(item.productId) ? recvMap.get(item.productId)! : dispatchedQty;
+    const damagedQty = roundQty3(Math.max(0, dispatchedQty - receiveQty));
+
+    const inv = INVENTORY[item.productId];
+    if (inv && receiveQty > 0) {
+      if (transfer.toOutletId === 'toko-1') {
+        const before = inv.t1Stock;
+        inv.t1Stock = roundQty3(before + receiveQty);
+        recordMemoryStockMovement({
+          outletId: transfer.toOutletId,
+          productId: item.productId,
+          productName: item.productName || item.productId,
+          beforeQty: before,
+          deltaQty: receiveQty,
+          afterQty: inv.t1Stock,
+          source: 'TRANSFER_RECEIVE',
+          referenceId: transfer.id,
+          actorName,
+          reason: `Terima mutasi dari ${transfer.fromOutletId}`,
+        });
+      } else {
+        const before = inv.t2Stock;
+        inv.t2Stock = roundQty3(before + receiveQty);
+        recordMemoryStockMovement({
+          outletId: transfer.toOutletId,
+          productId: item.productId,
+          productName: item.productName || item.productId,
+          beforeQty: before,
+          deltaQty: receiveQty,
+          afterQty: inv.t2Stock,
+          source: 'TRANSFER_RECEIVE',
+          referenceId: transfer.id,
+          actorName,
+          reason: `Terima mutasi dari ${transfer.fromOutletId}`,
+        });
+      }
+    }
+
+    if (damagedQty > 0) {
+      recordMemoryStockMovement({
+        outletId: transfer.toOutletId,
+        productId: item.productId,
+        productName: item.productName || item.productId,
+        beforeQty: 0,
+        deltaQty: -damagedQty,
+        afterQty: 0,
+        source: 'DAMAGED_LOSS',
+        referenceId: transfer.id,
+        actorName,
+        reason: body.notes || 'Selisih barang rusak saat pengiriman mutasi',
+      });
+      AUDIT_LOGS.unshift({
+        id: `AUD-${randomUUID()}`,
+        actorId: user.id,
+        actorName,
+        action: 'TRANSFER_DAMAGED_LOSS',
+        entityType: 'stock_transfer',
+        entityId: transfer.id,
+        oldValue: { productId: item.productId, qtyDispatched: dispatchedQty },
+        newValue: { productId: item.productId, qtyReceived: receiveQty, qtyDamaged: damagedQty },
+        reason: body.notes || 'Selisih barang rusak saat pengiriman mutasi',
+        createdAt: new Date().toISOString(),
+      });
+    }
+
+    item.qtyReceived = receiveQty;
+    item.qtyDamaged = damagedQty;
   });
 
   transfer.status = 'RECEIVED';
-  transfer.receivedBy = body.receivedBy || (transfer.toOutletId === 'toko-1' ? 'Kepala Gudang Toko 1' : 'Staf Toko 2');
+  transfer.receivedBy = actorName;
   transfer.receivedAt = new Date().toISOString();
+  if (body.notes) {
+    transfer.notes = `${transfer.notes ? transfer.notes + ' | ' : ''}${body.notes}`;
+  }
 
   return c.json({ success: true, transfer });
 });

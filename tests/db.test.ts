@@ -60,5 +60,5 @@ describe.skipIf(!process.env.DATABASE_URL)('Neon PostgreSQL Database Suite', () 
     });
 
     expect(success).toBe(true);
-  });
+  }, 15000);
 });
