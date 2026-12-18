@@ -180,7 +180,7 @@ describe('Tiket 05: Master Produk, HPP, Curah Desimal & Konversi Karungan (TDD)'
 
     const onlineQuarter = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(customerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-1',
         customerName: 'Pembeli Curah',

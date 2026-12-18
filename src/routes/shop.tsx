@@ -44,6 +44,7 @@ import { playBeep } from '@/lib/audio';
 import { cartStore, CartItem } from '@/lib/cartStore';
 import { CompletedOrderModal } from '@/components/shop/CompletedOrderModal';
 import { CustomerOrderHistoryModal } from '@/components/shop/CustomerOrderHistoryModal';
+import { LeafletPinPicker } from '@/components/shop/LeafletPinPicker';
 import {
   INITIAL_SEMBAKO_PRODUCTS,
   FALLBACK_PRODUCT_IMAGES,
@@ -90,6 +91,15 @@ export function PublicShopPage() {
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [landmark, setLandmark] = useState('');
+  const [latitude, setLatitude] = useState<number | null>(null);
+  const [longitude, setLongitude] = useState<number | null>(null);
+  const [deliveryQuote, setDeliveryQuote] = useState<{
+    nearestOutletId?: string;
+    nearestOutletName?: string;
+    roadDistanceKm?: number;
+    deliveryEligible?: boolean;
+  } | null>(null);
   const [orderNotes, setOrderNotes] = useState('');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -127,12 +137,62 @@ export function PublicShopPage() {
     const unsubTheme = themeStore.subscribe((t) => setCurrentTheme(t));
     const unsubAuth = authStore.subscribe((u) => setCurrentUser(u));
     const unsubCart = cartStore.subscribe((items) => setCart(items));
+    authStore.initSession();
     return () => {
       unsubTheme();
       unsubAuth();
       unsubCart();
     };
   }, []);
+
+  useEffect(() => {
+    if (!currentUser) return;
+    fetch('/api/customer/profile', { credentials: 'include' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        const prof = data?.profile;
+        if (!prof) return;
+        setCustomerName((prev) => prev || prof.name || currentUser.name || '');
+        setCustomerPhone((prev) => prev || prof.whatsapp || '');
+        if (prof.address) setDeliveryAddress((prev) => prev || prof.address);
+        if (prof.landmark) setLandmark((prev) => prev || prof.landmark);
+        if (typeof prof.latitude === 'number' && typeof prof.longitude === 'number') {
+          setLatitude(prof.latitude);
+          setLongitude(prof.longitude);
+          setDeliveryQuote({
+            nearestOutletId: prof.nearestOutletId,
+            nearestOutletName: prof.nearestOutletName,
+            roadDistanceKm: prof.roadDistanceKm,
+            deliveryEligible: prof.deliveryEligible,
+          });
+        }
+      })
+      .catch(() => {});
+  }, [currentUser]);
+
+  const handlePinLocationChange = async (lat: number, lng: number, resolvedAddress?: string) => {
+    setLatitude(lat);
+    setLongitude(lng);
+    if (resolvedAddress) {
+      setDeliveryAddress(resolvedAddress);
+    }
+    if (!currentUser) return;
+    try {
+      const res = await fetch('/api/customer/delivery-quote', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ latitude: lat, longitude: lng }),
+      });
+      if (res.ok) {
+        const quote = await res.json();
+        setDeliveryQuote(quote);
+        if (quote.deliveryEligible === false) {
+          setFulfillmentType('PICKUP');
+        }
+      }
+    } catch {}
+  };
 
   const fetchCatalog = () => {
     fetch(`/api/products`)
@@ -242,6 +302,11 @@ export function PublicShopPage() {
     e.preventDefault();
     setCheckoutError(null);
 
+    if (!currentUser) {
+      setCheckoutError('Silakan masuk atau daftar akun pelanggan terlebih dahulu sebelum checkout.');
+      return;
+    }
+
     if (cart.length === 0) {
       setCheckoutError('Keranjang Anda masih kosong.');
       return;
@@ -254,6 +319,16 @@ export function PublicShopPage() {
 
     if (fulfillmentType === 'DELIVERY' && !deliveryAddress.trim()) {
       setCheckoutError('Alamat pengiriman wajib diisi untuk layanan kurir.');
+      return;
+    }
+
+    if (fulfillmentType === 'DELIVERY' && (latitude == null || longitude == null)) {
+      setCheckoutError('Tandai pin lokasi / GPS pada peta untuk verifikasi jarak jalan raya <= 5 km.');
+      return;
+    }
+
+    if (fulfillmentType === 'DELIVERY' && deliveryQuote?.deliveryEligible === false) {
+      setCheckoutError('Jarak lokasi Anda melebihi 5,00 km. Silakan pilih Ambil di Toko (Pick-up).');
       return;
     }
 
@@ -290,6 +365,9 @@ export function PublicShopPage() {
           customerPhone: customerPhone.trim(),
           fulfillmentType,
           deliveryAddress: fulfillmentType === 'DELIVERY' ? deliveryAddress.trim() : null,
+          landmark: landmark.trim() || null,
+          latitude,
+          longitude,
           notes: orderNotes.trim() ? `[${paymentMethod}] ${orderNotes.trim()}` : `[${paymentMethod}]`,
           items: cart.map((item) => ({
             productId: item.productId,
@@ -861,6 +939,28 @@ export function PublicShopPage() {
                 </div>
 
                 {/* Checkout Form */}
+                {!currentUser ? (
+                  <div className="rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-4 space-y-2.5 text-xs">
+                    <div className="flex items-start gap-2">
+                      <Lock className="size-4 text-amber-600 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="font-bold text-amber-900 dark:text-amber-200 block">
+                          Wajib Login Pelanggan untuk Checkout
+                        </strong>
+                        <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">
+                          Sesuai prosedur toko, tamu perlu masuk atau daftar akun pelanggan agar riwayat &amp; jarak pengiriman tersimpan aman.
+                        </p>
+                      </div>
+                    </div>
+                    <Link
+                      to="/login"
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 py-2.5 text-xs font-bold"
+                    >
+                      <span>Masuk / Daftar Pelanggan</span>
+                      <ArrowRight className="size-3.5" />
+                    </Link>
+                  </div>
+                ) : (
                 <form id="checkout-form" onSubmit={handleCheckout} className="space-y-3.5 pt-2 border-t border-gray-100 dark:border-neutral-800">
                   {/* Fulfillment Type */}
                   <div className="space-y-1.5">
@@ -888,8 +988,9 @@ export function PublicShopPage() {
                       </button>
                       <button
                         type="button"
+                        disabled={deliveryQuote?.deliveryEligible === false}
                         onClick={() => setFulfillmentType('DELIVERY')}
-                        className={`p-2.5 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                        className={`p-2.5 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed ${
                           fulfillmentType === 'DELIVERY'
                             ? 'border-gray-900 dark:border-neutral-100 bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 shadow-2xs'
                             : 'border-gray-200 dark:border-neutral-800 bg-gray-50/50 dark:bg-neutral-800/40 text-gray-600 dark:text-neutral-400'
@@ -898,7 +999,11 @@ export function PublicShopPage() {
                         <Truck className="size-4" />
                         <span>Kirim Kurir (Delivery)</span>
                         <span className="text-[10px] font-normal opacity-80">
-                          {subtotalCartAmount >= 50000 ? 'Gratis Ongkir' : 'Ongkir Rp5.000'}
+                          {deliveryQuote?.deliveryEligible === false
+                            ? `Di luar 5 km (${deliveryQuote.roadDistanceKm} km)`
+                            : subtotalCartAmount >= 50000
+                              ? 'Gratis Ongkir'
+                              : 'Ongkir Rp5.000'}
                         </span>
                       </button>
                     </div>
@@ -955,20 +1060,47 @@ export function PublicShopPage() {
                     </div>
                   </div>
 
-                  {/* Delivery Address */}
+                  {/* Delivery Address & Leaflet Location Pin */}
                   {fulfillmentType === 'DELIVERY' && (
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
-                        Alamat Lengkap Pengiriman *
-                      </label>
-                      <textarea
-                        required
-                        rows={2}
-                        placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, patokan lokasi..."
-                        value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
-                        className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-2.5 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                    <div className="space-y-2">
+                      <LeafletPinPicker
+                        latitude={latitude}
+                        longitude={longitude}
+                        onChange={handlePinLocationChange}
                       />
+                      {deliveryQuote?.roadDistanceKm != null && (
+                        <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-3 py-2 text-[11px] flex items-center justify-between">
+                          <span>Gerai Terdekat: <strong>{deliveryQuote.nearestOutletName}</strong></span>
+                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                            {deliveryQuote.roadDistanceKm} km
+                          </span>
+                        </div>
+                      )}
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
+                          Alamat Lengkap Pengiriman *
+                        </label>
+                        <textarea
+                          required
+                          rows={2}
+                          placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan..."
+                          value={deliveryAddress}
+                          onChange={(e) => setDeliveryAddress(e.target.value)}
+                          className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-2.5 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
+                          Patokan Lokasi (Opsional)
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="Contoh: Pagar hijau depan masjid"
+                          value={landmark}
+                          onChange={(e) => setLandmark(e.target.value)}
+                          className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-neutral-50"
+                        />
+                      </div>
                     </div>
                   )}
 
@@ -1033,6 +1165,7 @@ export function PublicShopPage() {
                     />
                   </div>
                 </form>
+                )}
               </div>
 
               {/* Drawer Footer */}

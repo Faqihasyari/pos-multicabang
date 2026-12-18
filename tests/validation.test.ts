@@ -31,7 +31,7 @@ describe('Input Validation & Server-Side Pricing (Tiket 3)', () => {
 
       const onlineRes = await app.request('/api/online-orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           outletId: 'toko-2',
           customerName: 'Tester',
@@ -63,7 +63,7 @@ describe('Input Validation & Server-Side Pricing (Tiket 3)', () => {
 
     const fakeOnline = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Hacker',
@@ -96,7 +96,7 @@ describe('Input Validation & Server-Side Pricing (Tiket 3)', () => {
 
     const onlineRes = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Pelanggan Jujur',

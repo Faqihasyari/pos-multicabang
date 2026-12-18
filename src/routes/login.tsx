@@ -27,6 +27,11 @@ function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [selectedDemo, setSelectedDemo] = useState<string | null>(null);
+  const [authTab, setAuthTab] = useState<'login' | 'register'>('login');
+  const [regName, setRegName] = useState('');
+  const [regWhatsapp, setRegWhatsapp] = useState('');
+  const [regAddress, setRegAddress] = useState('');
+  const [regLandmark, setRegLandmark] = useState('');
 
   const handleApplyAutoFill = (acc: DemoAccount) => {
     setEmail(acc.email);
@@ -61,6 +66,38 @@ function LoginPage() {
     }
   };
 
+  const handleRegisterCustomer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await fetch('/api/auth/register-customer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          name: regName,
+          email,
+          password,
+          whatsapp: regWhatsapp,
+          address: regAddress || null,
+          landmark: regLandmark || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.user) {
+        setError(data?.error || 'Pendaftaran gagal, periksa kembali data Anda.');
+        setLoading(false);
+        return;
+      }
+      await authStore.initSession(true);
+      navigate({ to: '/shop' });
+    } catch {
+      setError('Gagal terhubung ke server pendaftaran.');
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans transition-colors">
       <div className="sm:mx-auto sm:w-full sm:max-w-md px-4">
@@ -79,7 +116,38 @@ function LoginPage() {
 
         {/* Card Container */}
         <div className="mt-6 bg-white dark:bg-zinc-900 py-8 px-6 shadow-xs border border-zinc-200/80 dark:border-zinc-800 rounded-3xl space-y-6">
-          {isDemoLoginEnabled() && DEMO_ACCOUNTS.length > 0 && (
+          <div className="grid grid-cols-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-800/60 p-1 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab('login');
+                setError(null);
+              }}
+              className={`rounded-lg py-1.5 cursor-pointer transition-colors ${
+                authTab === 'login'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              Masuk Akun
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthTab('register');
+                setError(null);
+              }}
+              className={`rounded-lg py-1.5 cursor-pointer transition-colors ${
+                authTab === 'register'
+                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
+                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
+              }`}
+            >
+              Daftar Pelanggan
+            </button>
+          </div>
+
+          {authTab === 'login' && isDemoLoginEnabled() && DEMO_ACCOUNTS.length > 0 && (
             <>
               {/* Quick 1-Click Auto Fill Selector */}
               <div className="space-y-2">
@@ -168,7 +236,7 @@ function LoginPage() {
           )}
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <form onSubmit={authTab === 'register' ? handleRegisterCustomer : handleSubmit} className="space-y-4 text-xs">
             {error && (
               <div
                 role="alert"
@@ -176,6 +244,56 @@ function LoginPage() {
               >
                 {error}
               </div>
+            )}
+
+            {authTab === 'register' && (
+              <>
+                <div className="space-y-1">
+                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                    Nama Lengkap *
+                  </label>
+                  <input
+                    required
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    placeholder="Contoh: Ibu Siti Aminah"
+                    className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                    Nomor WhatsApp *
+                  </label>
+                  <input
+                    required
+                    type="tel"
+                    value={regWhatsapp}
+                    onChange={(e) => setRegWhatsapp(e.target.value)}
+                    placeholder="081234567890"
+                    className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-zinc-100 font-mono"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="space-y-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">Alamat (Opsional)</span>
+                    <input
+                      value={regAddress}
+                      onChange={(e) => setRegAddress(e.target.value)}
+                      placeholder="Jl. Pemuda No. 10"
+                      className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">Patokan (Opsional)</span>
+                    <input
+                      value={regLandmark}
+                      onChange={(e) => setRegLandmark(e.target.value)}
+                      placeholder="Sebelah Minimarket"
+                      className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs"
+                    />
+                  </label>
+                </div>
+              </>
             )}
 
             <div className="space-y-1">
@@ -231,7 +349,13 @@ function LoginPage() {
               disabled={loading}
               className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
             >
-              <span>{loading ? 'Memvalidasi...' : 'Masuk ke Sistem POS'}</span>
+              <span>
+                {loading
+                  ? 'Memvalidasi...'
+                  : authTab === 'register'
+                    ? 'Daftar Akun Pelanggan'
+                    : 'Masuk ke Sistem POS'}
+              </span>
               <ArrowRight className="size-4" />
             </button>
           </form>

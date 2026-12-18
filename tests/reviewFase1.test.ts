@@ -70,9 +70,10 @@ describe('Review Fase 1 — adversarial checks (Muse)', () => {
       [{ productId: 'produk-palsu', qty: 1 }],
       [],
     ]) {
+      const custCookie = await loginAs('pelanggan@pos.id');
       const res = await app.request('/api/online-orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders(custCookie, { 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ...base, items }),
       });
       expect(res.status).toBe(400);
@@ -85,9 +86,10 @@ describe('Review Fase 1 — adversarial checks (Muse)', () => {
     const list = Array.isArray(products) ? products : products.products;
     const target = list.find((p: any) => (p.t1Stock ?? p.stock ?? 1) > 0) || list[0];
 
+    const custCookie = await loginAs('pelanggan@pos.id');
     const res = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(custCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-1',
         customerName: 'Review Harga',
@@ -104,16 +106,19 @@ describe('Review Fase 1 — adversarial checks (Muse)', () => {
   });
 
   it('customer-lookup masks name and never returns phone or address', async () => {
+    const custCookie = await loginAs('pelanggan@pos.id');
     const phone = '089900003333';
     const create = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(custCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-1',
         customerName: 'Budi Santoso',
         customerPhone: phone,
         fulfillmentType: 'DELIVERY',
         deliveryAddress: 'Jl. Rahasia No. 99, Cirebon',
+        latitude: -6.7165,
+        longitude: 108.5544,
         items: [{ productId: 'p-1', qty: 1 }],
       }),
     });

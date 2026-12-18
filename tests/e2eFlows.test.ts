@@ -163,6 +163,8 @@ describe('Full End-to-End (E2E) Business Flow Suite — Proposal POS Multi-Caban
           customerPhone,
           fulfillmentType: 'DELIVERY',
           deliveryAddress: 'Jl. Pemuda Gang 2 No. 8, Cirebon',
+          latitude: -6.7165,
+          longitude: 108.5544,
           items: [{ productId, qty: 1 }],
         }),
       });

@@ -111,16 +111,19 @@ describe('Authentication & RBAC Server Guards (Tiket 1)', () => {
   });
 
   it('masks customer PII in public customer-lookup endpoint', async () => {
+    const custCookie = await loginAs('pelanggan@pos.id');
     // Seeded online order has phone 081234567890 or similar; create one first
     const createRes = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(custCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Siti Aminah',
         customerPhone: '081299887766',
         fulfillmentType: 'DELIVERY',
         deliveryAddress: 'Jl. Rahasia No. 99 Jakarta',
+        latitude: -6.7279,
+        longitude: 108.5518,
         notes: 'Catatan rahasia pelanggan',
         items: [{ productId: 'p-1', qty: 1 }],
       }),

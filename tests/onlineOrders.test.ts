@@ -57,6 +57,8 @@ describe('Online Customer Store & Order Management Test Suite', () => {
         customerPhone: '081987654321',
         fulfillmentType: 'DELIVERY',
         deliveryAddress: 'Jl. Melati No. 8',
+        latitude: -6.7279,
+        longitude: 108.5518,
         items: [{ productId: 'p-1', qty: 8 }],
       }),
     });
@@ -80,6 +82,8 @@ describe('Online Customer Store & Order Management Test Suite', () => {
         customerPhone: '081211112222',
         fulfillmentType: 'DELIVERY',
         deliveryAddress: 'Jl. Cipto No. 10',
+        latitude: -6.7279,
+        longitude: 108.5518,
         items: [{ productId: 'p-2', qty: 2 }],
       }),
     });
@@ -163,6 +167,8 @@ describe('Online Customer Store & Order Management Test Suite', () => {
           customerPhone: '081234567890',
           fulfillmentType: 'DELIVERY',
           deliveryAddress: 'Jl. Pemuda No. 15, Cirebon',
+          latitude: -6.7165,
+          longitude: 108.5544,
           items: [{ productId: 'p-3', qty: 1 }],
         }),
       });
@@ -184,6 +190,8 @@ describe('Online Customer Store & Order Management Test Suite', () => {
           customerPhone: '081234567890',
           fulfillmentType: 'DELIVERY',
           deliveryAddress: 'Jl. Pemuda No. 15, Cirebon',
+          latitude: -6.7165,
+          longitude: 108.5544,
           items: [{ productId: 'p-3', qty: 2 }],
         }),
       });
@@ -207,6 +215,8 @@ describe('Online Customer Store & Order Management Test Suite', () => {
           customerPhone: '081299998888',
           fulfillmentType: 'DELIVERY',
           deliveryAddress: 'Jl. Pemuda No. 20, Cirebon',
+          latitude: -6.7165,
+          longitude: 108.5544,
           items: [{ productId: 'p-1', qty: 1 }],
         }),
       });

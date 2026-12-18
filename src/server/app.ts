@@ -39,8 +39,15 @@ import {
   transferDispatchSchema,
   transferReceiveSchema,
   transferRejectSchema,
+  customerRegisterSchema,
+  customerProfileSchema,
 } from './validation.js';
 import { resolveProductLineItem, roundQty3 } from './pricingHelper.js';
+import {
+  computeRoadDistanceKm,
+  evaluateDeliveryEligibility,
+  evaluateStoreDistances,
+} from './geoHelper.js';
 import {
   INITIAL_OUTLETS,
   INITIAL_PRODUCTS,
@@ -193,6 +200,216 @@ app.get('/auth/me', (c) => {
   return c.json({ success: true, user });
 });
 
+app.post('/auth/register-customer', async (c) => {
+  const clientIp =
+    c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
+    c.req.header('x-real-ip') ||
+    'unknown';
+  const rateCheck = checkRateLimit(`register:${clientIp}`, 10, LOGIN_WINDOW_MS, true);
+  if (!rateCheck.allowed) {
+    c.header('Retry-After', String(rateCheck.retryAfterSeconds));
+    return c.json({ success: false, error: 'Terlalu banyak percobaan pendaftaran. Coba lagi nanti.' }, 429);
+  }
+
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = customerRegisterSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input pendaftaran tidak valid' }, 400);
+  }
+  const data = parsed.data;
+  const normEmail = data.email.trim().toLowerCase();
+  const passwordHash = hashPasswordWithSalt(data.password);
+  const newUserId = generateId('CUST');
+  const outletsList = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+
+  let distanceEval: Awaited<ReturnType<typeof evaluateStoreDistances>> | null = null;
+  if (typeof data.latitude === 'number' && typeof data.longitude === 'number') {
+    distanceEval = await evaluateStoreDistances({ latitude: data.latitude, longitude: data.longitude }, outletsList);
+  }
+
+  let sessionUser: SessionUser;
+  if (useDb()) {
+    try {
+      const created = await DbService.createAdminUser({
+        id: newUserId,
+        name: data.name,
+        email: normEmail,
+        passwordHash,
+        role: 'CUSTOMER',
+        roleLabel: 'Pelanggan Online',
+        outletId: null,
+        outletName: 'Etalase Online',
+        phone: data.whatsapp,
+        isActive: true,
+      });
+      await DbService.upsertCustomerProfile(created.id, {
+        name: data.name,
+        email: normEmail,
+        whatsapp: data.whatsapp,
+        address: data.address ?? null,
+        landmark: data.landmark ?? null,
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
+        ...(distanceEval || {}),
+      });
+      sessionUser = {
+        id: created.id,
+        name: created.name,
+        email: created.email,
+        role: 'CUSTOMER',
+        roleLabel: created.roleLabel,
+        outletId: 'ALL',
+        outletName: created.outletName,
+        avatar: '',
+      };
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal mendaftarkan akun pelanggan ke database' }, 500);
+    }
+  } else {
+    if (getInMemoryUsers().some((u) => u.email.toLowerCase() === normEmail)) {
+      return c.json({ success: false, error: 'Email sudah terdaftar pada akun lain' }, 409);
+    }
+    const record = {
+      id: newUserId,
+      name: data.name,
+      email: normEmail,
+      passwordHash,
+      role: 'CUSTOMER' as ServerUserRole,
+      roleLabel: 'Pelanggan Online',
+      outletId: null,
+      outletName: 'Etalase Online',
+      avatar: '',
+      phone: data.whatsapp,
+      isActive: true,
+    };
+    upsertInMemoryUser(record);
+    CUSTOMER_PROFILES.set(newUserId, {
+      name: data.name,
+      email: normEmail,
+      whatsapp: data.whatsapp,
+      address: data.address ?? null,
+      landmark: data.landmark ?? null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+      ...(distanceEval || {}),
+    });
+    sessionUser = {
+      id: newUserId,
+      name: data.name,
+      email: normEmail,
+      role: 'CUSTOMER',
+      roleLabel: 'Pelanggan Online',
+      outletId: 'ALL',
+      outletName: 'Etalase Online',
+      avatar: '',
+    };
+  }
+
+  const token = signSessionToken(sessionUser);
+  setSessionCookie(c, token);
+  return c.json({
+    success: true,
+    user: sessionUser,
+    profile: {
+      name: data.name,
+      email: normEmail,
+      whatsapp: data.whatsapp,
+      address: data.address ?? null,
+      landmark: data.landmark ?? null,
+      latitude: data.latitude ?? null,
+      longitude: data.longitude ?? null,
+      ...(distanceEval || {}),
+    },
+  }, 201);
+});
+
+app.get('/customer/profile', requireAuth, async (c) => {
+  const user = c.get('user') as SessionUser;
+  const outletsList = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+  const stored = useDb()
+    ? await DbService.getCustomerProfile(user.id)
+    : CUSTOMER_PROFILES.get(user.id);
+  const profile = stored || {
+    name: user.name,
+    email: user.email,
+    whatsapp: '',
+    address: null,
+    landmark: null,
+    latitude: null,
+    longitude: null,
+  };
+  let distanceEval: any = null;
+  if (typeof profile.latitude === 'number' && typeof profile.longitude === 'number') {
+    distanceEval = await evaluateStoreDistances({ latitude: profile.latitude, longitude: profile.longitude }, outletsList);
+  }
+  return c.json({ success: true, profile: { ...profile, ...(distanceEval || {}) } });
+});
+
+app.put('/customer/profile', requireAuth, async (c) => {
+  const user = c.get('user') as SessionUser;
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = customerProfileSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input profil tidak valid' }, 400);
+  }
+  const patch = parsed.data;
+  const outletsList = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+  const prev = useDb() ? await DbService.getCustomerProfile(user.id) : CUSTOMER_PROFILES.get(user.id);
+  const nextLat = patch.latitude !== undefined ? patch.latitude : prev?.latitude ?? null;
+  const nextLng = patch.longitude !== undefined ? patch.longitude : prev?.longitude ?? null;
+  let distanceEval: any = {};
+  if (typeof nextLat === 'number' && typeof nextLng === 'number') {
+    distanceEval = await evaluateStoreDistances({ latitude: nextLat, longitude: nextLng }, outletsList);
+  }
+  const merged = {
+    name: patch.name ?? prev?.name ?? user.name,
+    email: user.email,
+    whatsapp: patch.whatsapp ?? prev?.whatsapp ?? '',
+    address: patch.address !== undefined ? patch.address : prev?.address ?? null,
+    landmark: patch.landmark !== undefined ? patch.landmark : prev?.landmark ?? null,
+    latitude: nextLat,
+    longitude: nextLng,
+    ...distanceEval,
+  };
+  if (useDb()) {
+    await DbService.upsertCustomerProfile(user.id, merged);
+  } else {
+    CUSTOMER_PROFILES.set(user.id, merged);
+  }
+  return c.json({ success: true, profile: merged });
+});
+
+app.post('/customer/delivery-quote', requireAuth, async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  const lat = Number(rawBody?.latitude);
+  const lng = Number(rawBody?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    return c.json({ success: false, error: 'Koordinat lokasi tidak valid' }, 400);
+  }
+  const outletsList = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+  const evalRes = await evaluateStoreDistances({ latitude: lat, longitude: lng }, outletsList);
+  return c.json({ success: true, ...evalRes });
+});
+
+app.delete('/customer/account', requireAuth, async (c) => {
+  const user = c.get('user') as SessionUser;
+  if (user.role !== 'CUSTOMER') {
+    return c.json({ success: false, error: 'Forbidden: Penghapusan akun mandiri hanya tersedia untuk pelanggan' }, 403);
+  }
+  if (useDb()) {
+    await DbService.anonymizeCustomerAccount(user.id, user.email);
+  } else {
+    const existing = getInMemoryUsers().find((u) => u.id === user.id || u.email.toLowerCase() === user.email.toLowerCase());
+    if (existing) {
+      upsertInMemoryUser({ ...existing, name: 'Pelanggan Dihapus (UU PDP)', phone: null, isActive: false });
+    }
+    CUSTOMER_PROFILES.delete(user.id);
+  }
+  clearSessionCookie(c);
+  return c.json({ success: true, message: 'Data pribadi Anda telah dihapus sesuai UU PDP.' });
+});
+
 // OpenAPI / Swagger Docs (Gated by ENABLE_SWAGGER; returns 404 in production by default)
 app.get('/openapi.json', (c) => {
   if (!isSwaggerEnabled()) {
@@ -227,6 +444,7 @@ let INVENTORY: Record<string, { t1Stock: number; t2Stock: number; minAlert: numb
 let CATEGORIES: Array<{ id: string; name: string; slug: string }> = SEED_CATEGORIES.map((c) => ({ ...c }));
 const AUDIT_LOGS: any[] = [];
 const STOCK_MOVEMENTS: any[] = [];
+const CUSTOMER_PROFILES = new Map<string, any>();
 
 function recordMemoryStockMovement(entry: {
   outletId: string;
@@ -1872,7 +2090,8 @@ app.get('/online-orders/:id/reorder', async (c) => {
 const ONLINE_ORDER_MAX_ATTEMPTS = 15;
 const ONLINE_ORDER_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 
-app.post('/online-orders', async (c) => {
+app.post('/online-orders', requireAuth, async (c) => {
+  const user = c.get('user') as SessionUser;
   const clientIp =
     c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ||
     c.req.header('x-real-ip') ||
@@ -1939,6 +2158,43 @@ app.post('/online-orders', async (c) => {
       });
 
       const fulfillmentType = body.fulfillmentType || 'PICKUP';
+      let roadDistanceKm: number | null = null;
+      const savedProf = await DbService.getCustomerProfile(user.id);
+      const custLat = typeof body.latitude === 'number' ? body.latitude : savedProf?.latitude ?? null;
+      const custLng = typeof body.longitude === 'number' ? body.longitude : savedProf?.longitude ?? null;
+
+      if (typeof custLat === 'number' && typeof custLng === 'number') {
+        const dist = await computeRoadDistanceKm(
+          { latitude: custLat, longitude: custLng },
+          { latitude: targetOutlet.latitude ?? -6.72, longitude: targetOutlet.longitude ?? 108.55 }
+        );
+        roadDistanceKm = dist.distanceKm;
+      }
+
+      if (fulfillmentType === 'DELIVERY') {
+        const maxRadius = targetOutlet.maxDeliveryRadiusKm ?? 5;
+        if (roadDistanceKm === null) {
+          return c.json(
+            {
+              success: false,
+              error: 'Pin lokasi / koordinat pelanggan wajib diisi untuk layanan delivery agar sistem memverifikasi radius maksimal 5 km.',
+            },
+            400
+          );
+        }
+        if (!evaluateDeliveryEligibility(roadDistanceKm, maxRadius)) {
+          return c.json(
+            {
+              success: false,
+              roadDistanceKm,
+              maxRadiusKm: maxRadius,
+              error: `Jarak jalan raya (${roadDistanceKm.toFixed(2)} km) melebihi batas delivery ${maxRadius} km. Silakan pilih opsi Ambil di Toko (Pick-up).`,
+            },
+            400
+          );
+        }
+      }
+
       if (fulfillmentType === 'DELIVERY' && subtotalAmount < 30000) {
         return c.json(
           {
@@ -1956,10 +2212,10 @@ app.post('/online-orders', async (c) => {
         id: generateId('ONL'),
         outletId,
         outletName: targetOutlet.name,
-        customerName: body.customerName || 'Pelanggan Online',
-        customerPhone: body.customerPhone || '-',
+        customerName: body.customerName || savedProf?.name || user.name || 'Pelanggan Online',
+        customerPhone: body.customerPhone || savedProf?.whatsapp || '-',
         fulfillmentType,
-        deliveryAddress: body.deliveryAddress || null,
+        deliveryAddress: body.deliveryAddress || savedProf?.address || null,
         subtotal: subtotalAmount,
         deliveryFee,
         totalAmount,
@@ -1967,6 +2223,10 @@ app.post('/online-orders', async (c) => {
         idempotencyKey: idempotencyKey ? `online:${idempotencyKey}` : undefined,
         items: processedItems,
       });
+      if (result.response?.order) {
+        result.response.order.roadDistanceKm = roadDistanceKm;
+        result.response.order.customerId = user.id;
+      }
       return c.json(result.response, result.statusCode as any);
     } catch (err) {
       if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
@@ -2005,6 +2265,42 @@ app.post('/online-orders', async (c) => {
   }
 
   const fulfillmentType = body.fulfillmentType || 'PICKUP';
+  let roadDistanceKm: number | null = null;
+  const savedProf = CUSTOMER_PROFILES.get(user.id);
+  const custLat = typeof body.latitude === 'number' ? body.latitude : savedProf?.latitude ?? null;
+  const custLng = typeof body.longitude === 'number' ? body.longitude : savedProf?.longitude ?? null;
+
+  if (typeof custLat === 'number' && typeof custLng === 'number') {
+    const dist = await computeRoadDistanceKm(
+      { latitude: custLat, longitude: custLng },
+      { latitude: targetOutlet.latitude ?? -6.72, longitude: targetOutlet.longitude ?? 108.55 }
+    );
+    roadDistanceKm = dist.distanceKm;
+  }
+
+  if (fulfillmentType === 'DELIVERY') {
+    const maxRadius = targetOutlet.maxDeliveryRadiusKm ?? 5;
+    if (roadDistanceKm === null) {
+      return c.json(
+        {
+          success: false,
+          error: 'Pin lokasi / koordinat pelanggan wajib diisi untuk layanan delivery agar sistem memverifikasi radius maksimal 5 km.',
+        },
+        400
+      );
+    }
+    if (!evaluateDeliveryEligibility(roadDistanceKm, maxRadius)) {
+      return c.json(
+        {
+          success: false,
+          roadDistanceKm,
+          maxRadiusKm: maxRadius,
+          error: `Jarak jalan raya (${roadDistanceKm.toFixed(2)} km) melebihi batas delivery ${maxRadius} km. Silakan pilih opsi Ambil di Toko (Pick-up).`,
+        },
+        400
+      );
+    }
+  }
 
   // Proposal Rules: F-16 & F-17 (Minimum Belanja Rp30.000 & Ongkir Rp5.000 / Gratis)
   if (fulfillmentType === 'DELIVERY') {
@@ -2032,10 +2328,12 @@ app.post('/online-orders', async (c) => {
   const newOrder = {
     id: generateId('ONL'),
     outletId,
-    customerName: body.customerName || 'Pelanggan Online',
-    customerPhone: body.customerPhone || '-',
+    customerId: user.id,
+    customerName: body.customerName || savedProf?.name || user.name || 'Pelanggan Online',
+    customerPhone: body.customerPhone || savedProf?.whatsapp || '-',
     fulfillmentType,
-    deliveryAddress: body.deliveryAddress || null,
+    deliveryAddress: body.deliveryAddress || savedProf?.address || null,
+    roadDistanceKm,
     status: 'PENDING',
     subtotal: subtotalAmount,
     deliveryFee,

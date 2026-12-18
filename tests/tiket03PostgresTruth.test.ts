@@ -86,6 +86,7 @@ describe('Tiket 03: Postgres Source of Truth & Atomic Mutation Enforcement (TDD)
     spies.push(spyOn(DbService, 'getProductsWithInventory').mockResolvedValue([dbOnlyProduct] as any));
     spies.push(spyOn(DbService, 'saveKeyValue').mockResolvedValue());
     spies.push(spyOn(DbService, 'getKeyValue').mockResolvedValue(null));
+    spies.push(spyOn(DbService, 'getCustomerProfile').mockResolvedValue(null));
     spies.push(
       spyOn(DbService, 'executeStockOpname').mockResolvedValue({
         id: 'OPN-MOCK-1',
@@ -180,7 +181,7 @@ describe('Tiket 03: Postgres Source of Truth & Atomic Mutation Enforcement (TDD)
 
     const onlRes = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Pembeli DB Only',

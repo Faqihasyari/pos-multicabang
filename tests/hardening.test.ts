@@ -59,10 +59,11 @@ describe('Basic Security Hardening (Tiket 4)', () => {
 
   it('rate-limits excessive public online-order creation per IP (429)', async () => {
     resetAllRateLimits();
-    const headers = {
+    const custCookie = await loginAs('pelanggan@pos.id');
+    const headers = authHeaders(custCookie, {
       'Content-Type': 'application/json',
       'x-forwarded-for': '203.0.113.42',
-    };
+    });
 
     for (let i = 0; i < 15; i++) {
       const res = await app.request('/api/online-orders', {

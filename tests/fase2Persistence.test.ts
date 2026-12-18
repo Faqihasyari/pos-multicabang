@@ -39,7 +39,7 @@ describe('Fase 2: ID UUID, Idempotency, Konsistensi KPI & Konkurensi DB (B1-B4)'
 
     const onlRes = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(ownerCookie, { 'Content-Type': 'application/json' }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Pembeli UUID',
@@ -95,10 +95,10 @@ describe('Fase 2: ID UUID, Idempotency, Konsistensi KPI & Konkurensi DB (B1-B4)'
     const onlKey = 'idem-onl-test-001';
     const firstOnl = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: {
+      headers: authHeaders(ownerCookie, {
         'Content-Type': 'application/json',
         'Idempotency-Key': onlKey,
-      },
+      }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Idem Online',
@@ -112,10 +112,10 @@ describe('Fase 2: ID UUID, Idempotency, Konsistensi KPI & Konkurensi DB (B1-B4)'
 
     const retryOnl = await app.request('/api/online-orders', {
       method: 'POST',
-      headers: {
+      headers: authHeaders(ownerCookie, {
         'Content-Type': 'application/json',
         'Idempotency-Key': onlKey,
-      },
+      }),
       body: JSON.stringify({
         outletId: 'toko-2',
         customerName: 'Idem Online',

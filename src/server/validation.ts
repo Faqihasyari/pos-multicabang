@@ -44,6 +44,9 @@ export const onlineOrderSchema = z
     customerPhone: z.string().trim().optional(),
     fulfillmentType: z.enum(['PICKUP', 'DELIVERY']).optional(),
     deliveryAddress: z.string().nullable().optional(),
+    landmark: z.string().trim().nullable().optional(),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional(),
     notes: z.string().optional(),
     items: z.array(cartItemSchema).min(1, 'Keranjang belanja tidak boleh kosong'),
   })
@@ -192,6 +195,26 @@ export const transferReceiveSchema = z.object({
 
 export const transferRejectSchema = z.object({
   reason: z.string().trim().min(1, 'Alasan penolakan mutasi wajib diisi'),
+});
+
+export const customerRegisterSchema = z.object({
+  name: z.string().trim().min(2, 'Nama lengkap minimal 2 karakter'),
+  email: z.string().trim().email('Format email tidak valid'),
+  password: z.string().min(6, 'Password minimal 6 karakter'),
+  whatsapp: z.string().trim().min(8, 'Nomor WhatsApp minimal 8 digit'),
+  address: z.string().trim().nullable().optional(),
+  landmark: z.string().trim().nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+});
+
+export const customerProfileSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 karakter').optional(),
+  whatsapp: z.string().trim().min(8, 'Nomor WhatsApp minimal 8 digit').optional(),
+  address: z.string().trim().nullable().optional(),
+  landmark: z.string().trim().nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
 });
 
 export const adminCreateOutletSchema = z.object({

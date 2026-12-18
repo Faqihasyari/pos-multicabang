@@ -732,6 +732,65 @@ export class DbService {
     return all?.find((p) => p.id === id) || updated;
   }
 
+  static async getCustomerProfile(userId: string) {
+    const rec = await DbService.getKeyValue<any>(`customer-prof:${userId}`);
+    return rec?.payload || null;
+  }
+
+  static async upsertCustomerProfile(
+    userId: string,
+    profile: {
+      name: string;
+      email: string;
+      whatsapp: string;
+      address?: string | null;
+      landmark?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+      nearestOutletId?: string;
+      nearestOutletName?: string;
+      roadDistanceKm?: number;
+      deliveryEligible?: boolean;
+    }
+  ) {
+    const existing = await DbService.getCustomerProfile(userId);
+    const merged = {
+      ...(existing || {}),
+      ...profile,
+      updatedAt: new Date().toISOString(),
+    };
+    await DbService.saveKeyValue(`customer-prof:${userId}`, '/api/customer/profile', merged);
+    return merged;
+  }
+
+  static async anonymizeCustomerAccount(userId: string, email: string) {
+    await DbService.updateAdminUser(userId, {
+      name: 'Pelanggan Dihapus (UU PDP)',
+      phone: null,
+      isActive: false,
+    });
+    await DbService.saveKeyValue(`customer-prof:${userId}`, '/api/customer/account', {
+      name: 'Pelanggan Dihapus (UU PDP)',
+      email: `deleted-${userId}@anonymized.local`,
+      whatsapp: '-',
+      address: null,
+      landmark: null,
+      latitude: null,
+      longitude: null,
+      deletedAt: new Date().toISOString(),
+    });
+    const normEmail = email.trim().toLowerCase();
+    const ext = await DbService.getKeyValue<any>(`admin-user-ext:${normEmail}`);
+    if (ext?.payload) {
+      await DbService.saveKeyValue(`admin-user-ext:${normEmail}`, '/api/customer/account', {
+        ...ext.payload,
+        name: 'Pelanggan Dihapus (UU PDP)',
+        phone: null,
+        isActive: false,
+      });
+    }
+  }
+
   static async updateProductImage(productId: string, imageUrl: string) {
     const updated = await db
       .update(products)
