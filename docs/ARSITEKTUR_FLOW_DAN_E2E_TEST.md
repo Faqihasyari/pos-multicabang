@@ -26,7 +26,7 @@ Sistem dibangun menggunakan arsitektur **decoupled full-stack** antara antarmuka
 
 ---
 
-## 2. Skema Database PostgreSQL (7 Enum & 11 Tabel)
+## 2. Skema Database PostgreSQL (7 Enum & 12 Tabel)
 
 Didefinisikan di `src/db/schema.ts` dan di-seed secara idempoten melalui `bun run db:seed` (`src/db/seed.ts`):
 
@@ -51,6 +51,7 @@ Didefinisikan di `src/db/schema.ts` dan di-seed secara idempoten melalui `bun ru
 9. **`online_orders`**: Pesanan pelanggan web (`/shop`) lengkap dengan `subtotal`, `delivery_fee`, `total_amount`, `fulfillment_type`, `delivery_address`, dan `status`.
 10. **`online_order_items`**: Rincian item pesanan online.
 11. **`stock_opname_logs`**: Jejak audit permanen penyesuaian stok fisik (`previous_stock`, `actual_stock`, `difference`, `reason`, `adjusted_by`).
+12. **`idempotency_keys`**: Penyimpanan kunci idempotensi (`drizzle/0001_idempotency_keys.sql`) agar retry `POST /api/pos/checkout` & `POST /api/online-orders` aman tanpa memotong stok dua kali.
 
 ---
 
@@ -153,32 +154,31 @@ flowchart TD
 - **Stock Opname (`POST /api/inventory/stock-opname`):**
   - Petugas menginput stok fisik riil, sistem menghitung selisih, mewajibkan alasan penyesuaian, memperbarui saldo stok, dan menyimpan log audit ke `stock_opname_logs`.
 
-### 3.6. Laporan Keuangan & Laba Rugi (F-11)
-- **File:** `src/routes/reports.tsx`, `src/server/reportsHelper.ts`
-- **API:** `GET /api/analytics/financial-report` (dan `/api/reports/financial`)
-- **Mekanisme:** Menghitung total omzet, HPP, laba kotor, dan persentase margin per produk dari transaksi POS (`status !== 'VOIDED'`) dan pesanan online aktif (`PROCESSING`, `READY`, `COMPLETED`), dengan fitur ekspor **CSV**.
+### 3.6. Laporan Keuangan, Grafik 7 Hari & Satu Sumber Kebenaran (F-11 & Fase 2)
+- **File:** `src/routes/reports.tsx`, `src/components/dashboard/SalesTrendChart.tsx`, `src/server/reportsHelper.ts`, `src/db/service.ts`
+- **API:** `GET /api/analytics/dashboard`, `GET /api/analytics/financial-report`, `GET /api/reports/financial`
+- **Mekanisme:** Seluruh endpoint membaca langsung dari Neon PostgreSQL dalam satu sumber angka (`Toko 1 + Toko 2 = HQ`), menampilkan grafik tren penjualan 7 hari Recharts (breakdown per cabang & POS Offline vs Online), menghitung HPP, laba kotor, dan margin dari transaksi POS (`status !== 'VOIDED'`) dan pesanan online terkonfirmasi (`PROCESSING`, `READY`, `COMPLETED`).
+- **Keamanan & Atomisitas (Fase 1 & 2):**
+  - Autentikasi server via cookie `HttpOnly` (`POST /api/auth/login` + rate limit) dan RBAC + isolasi outlet (`OWNER` semua cabang; staf/kasir hanya cabang penempatannya), tersinkronisasi antar-tab via `BroadcastChannel` + `storage` event.
+  - Seluruh mutasi stok berjalan dalam `db.transaction(...)` dengan guard `stock_qty >= qty`, validasi `zod`, harga server-authoritative, ID berbasis `crypto.randomUUID()`, dan header `Idempotency-Key`.
 
 ---
 
-## 4. Rekomendasi Tambahan Alur (Next Roadmap)
+## 4. Rekomendasi Tambahan Alur (Next Roadmap — Fase 3)
 
-Untuk pengembangan fase lanjutan menuju *production-grade* penuh:
-
-1. **Autentikasi Backend Penuh (Login API + JWT / HttpOnly Cookie)**
-   - Menghubungkan form `/login` dengan endpoint `POST /api/auth/login` yang memverifikasi `password_hash` (`scryptSync`) pada tabel `users`, disertai middleware RBAC di backend agar pembatasan akses tidak hanya di sisi UI.
+1. **Integrasi Payment Gateway Publik (Poketo / Midtrans Asli di `/shop` & `/pos`)**
+   - Menghubungkan metode `QRIS Instan` di `/shop` dengan payment gateway agar pembeli publik dapat menyelesaikan pembayaran langsung dan status pesanan berubah otomatis melalui webhook terverifikasi signature.
 2. **Kalkulator Jarak Radius 5 KM Otomatis (Proposal F-15 & F-16)**
-   - Menggunakan koordinat gerai Toko 1 (Jl. Pemuda) dan Toko 2 (Jl. Kesambi) serta lokasi pelanggan (GPS browser atau pilihan kelurahan) dengan formula *Haversine* untuk otomatis memilih cabang terdekat dan menonaktifkan opsi `DELIVERY` jika jarak $> 5$ km.
-3. **Hydration State Awal dari PostgreSQL**
-   - Memuat data awal produk, stok, transaksi, mutasi, dan audit opname langsung dari Neon PostgreSQL saat container Coolify startup agar data operasional persisten sepenuhnya saat container di-redeploy.
-4. **CRUD Master Produk & Cetak PDF Laporan**
+   - Menggunakan koordinat gerai Toko 1 (Jl. Pemuda) dan Toko 2 (Jl. Kesambi) serta lokasi pelanggan dengan formula *Haversine* untuk memilih cabang terdekat otomatis.
+3. **CRUD Master Produk & Cetak PDF Laporan**
    - Menambahkan form tambah/edit produk serta pengaturan `min_alert_qty` dinamis per item di `/inventory`, plus opsi **Cetak Laporan Ringkasan PDF** di `/reports`.
 
 ---
 
 ## 5. Alur Pengujian End-to-End (E2E Testing)
 
-### 5.1. Automated E2E Test Suite (`tests/e2eFlows.test.ts`)
-Saat ini terdapat **41 automated tests** di 7 file suite (`bun test`), dengan 5 alur E2E inti di `tests/e2eFlows.test.ts`:
+### 5.1. Automated Test Suite (`bun test` — 70 Tests Across 13 Files)
+Saat ini terdapat **70 automated tests** di 13 file suite (`tests/auth.test.ts`, `tests/validation.test.ts`, `tests/hardening.test.ts`, `tests/fase2Persistence.test.ts`, `tests/db.test.ts`, `tests/e2eFlows.test.ts`, `tests/posAndTransfer.test.ts`, `tests/onlineOrders.test.ts`, `tests/reports.test.ts`, `tests/stockOpname.test.ts`, `tests/storage.test.ts`, `tests/openapi.test.ts`, `tests/reviewFase1.test.ts`), mencakup keamanan RBAC/Zod/CORS/Magic Bytes, 5 alur E2E bisnis inti, idempotency, konsistensi KPI `Toko 1 + Toko 2 = HQ`, serta uji konkurensi atomik stok terakhir di Neon PostgreSQL:
 
 | Suite / Flow | Skenario yang Diuji | Hasil |
 | :--- | :--- | :--- |

@@ -1,5 +1,5 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState, useEffect, useCallback } from 'react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Search,
   ShoppingBag,
@@ -50,7 +50,9 @@ interface CartItem {
 }
 
 function PosPage() {
+  const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(authStore.getUser());
+  const [sessionChecked, setSessionChecked] = useState<boolean>(() => authStore.isSessionChecked());
   const [activeOutlet, setActiveOutlet] = useState<OutletId>(() => {
     const user = authStore.getUser();
     if (user?.outletId === 'toko-1' || user?.outletId === 'toko-2') {
@@ -58,16 +60,10 @@ function PosPage() {
     }
     return outletStore.getOutlet();
   });
-  const [products, setProducts] = useState<any[]>(() =>
-    INITIAL_SEMBAKO_PRODUCTS.map((p) => ({
-      ...p,
-      t1Stock: p.stock,
-      t2Stock: p.id === 'p-1' ? 4 : Math.max(3, Math.floor(p.stock * 0.45)),
-      isLow: p.id === 'p-1',
-    }))
-  );
+  const [products, setProducts] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [cart, setCart] = useState<CartItem[]>([]);
+  const attemptKeyRef = useRef<string>('');
   const [cashReceived, setCashReceived] = useState<number>(0);
   const [posPaymentMethod, setPosPaymentMethod] = useState<'CASH' | 'QRIS'>('CASH');
   const [midtransModalData, setMidtransModalData] = useState<{
@@ -99,25 +95,45 @@ function PosPage() {
     const unsubAuth = authStore.subscribe((u) => {
       setCurrentUser(u);
       if (u?.outletId === 'toko-1' || u?.outletId === 'toko-2') {
+        setActiveOutlet(u.outletId);
         outletStore.setOutlet(u.outletId);
       }
     });
+    const unsubSession = authStore.subscribeSessionChecked((checked) => setSessionChecked(checked));
+    authStore.initSession();
     return () => {
       unsubOutlet();
       unsubAuth();
+      unsubSession();
     };
   }, []);
 
+  useEffect(() => {
+    if (sessionChecked && !currentUser) {
+      navigate({ to: '/login', replace: true });
+    }
+  }, [sessionChecked, currentUser, navigate]);
+
+  useEffect(() => {
+    // Generate a fresh idempotency key whenever cart contents change
+    attemptKeyRef.current =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
+  }, [cart]);
+
   const loadProducts = () => {
+    if (!currentUser) return;
     fetch(`/api/products?outletId=${activeOutlet}&q=${encodeURIComponent(search)}`)
       .then((res) => res.json())
-      .then((data) => setProducts(data))
+      .then((data) => setProducts(Array.isArray(data) ? data : []))
       .catch(() => {});
   };
 
   useEffect(() => {
+    if (!sessionChecked || !currentUser) return;
     loadProducts();
-  }, [search, activeOutlet]);
+  }, [search, activeOutlet, sessionChecked, currentUser]);
 
   const addToCart = useCallback((prod: any) => {
     const available = prod.stock ?? 0;
@@ -257,11 +273,14 @@ function PosPage() {
       return;
     }
 
-    // Cash Payment Flow
-    const idempotencyKey =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random()}`;
+    // Cash Payment Flow — reuse stable attemptKeyRef across retries of same cart
+    if (!attemptKeyRef.current) {
+      attemptKeyRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`;
+    }
+    const idempotencyKey = attemptKeyRef.current;
     try {
       const res = await fetch('/api/pos/checkout', {
         method: 'POST',
@@ -301,6 +320,19 @@ function PosPage() {
       setIsSubmitting(false);
     }
   };
+
+  if (!sessionChecked || !currentUser) {
+    return (
+      <div style={font} className="min-h-dvh bg-gray-50 dark:bg-black font-sans flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <div className="size-10 rounded-2xl bg-zinc-200 dark:bg-zinc-800 motion-safe:animate-pulse" />
+          <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+            {sessionChecked ? 'Mengalihkan ke halaman login...' : 'Memverifikasi sesi kasir POS...'}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div style={font} className="min-h-screen bg-gray-50 dark:bg-black font-sans p-4 sm:p-6 space-y-4">

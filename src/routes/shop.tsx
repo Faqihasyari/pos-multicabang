@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   ShoppingBag,
@@ -96,6 +96,14 @@ export function PublicShopPage() {
   const [completedOrder, setCompletedOrder] = useState<any>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
+  const checkoutKeyRef = useRef<string>('');
+
+  useEffect(() => {
+    checkoutKeyRef.current =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
+  }, [cart]);
 
   useEffect(() => {
     const handleBeforeInstall = (e: Event) => {
@@ -260,10 +268,13 @@ export function PublicShopPage() {
 
     setIsSubmitting(true);
     const primaryOutlet = cart[0]?.outletId || 'toko-1';
-    const idempotencyKey =
-      typeof crypto !== 'undefined' && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random()}`;
+    if (!checkoutKeyRef.current) {
+      checkoutKeyRef.current =
+        typeof crypto !== 'undefined' && crypto.randomUUID
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`;
+    }
+    const idempotencyKey = checkoutKeyRef.current;
 
     try {
       const res = await fetch('/api/online-orders', {

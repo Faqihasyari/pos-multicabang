@@ -842,7 +842,7 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
     };
   });
 
-  const orderId = `TRX-${Date.now().toString().slice(-6)}`;
+  const orderId = generateId('TRX');
   const qrString = `00020101021226580016ID.CO.MIDTRANS.WWW01189360091800000000005204541153033605802ID5914POS MULTICABANG6007CIREBON62070703A016304${orderId.slice(-4)}`;
 
   const tx: MidtransTx = {
@@ -895,8 +895,38 @@ app.post('/pos/midtrans/webhook', async (c) => {
   }
 
   if (transactionStatus === 'settlement' || transactionStatus === 'capture') {
-    // Deduct stock atomik TEPAT SATU KALI
     const targetOutletId = tx.outletId;
+    const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
+
+    if (useDb()) {
+      try {
+        const result = await DbService.executePosCheckout({
+          id: tx.orderId,
+          outletId: tx.outletId,
+          outletName: currentOutlet.name,
+          totalAmount: tx.grossAmount,
+          paymentMethod: 'QRIS_MIDTRANS',
+          cashReceived: tx.grossAmount,
+          cashChange: 0,
+          cashierName: tx.cashierName,
+          idempotencyKey: `midtrans:${tx.orderId}`,
+          items: tx.items,
+        });
+        PROCESSED_WEBHOOK_IDS.add(orderId);
+        tx.status = 'settlement';
+        return c.json({
+          success: true,
+          status: 'SETTLED',
+          alreadyProcessed: result.replayed,
+          order: result.response.order,
+        });
+      } catch (err) {
+        if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+        return c.json({ success: false, error: 'Gagal menyimpan settlement Midtrans ke database' }, 500);
+      }
+    }
+
+    // In-memory atomic fallback when DB is disabled in tests
     for (const item of tx.items) {
       const inv = INVENTORY[item.productId];
       if (inv) {
@@ -908,7 +938,6 @@ app.post('/pos/midtrans/webhook', async (c) => {
       }
     }
 
-    const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
     const order = {
       id: tx.orderId,
       outletId: tx.outletId,
@@ -925,17 +954,6 @@ app.post('/pos/midtrans/webhook', async (c) => {
     ORDERS.unshift(order);
     PROCESSED_WEBHOOK_IDS.add(orderId);
     tx.status = 'settlement';
-
-    // Persist to Neon DB asynchronously
-    DbService.recordOrder({
-      id: order.id,
-      outletId: order.outletId,
-      totalAmount: order.totalAmount,
-      paymentMethod: order.paymentMethod,
-      cashReceived: order.cashReceived,
-      cashChange: order.cashChange,
-      items: order.items,
-    }).catch((err) => console.error('DB async order record error:', err));
 
     return c.json({ success: true, status: 'SETTLED', order });
   }
