@@ -1,7 +1,7 @@
-# Dokumentasi Arsitektur, Alur Sistem (Flow), Rekomendasi Pengembangan, dan Pengujian E2E
+# Dokumentasi Arsitektur, Alur Sistem (Flow), Deployment & Pengujian E2E
 
 **Proyek:** Sistem Informasi Point of Sale (POS), Payment Gateway, dan Manajemen Persediaan Multi-Cabang dengan Layanan Pemesanan Sembako Online Berbasis Web  
-**Referensi Utama:** `Proposal_POS_MultiCabang_Revisi.md`  
+**Referensi Utama:** `Proposal_POS_MultiCabang_Revisi.md` & Laporan Perancangan Sistem (`FR-01..26`, `BR-01..12`, `NFR-01..10`)  
 **URL Produksi:**
 - **Frontend (Vercel):** `https://pos.fizaa.me`
 - **Backend API (Coolify / Docker):** `https://api.pos.fizaa.me`
@@ -15,43 +15,29 @@ Sistem dibangun menggunakan arsitektur **decoupled full-stack** antara antarmuka
 
 | Komponen | Teknologi | Lokasi / File Kunci | Hosting |
 | :--- | :--- | :--- | :--- |
-| **Frontend Web App** | React 19, TanStack Router, Tailwind CSS v4, Motion, Lucide Icons | `src/routes/*`, `src/components/*`, `src/lib/apiClient.ts` | Vercel (`https://pos.fizaa.me`) |
-| **Backend REST API** | Hono, `@hono/node-server`, TypeScript/Bun | `src/server/app.ts`, `src/server/server.ts`, `src/server/openapi.ts` | Coolify via `Dockerfile` (`https://api.pos.fizaa.me`) |
-| **Database & ORM** | Neon PostgreSQL, Drizzle ORM | `src/db/schema.ts`, `src/db/client.ts`, `src/db/service.ts`, `src/db/seed.ts` | Neon Serverless Postgres |
+| **Frontend Web App** | React 19, TanStack Router, Tailwind CSS v4, Motion, Lucide, Recharts, Leaflet | `src/routes/*`, `src/components/*`, `src/lib/apiClient.ts` | Vercel (`https://pos.fizaa.me`) |
+| **Backend REST API** | Hono, `@hono/node-server`, TypeScript/Bun, Zod | `src/server/app.ts`, `src/server/*Helper.ts`, `src/server/openapi.ts` | Coolify via `Dockerfile` (`https://api.pos.fizaa.me`) |
+| **Database & ORM** | Neon PostgreSQL, Drizzle ORM | `src/db/schema.ts`, `src/db/schemaExpanded.ts`, `src/db/service.ts`, `drizzle/0002_align_laporan_expand.sql` | Neon Serverless Postgres |
+| **Object Storage** | S3-Compatible (`@aws-sdk/client-s3`) | `src/server/storage.ts` | S3 Dahono |
 | **PWA & Offline Shell** | Service Worker (`CACHE_NAME = pos-sembako-v2`) | `public/sw.js`, `public/site.webmanifest` | Vercel Static Assets |
 
 ### Jembatan Frontend ke Backend (`VITE_API_URL`)
-- Pada mode produksi terpisah, `src/lib/apiClient.ts` (`installApiBaseUrl()`) mencegat seluruh pemanggilan `fetch('/api/...')` di browser dan otomatis mengarahkannya ke `import.meta.env.VITE_API_URL` (`https://api.pos.fizaa.me`).
-- Pada backend (`src/server/app.ts`), middleware CORS membaca `CORS_ORIGIN` (`https://pos.fizaa.me,http://localhost:3000`) agar pertukaran data lintas origin berjalan aman.
+- Pada mode produksi terpisah, `src/lib/apiClient.ts` (`installApiBaseUrl()`) mencegat pemanggilan `fetch('/api/...')` dan mengarahkannya ke `import.meta.env.VITE_API_URL` (`https://api.pos.fizaa.me`) dengan `credentials: 'include'`.
+- Middleware CORS backend (`src/server/app.ts`) bersifat **fail-closed** di production berdasarkan `CORS_ORIGIN` (`https://pos.fizaa.me`) dan memasang security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `CSP`).
 
 ---
 
-## 2. Skema Database PostgreSQL (7 Enum & 12 Tabel)
+## 2. Skema Database PostgreSQL & Migrasi Expand
 
-Didefinisikan di `src/db/schema.ts` dan di-seed secara idempoten melalui `bun run db:seed` (`src/db/seed.ts`):
+- Skema aktif tersinkron di `src/db/schema.ts` + tabel ekspansi laporan di `src/db/schemaExpanded.ts` dan skrip SQL idempoten `drizzle/0002_align_laporan_expand.sql`.
+- **Peran Laporan (5 Peran, `FR-01..03`):**
+  1. `OWNER` (Pemilik / Admin HQ — konsolidasi & manajemen semua gerai)
+  2. `WAREHOUSE` (Gudang Toko 1 — stok, opname, kirim mutasi T1)
+  3. `CASHIER` (Kasir gerai — POS, struk, tarik `#SMB`, retur/refund)
+  4. `BRANCH_STAFF` (Petugas Toko 2 — ajukan & terima mutasi T2, POS cabang)
+  5. `CUSTOMER` (Pelanggan web `/shop` — belanja, profil alamat/koordinat, riwayat `#SMB`)
 
-### A. PostgreSQL Enums
-1. `user_role`: `OWNER`, `WAREHOUSE`, `CASHIER`, `BRANCH_STAFF`
-2. `outlet_type`: `STORE_WAREHOUSE`, `STORE_BRANCH`
-3. `transfer_status`: `REQUESTED`, `DISPATCHED`, `RECEIVED`, `CANCELLED`
-4. `transfer_type`: `RESTOCK`, `RETURN`, `REBALANCE`
-5. `online_order_status`: `PENDING`, `PROCESSING`, `READY`, `COMPLETED`, `CANCELLED`
-6. `fulfillment_type`: `PICKUP`, `DELIVERY`
-7. `order_status`: `COMPLETED`, `VOIDED`
-
-### B. Tabel Relasional
-1. **`outlets`**: Master gerai (`toko-1` Pusat & Gudang, `toko-2` Cabang Satelit).
-2. **`users`**: 5 akun RBAC proposal dengan password ter-hash `scryptSync` (`owner@pos.id`, `gudang@pos.id`, `kasir1@pos.id`, `kasir2@pos.id`, `staf2@pos.id`).
-3. **`products`**: Master 12 produk sembako (`sku`, `barcode`, `cost_price`/HPP, `selling_price`).
-4. **`inventory`**: Saldo stok terisolasi per pasangan `(outlet_id, product_id)` dan `min_alert_qty`.
-5. **`orders`**: Transaksi kasir POS (`status`: `COMPLETED`/`VOIDED`, `payment_method`, `cash_received`, `cash_change`, `void_reason`, `voided_by`, `voided_at`).
-6. **`order_items`**: Rincian item transaksi kasir POS.
-7. **`stock_transfers`**: Header mutasi antar-cabang 2 arah (`from_outlet_id`, `to_outlet_id`, `type`, `status`, `courier_name`, `dispatched_by`, `received_by`).
-8. **`transfer_items`**: Rincian kuantitas diajukan, dikirim, dan diterima.
-9. **`online_orders`**: Pesanan pelanggan web (`/shop`) lengkap dengan `subtotal`, `delivery_fee`, `total_amount`, `fulfillment_type`, `delivery_address`, dan `status`.
-10. **`online_order_items`**: Rincian item pesanan online.
-11. **`stock_opname_logs`**: Jejak audit permanen penyesuaian stok fisik (`previous_stock`, `actual_stock`, `difference`, `reason`, `adjusted_by`).
-12. **`idempotency_keys`**: Penyimpanan kunci idempotensi (`drizzle/0001_idempotency_keys.sql`) agar retry `POST /api/pos/checkout` & `POST /api/online-orders` aman tanpa memotong stok dua kali.
+> **Catatan Migrasi Produksi:** File `drizzle/0002_align_laporan_expand.sql` disiapkan dalam pola **expand-first** dan hanya boleh dijalankan ke Neon PostgreSQL produksi setelah mendapat persetujuan eksplisit **Rizqi** (pemilik produk) serta selesai verifikasi backup.
 
 ---
 
@@ -59,138 +45,98 @@ Didefinisikan di `src/db/schema.ts` dan di-seed secara idempoten melalui `bun ru
 
 ```mermaid
 flowchart TD
-    subgraph Auth ["1. Autentikasi & Isolasi Peran (RBAC)"]
-        L["/login (5 Aktor)"] --> O["Pemilik / HQ (OWNER)"]
-        L --> T1["Gudang & Kasir Toko 1"]
-        L --> T2["Kasir & Staf Toko 2"]
+    subgraph Auth ["1. Autentikasi, 5 Peran & CRUD Admin (/login, /settings)"]
+        L["/login (Staff Demo/Login + Daftar Pelanggan)"] --> O["OWNER (Semua Cabang + CRUD User/Gerai)"]
+        L --> W["WAREHOUSE Toko 1"]
+        L --> C1["CASHIER Toko 1 / Toko 2"]
+        L --> B2["BRANCH_STAFF Toko 2"]
+        L --> CU["CUSTOMER (/shop)"]
     end
 
-    subgraph Dash ["2. Dashboard Terpisah (/dashboard)"]
-        O --> DHQ["Dashboard HQ (?outlet=hq)"]
-        O --> DT1["Dashboard Toko 1 (?outlet=toko-1)"]
-        O --> DT2["Dashboard Toko 2 (?outlet=toko-2)"]
-        T1 --> DT1
-        T2 --> DT2
+    subgraph Master ["2. Master Produk, Curah & Kartu Stok (/inventory)"]
+        MP["Master Produk + HPP (Rahasia Internal) + Kategori + Satuan Karung 25/50kg & Curah Desimal"]
+        KS["Kartu Stok Real-Time (/api/inventory/movements) + Opname Wajib Alasan"]
     end
 
-    subgraph POS ["3. Kasir POS (/pos)"]
-        P1["Scan Barcode / Pilih Produk"] --> P2{"Metode Bayar"}
-        P2 -->|"Tunai"| P3["POST /api/pos/checkout<br/>Potong Stok Atomik + Struk"]
-        P2 -->|"QRIS Sandbox"| P4["POST /api/pos/midtrans/charge<br/>Webhook Settlement Idempoten"]
-        P3 --> P5["Riwayat & Retur (POST /api/pos/orders/:id/void)<br/>Wajib Alasan + Rollback Stok"]
-        P4 --> P5
+    subgraph POS ["3. Kasir POS, Tarik #SMB & QRIS Dinamis (/pos)"]
+        P0["Tarik Pesanan #SMB (PENDING/PROCESSING/READY) -> Masuk Keranjang + Ongkir"]
+        P1["Pilih Tunai (Cek Kurang Bayar) atau QRIS Dinamis (Hitung Mundur 15 Menit)"]
+        P2["Webhook Midtrans SHA-512 Idempoten -> Settlement 1x & Pesanan Online COMPLETED"]
+        P3["Retur/Void Wajib Alasan -> API Refund Midtrans (refund_key Unik) + Rollback Stok"]
     end
 
-    subgraph Shop ["4. Toko Online (/shop & /online-orders)"]
-        S1["Pilih Cabang & Produk"] --> S2{"Layanan"}
-        S2 -->|"Delivery"| S3["Min Rp30.000 | Ongkir Rp5.000 (<50rb) / Gratis (>=50rb)"]
-        S2 -->|"Pickup"| S4["Tanpa Min | Ongkir Rp0"]
-        S3 --> S5["Order PENDING + Draft WhatsApp"]
+    subgraph Shop ["4. Toko Online Wajib Login & Radius 5 km (/shop)"]
+        S1["Profil Pelanggan + Pin Leaflet / GPS -> Hitung Jarak Jalan ke T1 & T2"]
+        S2{"Jarak <= 5,00 km?"}
+        S2 -->|"Ya"| S3["Delivery: Min Rp30rb, Ongkir Rp5rb (<50rb) / Gratis (>=50rb)"]
+        S2 -->|"Tidak (>5,00 km)"| S4["Delivery Nonaktif -> Diarahkan Pick-Up Toko Terdekat"]
+        S3 --> S5["Simpan #SMB (TANPA Potong Stok) -> Buka wa.me Gerai Resmi + Riwayat/Re-Order"]
         S4 --> S5
-        S5 --> S6["Polling Alert Kasir (TopBar, Sidebar, POS)"]
-        S6 --> S7["PROCESSING (Potong Stok) -> READY -> COMPLETED<br/>atau CANCELLED (Rollback Stok)"]
-        S5 --> S8["Pesanan Saya: Lacak + Chat WA + 1-Klik Re-Order"]
     end
 
-    subgraph Inv ["5. Inventaris, Mutasi 3-Tahap & Audit"]
-        M1["REQUESTED (Stok Diam)"] --> M2["DISPATCHED (Potong Stok Asal)"]
-        M2 --> M3["RECEIVED (Tambah Stok Tujuan)"]
-        SO["Stock Opname (/inventory)<br/>Hitung Fisik + Selisih + Alasan Wajib"]
-    end
-
-    subgraph Rep ["6. Laporan Keuangan (/reports)"]
-        R1["Omzet, HPP, Laba Kotor, Margin % + Ekspor CSV<br/>(Terkunci per cabang untuk staf, kecualikan VOIDED)"]
+    subgraph Inv ["5. Mutasi T1 -> T2 & Barang Rusak (/transfers)"]
+        M1["REQUESTED -> DISPATCHED (Sesuaikan Qty Kirim, Potong T1 Atomik)"]
+        M1 --> M2["RECEIVED (Terima < Kirim -> Selisih Otomatis DAMAGED_LOSS + Audit Log)"]
+        M1 --> M3["REJECTED (Wajib Alasan Penolakan, Tanpa Potong Stok)"]
     end
 ```
 
-### 3.1. Autentikasi, RBAC & Navigasi Terpisah
-- **File:** `src/routes/login.tsx`, `src/lib/authStore.ts`, `src/components/layout/sidebar.tsx`, `src/components/layout/top-bar.tsx`
-- **Mekanisme:**
-  - **Pemilik (`OWNER`)** dapat melihat konsolidasi HQ maupun berpindah ke **Dashboard Toko 1** dan **Dashboard Toko 2**, serta mengganti cabang aktif di `/pos` dan `/reports`.
-  - **Staf Cabang (`toko-1` / `toko-2`)** terkunci otomatis di sidebar, dashboard, terminal POS, dan laporan keuangan sesuai cabang penempatan masing-masing.
+### 3.1. Master Produk, HPP, Curah & Karungan (`FR-04..06`, `BR-02/03`)
+- Admin (`OWNER`) mengelola produk/kategori/HPP/foto (magic-bytes validated S3)/satuan di `/inventory` (`AdminProductModal.tsx`).
+- Harga jual POS dan katalog `/shop` berasal dari master yang sama. HPP (`costPrice`) disembunyikan dari publik & role `CUSTOMER`.
+- Produk curah (`allowDecimal=true`) mendukung pecahan bebas (mis. `0.25`, `0.5`, `1` kg) dan unit konversi `Karung 25 KG` / `Karung 50 KG` yang memotong stok dasar `kg` secara proporsional. Produk `PCS` tetap wajib bilangan bulat positif.
 
-### 3.2. Dashboard Real-Time per Cabang
-- **File:** `src/routes/dashboard.tsx`, `src/components/dashboard/StoreDashboardView.tsx`
-- **API:** `GET /api/analytics/dashboard`
-- **Alur:**
-  - **HQ (`?outlet=hq`):** Menampilkan omzet gabungan, total stok kedua cabang, mutasi *in-transit*, dan antrean pesanan online.
-  - **Toko 1 (`?outlet=toko-1`):** Menampilkan omzet Toko 1, stok fisik gudang pusat, valuasi aset gudang, dan permintaan pengiriman ke Toko 2.
-  - **Toko 2 (`?outlet=toko-2`):** Menampilkan omzet Toko 2, stok rak display, pasokan OTW dari pusat, dan jumlah SKU kritis.
+### 3.2. Stok Terpadu, Kartu Stok & Mutasi Barang Rusak (`FR-07..13`, `BR-01/08`)
+- Setiap transaksi POS, retur/void, stock opname, maupun kirim/terima mutasi otomatis menulis **Kartu Stok** (`GET /api/inventory/movements`).
+- Penolakan permintaan mutasi (`POST /api/transfers/:id/reject`) wajib menyertakan alasan.
+- Jika penerima menginput `qtyReceived < qtyDispatched`, selisihnya otomatis dicatat sebagai `DAMAGED_LOSS` di Kartu Stok serta `TRANSFER_DAMAGED_LOSS` di Audit Log tanpa mengembalikan barang rusak ke stok Toko 1.
 
-### 3.3. Transaksi Kasir POS, Payment Gateway & Retur (F-04, F-05, F-13)
-- **File:** `src/routes/pos.tsx`, `src/components/pos/MidtransQrisModal.tsx`, `src/components/pos/PosReturnModal.tsx`, `src/components/pos/ThermalReceiptModal.tsx`, `src/components/pos/ShiftModal.tsx`
-- **Alur Pembayaran Tunai (`POST /api/pos/checkout`):**
-  1. Validasi stok cabang aktif (*anti-negativity guard*).
-  2. Pengurangan stok cabang secara atomik.
-  3. Pencatatan shift kasir, kalkulasi kembalian, penyimpanan ke `orders`, dan cetak struk thermal.
-- **Alur Pembayaran QRIS Midtrans Sandbox (`POST /api/pos/midtrans/charge` & `/webhook`):**
-  1. Kasir membuat tagihan digital (`transactionStatus: 'pending'`). Stok **tidak** dipotong saat status masih `pending`.
-  2. Saat pelanggan menyelesaikan pembayaran / simulasi *settlement*, webhook dipanggil ke `POST /api/pos/midtrans/webhook`.
-  3. Server memeriksa `PROCESSED_WEBHOOK_IDS` (guard idempotensi) agar callback duplikat tidak pernah memotong stok dua kali.
-  4. Status diubah menjadi `SETTLED`, pesanan tercatat sebagai `QRIS_MIDTRANS`, stok dipotong atomik, dan struk thermal dicetak.
-- **Alur Pembatalan / Retur POS (`POST /api/pos/orders/:id/void`):**
-  1. Kasir membuka modal **Riwayat & Retur** di `/pos`.
-  2. Wajib mengisi alasan pembatalan/retur (tersedia pilihan cepat maupun input manual).
-  3. Server mengubah status menjadi `VOIDED`, mengembalikan stok secara atomik ke cabang terkait, mencatat audit (`voidReason`, `voidedBy`, `voidedAt`), dan menolak retur ganda (*double-void*).
+### 3.3. POS Tunai, Tarik `#SMB`, QRIS Dinamis & Refund Midtrans (`FR-14..18`, `BR-05/06/07`)
+- Kasir dapat menarik pesanan online `#SMB` yang aktif untuk gerainya (`GET /api/pos/pullable-online-orders`), otomatis memasukkan item & ongkir, dan mengunci pesanan dengan constraint penarikan tunggal (`pos-pulled:${onlineOrderId}`, `409 Conflict` bila ditarik bersamaan).
+- **QRIS Dinamis (`MidtransQrisModal.tsx` & `src/server/midtransHelper.ts`):**
+  - Mendukung mode **Live Sandbox** (bila `MIDTRANS_SERVER_KEY` dikonfigurasi di Coolify env) maupun **Simulasi Terverifikasi SHA-512** (bila env key belum diisi).
+  - Nominal terkunci di tagihan server, dilengkapi hitung mundur kedaluwarsa (`15 menit`) dan tombol **Cek Status Pembayaran**.
+  - `POST /api/pos/midtrans/webhook` memverifikasi signature SHA-512 + nominal `gross_amount` + status kedaluwarsa sebelum menyelesaikan order & memotong stok tepat 1x (idempoten).
+- **Retur & Refund (`POST /api/pos/orders/:id/refund` & `/void`):**
+  - Wajib alasan retur. Untuk transaksi `QRIS_MIDTRANS`, server memanggil Midtrans Refund API dengan `refund_key` unik; jika gateway gagal/timeout (`502`), status transaksi & stok tidak diubah sama sekali.
 
-### 3.4. Toko Online, Aturan Delivery & 1-Klik Re-Order (F-14 s/d F-22)
-- **File:** `src/routes/shop.tsx`, `src/components/shop/CompletedOrderModal.tsx`, `src/components/shop/CustomerOrderHistoryModal.tsx`, `src/routes/online-orders.tsx`, `src/lib/useOnlineOrderAlerts.ts`
-- **Aturan Bisnis Checkout (`POST /api/online-orders`):**
-  - `DELIVERY`: Minimal subtotal **Rp30.000** (di bawah Rp30.000 ditolak). Ongkos kirim **Rp5.000** untuk subtotal Rp30.000–Rp49.999, dan **Rp0 (Gratis)** untuk subtotal $\ge$ Rp50.000. Informasi radius pengiriman maksimal **5 km**.
-  - `PICKUP`: Bebas minimal belanja dan ongkos kirim selalu **Rp0**.
-- **Notifikasi Real-Time & Pengelolaan Kasir:**
-  - Pesanan masuk berstatus `PENDING` (stok belum dipotong) dan menghasilkan tautan **WhatsApp** otomatis ke admin toko.
-  - TopBar, Sidebar, dan POS melakukan *polling* setiap 15 detik ke `GET /api/online-orders/pending-count` dan memutar *audio chime* saat ada pesanan baru.
-  - Saat kasir mengubah status ke `PROCESSING`, stok cabang dipotong atomik. Jika dibatalkan (`CANCELLED`), stok di-rollback otomatis.
-- **Lacak Pesanan & 1-Klik Re-Order (`GET /api/online-orders?phone=...` & `/reorder`):**
-  - Pelanggan memasukkan nomor WhatsApp (mendukung format `08...` maupun `628...`) untuk memantau status, chat ulang WhatsApp, atau menekan **Pesan Lagi** yang memvalidasi stok & harga terbaru di server.
+### 3.4. Pelanggan Wajib Login, Radius 5 km & Checkout WhatsApp (`FR-19..24`, `BR-09..12`, `NFR-07`)
+- Tamu tanpa login diarahkan ke `/login` (mendukung tab **Daftar Pelanggan** + login staf/demo).
+- Pelanggan dapat mengatur titik pin peta Leaflet/GPS serta koreksi/hapus akun mandiri (`DELETE /api/customer/account`, UU PDP).
+- Radius jalan raya maksimal **5,00 km** ke gerai terdekat (diatas `5,00 km` -> Delivery dinonaktifkan dan diarahkan ke Pick-Up).
+- Checkout `/shop` menyimpan order `#SMB` **tanpa memotong stok** (penghapusan pemotongan prematur saat `PROCESSING`) dan membuka tautan `wa.me` resmi gerai. Pemotongan stok terjadi saat transaksi dibayar/dilunasi di POS.
 
-### 3.5. Mutasi Stok 3-Tahap & Stock Opname (F-08, F-09, F-10)
-- **File:** `src/routes/transfers.tsx`, `src/components/dashboard/live-tracking.tsx`, `src/routes/inventory.tsx`, `src/components/inventory/StockOpnameModal.tsx`
-- **Mutasi 3-Tahap (2 Arah `Toko 1 ↔ Toko 2`):**
-  1. `REQUESTED` (`POST /api/transfers/request`): Pengajuan kebutuhan/retur barang (stok kedua cabang tetap).
-  2. `DISPATCHED` (`POST /api/transfers/:id/dispatch`): Gudang/cabang pengirim menyetujui & mengirim via kurir (stok pengirim langsung dipotong).
-  3. `RECEIVED` (`POST /api/transfers/:id/receive`): Cabang tujuan mengonfirmasi penerimaan fisik (stok penerima bertambah).
-- **Stock Opname (`POST /api/inventory/stock-opname`):**
-  - Petugas menginput stok fisik riil, sistem menghitung selisih, mewajibkan alasan penyesuaian, memperbarui saldo stok, dan menyimpan log audit ke `stock_opname_logs`.
-
-### 3.6. Laporan Keuangan, Grafik 7 Hari & Satu Sumber Kebenaran (F-11 & Fase 2)
-- **File:** `src/routes/reports.tsx`, `src/components/dashboard/SalesTrendChart.tsx`, `src/server/reportsHelper.ts`, `src/db/service.ts`
-- **API:** `GET /api/analytics/dashboard`, `GET /api/analytics/financial-report`, `GET /api/reports/financial`
-- **Mekanisme:** Seluruh endpoint membaca langsung dari Neon PostgreSQL dalam satu sumber angka (`Toko 1 + Toko 2 = HQ`), menampilkan grafik tren penjualan 7 hari Recharts (breakdown per cabang & POS Offline vs Online), menghitung HPP, laba kotor, dan margin dari transaksi POS (`status !== 'VOIDED'`) dan pesanan online terkonfirmasi (`PROCESSING`, `READY`, `COMPLETED`).
-- **Keamanan & Atomisitas (Fase 1 & 2):**
-  - Autentikasi server via cookie `HttpOnly` (`POST /api/auth/login` + rate limit) dan RBAC + isolasi outlet (`OWNER` semua cabang; staf/kasir hanya cabang penempatannya), tersinkronisasi antar-tab via `BroadcastChannel` + `storage` event.
-  - Seluruh mutasi stok berjalan dalam `db.transaction(...)` dengan guard `stock_qty >= qty`, validasi `zod`, harga server-authoritative, ID berbasis `crypto.randomUUID()`, dan header `Idempotency-Key`.
+### 3.5. Laporan Penjualan & Log Audit Sistem (`FR-25..26`)
+- `/reports` mendukung filter **Cabang**, **Rentang Tanggal (`startDate`–`endDate`)**, dan **Metode Pembayaran (`ALL` / `CASH` / `QRIS_MIDTRANS`)**, ringkasan **Produk Terlaris Top 5**, grafik tren 7 hari Recharts, HPP/margin, serta **Export CSV server-side** (`/api/reports/financial/export`).
+- Tab **Log Audit Sistem** (`OWNER`) menampilkan seluruh perubahan kritis (`PRICE_HPP_CHANGE`, `STOCK_OPNAME`, `TRANSFER_DAMAGED_LOSS`, `POS_REFUND`, `ONLINE_ORDER_STATUS_CHANGE`).
 
 ---
 
-## 4. Rekomendasi Tambahan Alur (Next Roadmap — Fase 3)
+## 4. Verifikasi Otomatis, Runbook Deploy, Backup/Restore & UAT (Tiket 14)
 
-1. **Integrasi Payment Gateway Publik (Poketo / Midtrans Asli di `/shop` & `/pos`)**
-   - Menghubungkan metode `QRIS Instan` di `/shop` dengan payment gateway agar pembeli publik dapat menyelesaikan pembayaran langsung dan status pesanan berubah otomatis melalui webhook terverifikasi signature.
-2. **Kalkulator Jarak Radius 5 KM Otomatis (Proposal F-15 & F-16)**
-   - Menggunakan koordinat gerai Toko 1 (Jl. Pemuda) dan Toko 2 (Jl. Kesambi) serta lokasi pelanggan dengan formula *Haversine* untuk memilih cabang terdekat otomatis.
-3. **CRUD Master Produk & Cetak PDF Laporan**
-   - Menambahkan form tambah/edit produk serta pengaturan `min_alert_qty` dinamis per item di `/inventory`, plus opsi **Cetak Laporan Ringkasan PDF** di `/reports`.
+### 4.1. Automated Test Suite (`bun test`)
+Seluruh skenario bisnis, batas boundary, konkurensi DB, NFR katalog 500 produk (`<= 3 detik`), keamanan RBAC/CORS/secret, dan simulasi/refund QRIS tercakup pada suite `tests/*.test.ts`.
 
----
+### 4.2. Urutan Deploy Production yang Aman & Rollback
+1. **Persetujuan Rizqi:** Pastikan jadwal migrasi DB & perubahan env disetujui pemilik produk.
+2. **Backup Pre-Deploy (Wajib):** Buat snapshot/branch Neon PostgreSQL (`pg_dump` / Neon instant branch) sebelum menjalankan SQL apa pun.
+3. **Migrasi Database Expand (`0002_align_laporan_expand.sql`):** Jalankan skrip expand-only terhadap Neon setelah backup terverifikasi. (Kode backend bersifat mundur-kompatibel sehingga zero-downtime).
+4. **Deploy Backend (Coolify):** Push ke `main` -> verifikasi `GET https://api.pos.fizaa.me/api/health` mengembalikan `200 OK` dan `db: true`. *(Bila berintegrasi ke Midtrans nyata, tambahkan `MIDTRANS_SERVER_KEY` hanya di Coolify Environment Variables, bukan di kode/Vercel).*
+5. **Deploy Frontend (Vercel):** Vercel build otomatis (`VITE_API_URL=https://api.pos.fizaa.me`) -> verifikasi `https://pos.fizaa.me` memuat halaman `/login` & `/shop` tanpa error konsol.
+6. **Prosedur Rollback Cepat:**
+   - **Frontend/Backend:** Redeploy commit stable sebelumnya melalui Dashboard Vercel & Coolify dalam 1 klik.
+   - **Database:** Kembalikan ke branch/snapshot Neon sebelum migrasi jika terjadi anomali data (`0002` tidak melakukan `DROP` kolom sehingga aplikasi versi sebelumnya tetap berjalan aman sebelum rollback penuh).
 
-## 5. Alur Pengujian End-to-End (E2E Testing)
+### 4.3. Prosedur Uji Backup & Restore (Sebelum Serah Terima)
+1. Ekspor dump database Neon staging/prod menggunakan `pg_dump "$DATABASE_URL" -Fc -f backup_pos.dump` (atau buat Neon Branch baru).
+2. Restore ke database uji kosong: `pg_restore -d "$TEST_RESTORE_DATABASE_URL" backup_pos.dump`.
+3. Validasi jumlah baris di `outlets`, `users`, `products`, `inventory`, `orders`, `online_orders`, dan `idempotency_keys` cocok 100% serta aplikasi bisa login & checkout di instance restore tersebut.
 
-### 5.1. Automated Test Suite (`bun test` — 70 Tests Across 13 Files)
-Saat ini terdapat **70 automated tests** di 13 file suite (`tests/auth.test.ts`, `tests/validation.test.ts`, `tests/hardening.test.ts`, `tests/fase2Persistence.test.ts`, `tests/db.test.ts`, `tests/e2eFlows.test.ts`, `tests/posAndTransfer.test.ts`, `tests/onlineOrders.test.ts`, `tests/reports.test.ts`, `tests/stockOpname.test.ts`, `tests/storage.test.ts`, `tests/openapi.test.ts`, `tests/reviewFase1.test.ts`), mencakup keamanan RBAC/Zod/CORS/Magic Bytes, 5 alur E2E bisnis inti, idempotency, konsistensi KPI `Toko 1 + Toko 2 = HQ`, serta uji konkurensi atomik stok terakhir di Neon PostgreSQL:
-
-| Suite / Flow | Skenario yang Diuji | Hasil |
-| :--- | :--- | :--- |
-| **E2E Flow 1** | Checkout POS Tunai → Cek Potong Stok T1 & Isolasi T2 → Cek Kenaikan Omzet Laporan → Void Transaksi dengan Alasan → Cek Rollback Stok & Omzet Kembali ke Baseline | **PASS** |
-| **E2E Flow 2** | Midtrans QRIS Charge (`pending`, stok tidak berkurang) → Polling Status → Webhook `settlement` → Potong Stok 1x → Replay Webhook Duplikat (Idempoten, tidak potong stok lagi) | **PASS** |
-| **E2E Flow 3** | Online Order Delivery (Rp36.500 + Ongkir Rp5.000) → Alert `pending-count` Kasir → Ubah Status `PROCESSING` (Potong Stok) → Cari Riwayat via `+62` → Validasi Re-Order → `CANCELLED` (Rollback Stok) | **PASS** |
-| **E2E Flow 4** | Mutasi 3-Tahap (`REQUESTED` → `DISPATCHED` → `RECEIVED`) + Stock Opname Selisih `-1` dengan Alasan Wajib | **PASS** |
-| **E2E Flow 5** | Konsistensi KPI Dashboard Terpisah (`Toko 1 + Toko 2 === HQ Total`) | **PASS** |
-| **Security Gate** | `tests/openapi.test.ts` — Verifikasi `/api/docs` & `/api/openapi.json` mengembalikan `404` di production jika `ENABLE_SWAGGER` tidak aktif, dan `200` jika `ENABLE_SWAGGER=true` | **PASS** |
-
-### 5.2. Rekomendasi Alur E2E Browser Automation (Playwright CI/CD)
-Untuk melengkapi pengujian API di atas pada pipeline GitHub Actions / sebelum rilis:
-1. **Customer Journey (`375px` & `1280px`):** Buka `/shop` → Tambah item `< Rp30.000` → Pilih `DELIVERY` (pastikan tombol checkout disabled) → Tambah qty hingga $\ge$ Rp50.000 (pastikan ongkir Gratis) → Checkout → Buka **Pesanan Saya** → Klik **Pesan Lagi**.
-2. **Cashier Dual-Payment & Void (`/pos`):** Login sebagai `Kasir Toko 1` → Simulasi QRIS Sandbox hingga Struk Thermal tampil & stok berkurang → Buka **Riwayat & Retur** → Void transaksi → Pastikan stok bertambah kembali di UI.
-3. **RBAC & Isolation Check:** Login sebagai `Kasir Toko 2` → Pastikan dashboard terkunci ke Toko 2, switcher outlet di `/pos` dan `/reports` tidak tampil, dan notifikasi lonceng TopBar memunculkan pesanan online baru untuk Toko 2.
+### 4.4. Daftar Periksa Verifikasi Staging/Produksi & UAT (Rizqi & Muse)
+- **Responsif & Lintas Perangkat (`NFR`):** Uji pada lebar layar `360px` (mobile) tanpa *horizontal overflow* di `/shop`, `/pos`, dan `/reports`, serta pada 2 browser desktop (Chrome/Edge & Firefox) + 1 browser mobile.
+- **Uji Black Box di `https://pos.fizaa.me`:**
+  1. Login sebagai `OWNER`, `Kasir T1`, `Kasir T2`, dan `Pelanggan` -> pastikan RBAC & isolasi outlet aktif tanpa flash data gerai lain.
+  2. Buat order `/shop` dengan pin jarak `<= 5 km` vs `> 5 km`, lalu checkout WA `#SMB`.
+  3. Login `Kasir T1` -> **Tarik Pesanan `#SMB`** -> bayar **QRIS Simulasi** (tunggu/cek timer & settlement) -> cek **Riwayat & Retur** -> proses **Refund QRIS** -> pastikan stok kembali & tercatat di **Kartu Stok** & **Log Audit**.
+  4. Uji filter tanggal/metode & **Export CSV** di `/reports`.
+- **Target UAT:** Pemilik (1 orang), Kasir Toko 1 & Toko 2 (2 orang), Pelanggan ($\ge 3$ orang) — target kelayakan $\ge 80\%$ responden memberi skor $\ge 4/5$.
