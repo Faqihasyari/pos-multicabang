@@ -1,6 +1,7 @@
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 import { db, queryClient } from './client.js';
 import { outlets, products, inventory, users } from './schema.js';
+import { roles, categories, productUnits } from './schemaExpanded.js';
 
 const PASSWORD_SALT = 'pos-multicabang-umc-2026';
 
@@ -14,6 +15,33 @@ export function verifyPassword(plain: string, hash: string): boolean {
   if (derived.length !== expected.length) return false;
   return timingSafeEqual(derived, expected);
 }
+
+export const SEED_ROLES = [
+  { id: 'role-owner', code: 'OWNER', name: 'Pemilik / Admin', description: 'Akses penuh lintas gerai, master produk, pengguna, dan laporan' },
+  { id: 'role-cashier', code: 'CASHIER', name: 'Kasir', description: 'Transaksi POS, tarik pesanan online, dan retur pada gerai penempatan' },
+  { id: 'role-warehouse', code: 'WAREHOUSE', name: 'Gudang Toko 1', description: 'Kelola stok pusat, opname, dan kirim mutasi ke cabang' },
+  { id: 'role-branch-staff', code: 'BRANCH_STAFF', name: 'Petugas Toko 2', description: 'Operasional stok cabang, permintaan mutasi, dan penerimaan barang' },
+  { id: 'role-customer', code: 'CUSTOMER', name: 'Pelanggan', description: 'Pembeli online katalog /shop dan pelacakan pesanan pribadi' },
+];
+
+export const SEED_CATEGORIES = [
+  { id: 'cat-sembako', name: 'Sembako', slug: 'sembako' },
+  { id: 'cat-bahan-kue', name: 'Bahan Kue', slug: 'bahan-kue' },
+  { id: 'cat-minuman', name: 'Minuman', slug: 'minuman' },
+  { id: 'cat-makanan-cepat', name: 'Makanan Cepat', slug: 'makanan-cepat' },
+  { id: 'cat-bumbu-dapur', name: 'Bumbu Dapur', slug: 'bumbu-dapur' },
+  { id: 'cat-kebersihan', name: 'Kebersihan', slug: 'kebersihan' },
+  { id: 'cat-snack', name: 'Snack', slug: 'snack' },
+];
+
+export const SEED_PRODUCT_UNITS = [
+  { id: 'unit-p1-kg', productId: 'p-1', unitName: 'KG', conversionToBase: '1.000', sellingPrice: 15200, isDefault: false },
+  { id: 'unit-p1-sak5', productId: 'p-1', unitName: 'SAK 5 KG', conversionToBase: '5.000', sellingPrice: 76000, isDefault: true },
+  { id: 'unit-p1-karung25', productId: 'p-1', unitName: 'Karung 25 KG', conversionToBase: '25.000', sellingPrice: 375000, isDefault: false },
+  { id: 'unit-p1-karung50', productId: 'p-1', unitName: 'Karung 50 KG', conversionToBase: '50.000', sellingPrice: 740000, isDefault: false },
+  { id: 'unit-p3-kg', productId: 'p-3', unitName: 'KG', conversionToBase: '1.000', sellingPrice: 17500, isDefault: true },
+  { id: 'unit-p3-karung25', productId: 'p-3', unitName: 'Karung 25 KG', conversionToBase: '25.000', sellingPrice: 430000, isDefault: false },
+];
 
 export const SEED_USERS = [
   {
@@ -196,6 +224,22 @@ export async function seedDatabase() {
       { id: 'inv-t2-p12', outletId: 'toko-2', productId: 'p-12', stockQty: 11, minAlertQty: 6 },
     ])
     .onConflictDoNothing();
+
+  // 5. Seed Expanded Align Laporan tables safely ONLY if Tiket 02 migration has been applied
+  if (queryClient) {
+    const check = await queryClient`SELECT to_regclass('public.roles') AS roles_tbl`;
+    if (check[0]?.roles_tbl) {
+      await db.insert(roles).values(SEED_ROLES).onConflictDoNothing();
+      await db.insert(categories).values(SEED_CATEGORIES).onConflictDoNothing();
+      await db.insert(productUnits).values(SEED_PRODUCT_UNITS).onConflictDoNothing();
+      await queryClient`
+        INSERT INTO "stocks" ("id", "store_id", "product_id", "qty", "min_alert_qty")
+        SELECT "id", "outlet_id", "product_id", "stock_qty"::numeric(12,3), "min_alert_qty"::numeric(12,3)
+        FROM "inventory"
+        ON CONFLICT ("store_id", "product_id") DO NOTHING
+      `;
+    }
+  }
 
   console.log('--- Seed completed successfully (Outlets, 5 Users, 12 Products, 24 Inventory rows) ---');
 }

@@ -4,54 +4,28 @@ import {
   integer,
   boolean,
   timestamp,
-  pgEnum,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import {
+  userRoleEnum,
+  outletTypeEnum,
+  transferStatusEnum,
+  transferTypeEnum,
+  onlineOrderStatusEnum,
+  fulfillmentTypeEnum,
+  orderStatusEnum,
+} from './enums.js';
+export {
+  userRoleEnum,
+  outletTypeEnum,
+  transferStatusEnum,
+  transferTypeEnum,
+  onlineOrderStatusEnum,
+  fulfillmentTypeEnum,
+  orderStatusEnum,
+} from './enums.js';
 
-export const userRoleEnum = pgEnum('user_role', [
-  'OWNER',           // Pemilik / Super Admin
-  'WAREHOUSE',       // Petugas Gudang Toko 1
-  'CASHIER',         // Kasir Toko 1 / Toko 2
-  'BRANCH_STAFF',    // Petugas Gerai Toko 2
-]);
-
-export const outletTypeEnum = pgEnum('outlet_type', [
-  'STORE_WAREHOUSE', // Toko 1 (Pusat & Gudang)
-  'STORE_BRANCH',    // Toko 2 (Cabang)
-]);
-
-export const transferStatusEnum = pgEnum('transfer_status', [
-  'REQUESTED',       // Diajukan oleh Cabang/Pusat
-  'DISPATCHED',      // Dikirim oleh Asal (In-Transit)
-  'RECEIVED',        // Diterima & Diverifikasi oleh Tujuan
-  'CANCELLED',       // Dibatalkan
-]);
-
-export const transferTypeEnum = pgEnum('transfer_type', [
-  'RESTOCK',         // Toko 1 -> Toko 2 (Pasokan)
-  'RETURN',          // Toko 2 -> Toko 1 (Retur Barang Rusak/Kadaluarsa)
-  'REBALANCE',       // Toko 2 -> Toko 1 (Relokasi Kelebihan Stok)
-]);
-
-export const onlineOrderStatusEnum = pgEnum('online_order_status', [
-  'PENDING',         // Menunggu konfirmasi pembayaran / verifikasi
-  'PROCESSING',      // Sedang diproses / packing (stok cabang terpotong atomik)
-  'READY',           // Siap diambil pelanggan / kurir
-  'COMPLETED',       // Transaksi selesai
-  'CANCELLED',       // Dibatalkan (stok di-rollback jika sudah processing)
-]);
-
-export const fulfillmentTypeEnum = pgEnum('fulfillment_type', [
-  'PICKUP',          // Ambil di toko sendiri
-  'DELIVERY',        // Dikirim kurir ke alamat
-]);
-
-export const orderStatusEnum = pgEnum('order_status', [
-  'COMPLETED',       // Transaksi POS selesai
-  'VOIDED',          // Transaksi dibatalkan / diretur (Proposal F-13)
-]);
-
-// 1. OUTLETS
+// 1. OUTLETS (Active production columns preserved)
 export const outlets = pgTable('outlets', {
   id: text('id').primaryKey(), // e.g. "toko-1", "toko-2"
   name: text('name').notNull(),
@@ -61,7 +35,7 @@ export const outlets = pgTable('outlets', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 2. MASTER PRODUCTS & PRICES
+// 2. MASTER PRODUCTS & PRICES (Active production columns preserved)
 export const products = pgTable('products', {
   id: text('id').primaryKey(),
   sku: text('sku').notNull().unique(),
@@ -98,13 +72,13 @@ export const inventory = pgTable(
 
 // 4. POS TRANSACTIONS (ORDERS)
 export const orders = pgTable('orders', {
-  id: text('id').primaryKey(), // e.g. "TRX-20261029-001"
+  id: text('id').primaryKey(),
   outletId: text('outlet_id')
     .notNull()
     .references(() => outlets.id),
   status: orderStatusEnum('status').notNull().default('COMPLETED'),
   totalAmount: integer('total_amount').notNull(),
-  paymentMethod: text('payment_method').notNull().default('CASH'), // "CASH", "QRIS_MIDTRANS"
+  paymentMethod: text('payment_method').notNull().default('CASH'),
   cashReceived: integer('cash_received'),
   cashChange: integer('cash_change'),
   cashierName: text('cashier_name').notNull().default('Kasir'),
@@ -128,9 +102,9 @@ export const orderItems = pgTable('order_items', {
   subtotal: integer('subtotal').notNull(),
 });
 
-// 5. STOCK TRANSFERS (MUTASI BARANG DUA ARAH)
+// 5. STOCK TRANSFERS
 export const stockTransfers = pgTable('stock_transfers', {
-  id: text('id').primaryKey(), // e.g. "MUT-20261029-001"
+  id: text('id').primaryKey(),
   fromOutletId: text('from_outlet_id')
     .notNull()
     .references(() => outlets.id),
@@ -161,9 +135,9 @@ export const transferItems = pgTable('transfer_items', {
   qtyReceived: integer('qty_received').default(0),
 });
 
-// 6. ONLINE ORDERS & ITEMS (MODEL B - PUBLIC STORE)
+// 6. ONLINE ORDERS & ITEMS
 export const onlineOrders = pgTable('online_orders', {
-  id: text('id').primaryKey(), // e.g. "ONL-20261119-001"
+  id: text('id').primaryKey(),
   outletId: text('outlet_id')
     .notNull()
     .references(() => outlets.id),
@@ -194,24 +168,24 @@ export const onlineOrderItems = pgTable('online_order_items', {
   subtotal: integer('subtotal').notNull(),
 });
 
-// 7. USERS & RBAC ACCOUNTS (PROPOSAL F-01 & F-02)
+// 7. USERS & RBAC ACCOUNTS
 export const users = pgTable('users', {
-  id: text('id').primaryKey(), // e.g. "usr-owner", "usr-kasir-t1"
+  id: text('id').primaryKey(),
   name: text('name').notNull(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
   role: userRoleEnum('role').notNull().default('CASHIER'),
   roleLabel: text('role_label').notNull(),
-  outletId: text('outlet_id').references(() => outlets.id), // null for OWNER (ALL outlets)
+  outletId: text('outlet_id').references(() => outlets.id),
   outletName: text('outlet_name').notNull(),
   avatar: text('avatar'),
   isActive: boolean('is_active').notNull().default(true),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 8. STOCK OPNAME AUDIT LOGS (PROPOSAL F-08 & F-09)
+// 8. STOCK OPNAME AUDIT LOGS
 export const stockOpnameLogs = pgTable('stock_opname_logs', {
-  id: text('id').primaryKey(), // e.g. "OPN-123456"
+  id: text('id').primaryKey(),
   outletId: text('outlet_id')
     .notNull()
     .references(() => outlets.id),
@@ -229,7 +203,7 @@ export const stockOpnameLogs = pgTable('stock_opname_logs', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
-// 9. IDEMPOTENCY KEYS (FASE 2 B3 — SAFE RETRY FOR CHECKOUT & ONLINE ORDERS)
+// 9. IDEMPOTENCY KEYS
 export const idempotencyKeys = pgTable('idempotency_keys', {
   key: text('key').primaryKey(),
   endpoint: text('endpoint').notNull(),
