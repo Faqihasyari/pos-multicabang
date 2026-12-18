@@ -49,7 +49,7 @@ interface OnlineOrder {
 
 function OnlineOrdersPage() {
   const [currentUser, setCurrentUser] = useState(() => authStore.getUser());
-  const isOwner = !currentUser || currentUser.outletId === 'ALL';
+  const isOwner = currentUser?.outletId === 'ALL';
   const [activeOutlet, setActiveOutlet] = useState<OutletId>(() => {
     const u = authStore.getUser();
     if (u?.outletId === 'toko-1' || u?.outletId === 'toko-2') return u.outletId;
@@ -97,6 +97,7 @@ function OnlineOrdersPage() {
   };
 
   useEffect(() => {
+    if (!currentUser) return;
     loadOrders();
   }, [activeOutlet, outletScope]);
 

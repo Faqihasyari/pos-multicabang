@@ -48,6 +48,8 @@ interface TransferRecord {
 function TransfersPage() {
   const [transfers, setTransfers] = useState<TransferRecord[]>([]);
   const [products, setProducts] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
@@ -66,16 +68,23 @@ function TransfersPage() {
   const [courierNameInput, setCourierNameInput] = useState<string>('');
   const [isDispatching, setIsDispatching] = useState(false);
 
-  const loadData = () => {
-    fetch('/api/transfers')
-      .then((res) => res.json())
-      .then((data) => setTransfers(data))
-      .catch(() => {});
-
-    fetch('/api/inventory/monitoring')
-      .then((res) => res.json())
-      .then((data) => setProducts(data))
-      .catch(() => {});
+  const loadData = async () => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const [trRes, invRes] = await Promise.all([
+        fetch('/api/transfers'),
+        fetch('/api/inventory/monitoring'),
+      ]);
+      if (!trRes.ok || !invRes.ok) throw new Error('HTTP error');
+      const [trData, invData] = await Promise.all([trRes.json(), invRes.json()]);
+      setTransfers(Array.isArray(trData) ? trData : []);
+      setProducts(Array.isArray(invData) ? invData : []);
+    } catch {
+      setLoadError('Gagal memuat data mutasi stok dari server. Silakan coba lagi.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -277,7 +286,24 @@ function TransfersPage() {
 
       {/* Transfer List */}
       <div className="space-y-3">
-        {filteredTransfers.length === 0 ? (
+        {loading && transfers.length === 0 ? (
+          <div className="space-y-3">
+            {[1, 2, 3].map((idx) => (
+              <div key={idx} className="h-32 rounded-2xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+            ))}
+          </div>
+        ) : loadError && transfers.length === 0 ? (
+          <div className="p-10 text-center space-y-3 bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl shadow-xs">
+            <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadData}
+              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold cursor-pointer"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        ) : filteredTransfers.length === 0 ? (
           <div className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-xs">
             Tidak ada dokumen mutasi transfer stok dengan filter yang dipilih.
           </div>

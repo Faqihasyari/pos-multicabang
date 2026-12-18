@@ -30,6 +30,8 @@ type InventoryViewScope = 'ACTIVE_STORE' | 'TOKO_1' | 'TOKO_2' | 'MATRIX';
 
 function InventoryPage() {
   const [data, setData] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
   const [isOpnameModalOpen, setIsOpnameModalOpen] = useState(false);
@@ -55,12 +57,28 @@ function InventoryPage() {
     return unsubOutlet;
   }, []);
 
-  useEffect(() => {
+  const loadMonitoring = () => {
+    setLoading(true);
+    setLoadError(null);
     fetch('/api/inventory/monitoring')
-      .then((res) => res.json())
-      .then((d) => setData(d))
-      .catch(() => {});
-  }, []);
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((d) => {
+        setData(Array.isArray(d) ? d : []);
+        setLoading(false);
+      })
+      .catch(() => {
+        setLoadError('Gagal memuat data stok inventaris dari server. Silakan coba lagi.');
+        setLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    if (!currentUser) return;
+    loadMonitoring();
+  }, [currentUser]);
 
   // Filtered rows
   const filteredData = useMemo(() => {
@@ -265,7 +283,28 @@ function InventoryPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-              {filteredData.length === 0 ? (
+              {loading && data.length === 0 ? (
+                [1, 2, 3, 4, 5].map((idx) => (
+                  <tr key={idx}>
+                    <td colSpan={7} className="p-3.5 px-4">
+                      <div className="h-9 w-full rounded-xl bg-zinc-100 dark:bg-zinc-800/60 motion-safe:animate-pulse" />
+                    </td>
+                  </tr>
+                ))
+              ) : loadError && data.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="p-10 text-center space-y-3">
+                    <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{loadError}</p>
+                    <button
+                      type="button"
+                      onClick={loadMonitoring}
+                      className="px-3.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold cursor-pointer"
+                    >
+                      Coba Lagi
+                    </button>
+                  </td>
+                </tr>
+              ) : filteredData.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500">
                     Tidak ada barang yang cocok dengan kriteria filter pencarian.

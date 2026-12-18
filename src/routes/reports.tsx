@@ -47,7 +47,7 @@ interface FinancialReportData {
 
 function ReportsPage() {
   const [currentUser, setCurrentUser] = useState(() => authStore.getUser());
-  const isOwner = !currentUser || currentUser.outletId === "ALL";
+  const isOwner = currentUser?.outletId === "ALL";
   const lockedOutlet =
     currentUser?.outletId === "toko-1" || currentUser?.outletId === "toko-2"
       ? currentUser.outletId
@@ -63,7 +63,7 @@ function ReportsPage() {
       setCurrentUser(u);
       if (u?.outletId === "toko-1" || u?.outletId === "toko-2") {
         setOutletFilter(u.outletId);
-      } else {
+      } else if (u?.outletId === "ALL") {
         setOutletFilter("ALL");
       }
     });
@@ -71,12 +71,17 @@ function ReportsPage() {
   }, []);
 
   const loadReport = () => {
+    if (!currentUser) return;
     setLoading(true);
     setError(null);
+    const effectiveOutlet =
+      currentUser.outletId === "toko-1" || currentUser.outletId === "toko-2"
+        ? currentUser.outletId
+        : outletFilter;
     const url =
-      outletFilter === "ALL"
+      effectiveOutlet === "ALL"
         ? "/api/analytics/financial-report"
-        : `/api/analytics/financial-report?outletId=${outletFilter}`;
+        : `/api/analytics/financial-report?outletId=${effectiveOutlet}`;
 
     fetch(url)
       .then(async (res) => {
@@ -94,8 +99,9 @@ function ReportsPage() {
   };
 
   useEffect(() => {
+    if (!currentUser) return;
     loadReport();
-  }, [outletFilter]);
+  }, [outletFilter, currentUser]);
 
   const stats: StatItem[] = useMemo(() => {
     if (error && !data) {
@@ -281,11 +287,19 @@ function ReportsPage() {
           subtitle="Sumber data terpadu dengan laporan laba-rugi di atas"
         />
 
-        <BagTable
-          columns={columns}
-          rows={rows}
-          searchPlaceholder="Cari nama produk sembako atau SKU..."
-        />
+        {loading && !data ? (
+          <div className="mx-6 space-y-2.5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="h-12 rounded-xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+            ))}
+          </div>
+        ) : (
+          <BagTable
+            columns={columns}
+            rows={rows}
+            searchPlaceholder="Cari nama produk sembako atau SKU..."
+          />
+        )}
       </div>
     </DashboardLayout>
   );

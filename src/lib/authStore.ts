@@ -110,18 +110,70 @@ export const DEMO_ACCOUNTS: DemoAccount[] = ENABLE_DEMO_LOGIN
   : [];
 
 type AuthListener = (user: UserProfile | null) => void;
+type SessionListener = (checked: boolean) => void;
+const AUTH_CHANNEL_NAME = 'pos_auth_channel';
+const AUTH_SYNC_STORAGE_KEY = 'pos_auth_sync_event';
 
 class AuthStore {
   private currentUser: UserProfile | null = null;
   private listeners: Set<AuthListener> = new Set();
+  private sessionListeners: Set<SessionListener> = new Set();
   private initPromise: Promise<UserProfile | null> | null = null;
   private sessionChecked = false;
+  private channel: BroadcastChannel | null = null;
 
   constructor() {
-    // Never auto-login or trust client localStorage in production.
+    // Never auto-login or trust client localStorage for user profile.
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem('pos_auth_user');
+      } catch {}
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        try {
+          this.channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
+          this.channel.onmessage = (event) => {
+            this.handleExternalSync(event.data);
+          };
+        } catch {}
+      }
+
+      window.addEventListener('storage', (event) => {
+        if (event.key === AUTH_SYNC_STORAGE_KEY && event.newValue) {
+          try {
+            this.handleExternalSync(JSON.parse(event.newValue));
+          } catch {}
+        }
+      });
+    }
+  }
+
+  private handleExternalSync(payload: { type?: string; user?: UserProfile | null } | null) {
+    if (!payload) return;
+    if (payload.type === 'LOGOUT') {
+      this.currentUser = null;
+      this.sessionChecked = true;
+      this.listeners.forEach((fn) => fn(null));
+      this.sessionListeners.forEach((fn) => fn(true));
+    } else if (payload.type === 'LOGIN') {
+      if (payload.user) {
+        this.setUser(payload.user);
+        this.sessionChecked = true;
+        this.sessionListeners.forEach((fn) => fn(true));
+      } else {
+        this.initSession(true);
+      }
+    }
+  }
+
+  private broadcastSync(type: 'LOGIN' | 'LOGOUT', user?: UserProfile | null) {
+    const payload = { type, user: user ?? null, ts: Date.now() };
+    try {
+      this.channel?.postMessage(payload);
+    } catch {}
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(AUTH_SYNC_STORAGE_KEY, JSON.stringify(payload));
       } catch {}
     }
   }
@@ -130,8 +182,14 @@ class AuthStore {
     return this.sessionChecked;
   }
 
-  public async initSession(): Promise<UserProfile | null> {
+  public subscribeSessionChecked(listener: SessionListener): () => void {
+    this.sessionListeners.add(listener);
+    return () => this.sessionListeners.delete(listener);
+  }
+
+  public async initSession(force = false): Promise<UserProfile | null> {
     if (typeof window === 'undefined') return this.currentUser;
+    if (!force && this.sessionChecked && !this.initPromise) return this.currentUser;
     if (this.initPromise) return this.initPromise;
 
     this.initPromise = (async () => {
@@ -151,6 +209,7 @@ class AuthStore {
         return this.currentUser;
       } finally {
         this.sessionChecked = true;
+        this.sessionListeners.forEach((fn) => fn(true));
         this.initPromise = null;
       }
     })();
@@ -180,6 +239,8 @@ class AuthStore {
       }
       this.setUser(data.user);
       this.sessionChecked = true;
+      this.sessionListeners.forEach((fn) => fn(true));
+      this.broadcastSync('LOGIN', data.user);
       return { success: true };
     } catch {
       return { success: false, error: 'Gagal terhubung ke server autentikasi.' };
@@ -195,6 +256,7 @@ class AuthStore {
 
   public async logout(): Promise<void> {
     this.currentUser = null;
+    this.sessionChecked = true;
     if (typeof window !== 'undefined') {
       try {
         localStorage.removeItem('pos_auth_user');
@@ -203,7 +265,9 @@ class AuthStore {
         await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
       } catch {}
     }
+    this.broadcastSync('LOGOUT', null);
     this.listeners.forEach((fn) => fn(null));
+    this.sessionListeners.forEach((fn) => fn(true));
   }
 
   public setUser(user: UserProfile) {

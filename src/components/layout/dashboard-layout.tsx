@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "motion/react";
 import { CheckCircle2 } from "lucide-react";
 import { Sidebar } from "./sidebar";
@@ -41,7 +42,9 @@ export function DashboardLayout({
   actions?: React.ReactNode;
   children: React.ReactNode;
 }) {
+  const navigate = useNavigate();
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(() => authStore.getUser());
+  const [sessionChecked, setSessionChecked] = useState<boolean>(() => authStore.isSessionChecked());
   const [darkMode, setDarkMode] = useState(() => themeStore.getTheme() === "dark");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -49,18 +52,42 @@ export function DashboardLayout({
 
   useEffect(() => {
     const unsubAuth = authStore.subscribe((u) => setCurrentUser(u));
+    const unsubSession = authStore.subscribeSessionChecked((checked) => setSessionChecked(checked));
     const unsubTheme = themeStore.subscribe((t) => setDarkMode(t === "dark"));
+    authStore.initSession();
     return () => {
       unsubAuth();
+      unsubSession();
       unsubTheme();
     };
   }, []);
+
+  useEffect(() => {
+    if (sessionChecked && !currentUser) {
+      navigate({ to: "/login", replace: true });
+    }
+  }, [sessionChecked, currentUser, navigate]);
 
   const pushToast = (message: string) => {
     const id = ++idRef.current;
     setToasts((t) => [...t, { id, message }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600);
   };
+
+  if (!sessionChecked || !currentUser) {
+    return (
+      <div className={darkMode ? "dark" : ""}>
+        <div className="flex h-dvh w-full items-center justify-center bg-zinc-50 dark:bg-zinc-950 font-sans">
+          <div className="flex flex-col items-center gap-3 text-center px-6">
+            <div className="size-10 rounded-2xl bg-zinc-200 dark:bg-zinc-800 motion-safe:animate-pulse" />
+            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+              {sessionChecked ? "Mengalihkan ke halaman login..." : "Memverifikasi sesi akses outlet..."}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={darkMode ? "dark" : ""}>
