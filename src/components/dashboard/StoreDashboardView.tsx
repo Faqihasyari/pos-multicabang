@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Building2, Store, Layers, RefreshCw, AlertTriangle } from "lucide-react";
 import { StatsCards, StatItem } from "@/components/dashboard/stats-cards";
 import { BagTable, ColumnDef, TableRow } from "@/components/dashboard/bag-table";
+import { SalesTrendChart, SalesTrendPoint } from "@/components/dashboard/SalesTrendChart";
 import { outletStore } from "@/lib/outletStore";
 
 export type DashboardMode = "hq" | "toko-1" | "toko-2";
@@ -45,6 +46,7 @@ interface DashboardApiData {
       pendingRestockRequests: number;
     };
   };
+  salesTrend?: SalesTrendPoint[];
 }
 
 const fmtRp = (v: number) => `Rp ${(v || 0).toLocaleString("id-ID")}`;
@@ -444,6 +446,13 @@ export function StoreDashboardView({
       )}
 
       <StatsCards stats={stats} />
+
+      <SalesTrendChart
+        data={data?.salesTrend}
+        loading={loading}
+        title="Tren Penjualan 7 Hari Terakhir"
+        subtitle="Data agregasi langsung dari transaksi POS & pesanan online terkonfirmasi"
+      />
 
       <div className="pt-2">
         <BagTable

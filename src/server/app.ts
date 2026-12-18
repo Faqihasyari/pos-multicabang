@@ -30,7 +30,7 @@ import {
   INITIAL_ORDERS,
   INITIAL_SALES_TREND,
 } from './seedData.js';
-import { buildFinancialReport } from './reportsHelper.js';
+import { buildFinancialReport, buildSalesTrend7Days } from './reportsHelper.js';
 import { isSwaggerEnabled, buildOpenApiSpec, renderSwaggerHtml } from './openapi.js';
 import {
   isS3Configured,
@@ -1347,12 +1347,15 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
   const inTransitTransfersCount = TRANSFERS.filter((t) => t.status === 'DISPATCHED').length;
   const pendingOnlineOrdersCount = ONLINE_ORDERS.filter((o) => o.status === 'PENDING').length;
 
-  // Segmented Orders & Revenues (exclude VOIDED POS orders)
+  // Segmented Orders & Revenues (exclude VOIDED POS orders, match reportsHelper realized online revenue)
   const activePosOrders = ORDERS.filter((o) => o.status !== 'VOIDED');
+  const activeOnlineOrders = ONLINE_ORDERS.filter(
+    (o) => o.status === 'COMPLETED' || o.status === 'READY' || o.status === 'PROCESSING'
+  );
   const toko1PosOrders = activePosOrders.filter((o) => o.outletId === 'toko-1');
   const toko2PosOrders = activePosOrders.filter((o) => o.outletId === 'toko-2');
-  const toko1OnlineOrders = ONLINE_ORDERS.filter((o) => o.outletId === 'toko-1' && o.status !== 'CANCELLED');
-  const toko2OnlineOrders = ONLINE_ORDERS.filter((o) => o.outletId === 'toko-2' && o.status !== 'CANCELLED');
+  const toko1OnlineOrders = activeOnlineOrders.filter((o) => o.outletId === 'toko-1');
+  const toko2OnlineOrders = activeOnlineOrders.filter((o) => o.outletId === 'toko-2');
 
   const toko1PosRevenue = toko1PosOrders.reduce((acc, o) => acc + o.totalAmount, 0);
   const toko2PosRevenue = toko2PosOrders.reduce((acc, o) => acc + o.totalAmount, 0);
@@ -1363,8 +1366,9 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
   const toko2TotalRevenue = toko2PosRevenue + toko2OnlineRevenue;
 
   const posRevenue = activePosOrders.reduce((acc, o) => acc + o.totalAmount, 0);
-  const onlineRevenue = ONLINE_ORDERS.filter((o) => o.status !== 'CANCELLED').reduce((acc, o) => acc + o.totalAmount, 0);
+  const onlineRevenue = activeOnlineOrders.reduce((acc, o) => acc + o.totalAmount, 0);
   const todayRevenue = posRevenue + onlineRevenue;
+  const salesTrend = buildSalesTrend7Days(ORDERS, ONLINE_ORDERS, 'ALL');
 
   // Cache-Control for High Speed & Cold Start Mitigation
   c.header('Cache-Control', 's-maxage=5, stale-while-revalidate=30');
@@ -1410,7 +1414,7 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
         pendingRestockRequests: TRANSFERS.filter((t) => t.toOutletId === 'toko-2' && t.status === 'REQUESTED').length,
       },
     },
-    salesTrend: SALES_TREND,
+    salesTrend,
     recentOrders: ORDERS.slice(0, 5),
     recentOnlineOrders: ONLINE_ORDERS.slice(0, 5),
     toko1RecentOrders: toko1PosOrders.slice(0, 5),

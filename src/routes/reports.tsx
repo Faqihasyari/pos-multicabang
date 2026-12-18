@@ -17,6 +17,7 @@ import {
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { StatsCards, StatItem } from "@/components/dashboard/stats-cards";
 import { BagTable, ColumnDef, TableRow } from "@/components/dashboard/bag-table";
+import { SalesTrendChart, SalesTrendPoint } from "@/components/dashboard/SalesTrendChart";
 import { authStore } from "@/lib/authStore";
 
 export const Route = createFileRoute("/reports")({
@@ -41,6 +42,7 @@ interface FinancialReportData {
   grossProfit: number;
   grossMarginPercent: number;
   productBreakdown: ProductProfitReport[];
+  salesTrend?: SalesTrendPoint[];
 }
 
 function ReportsPage() {
@@ -271,7 +273,14 @@ function ReportsPage() {
       </div>
 
       {/* Table Breakdown */}
-      <div className="pt-2">
+      <div className="pt-2 space-y-4">
+        <SalesTrendChart
+          data={data?.salesTrend}
+          loading={loading}
+          title="Grafik Tren Penjualan 7 Hari"
+          subtitle="Sumber data terpadu dengan laporan laba-rugi di atas"
+        />
+
         <BagTable
           columns={columns}
           rows={rows}

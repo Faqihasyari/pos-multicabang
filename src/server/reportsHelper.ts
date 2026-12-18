@@ -1,3 +1,76 @@
+export interface SalesTrendPoint {
+  day: string;
+  dateKey: string;
+  toko1: number;
+  toko2: number;
+  offline: number;
+  online: number;
+  total: number;
+}
+
+const DAY_NAMES_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+export function buildSalesTrend7Days(
+  orders: any[],
+  onlineOrders: any[],
+  outletId = 'ALL'
+): SalesTrendPoint[] {
+  const now = new Date();
+  const buckets: SalesTrendPoint[] = [];
+  const byDate = new Map<string, SalesTrendPoint>();
+
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - offset);
+    const dateKey = d.toISOString().slice(0, 10);
+    const dayLabel = offset === 0 ? `${DAY_NAMES_ID[d.getDay()]} (Hari Ini)` : DAY_NAMES_ID[d.getDay()];
+    const point: SalesTrendPoint = {
+      day: dayLabel,
+      dateKey,
+      toko1: 0,
+      toko2: 0,
+      offline: 0,
+      online: 0,
+      total: 0,
+    };
+    buckets.push(point);
+    byDate.set(dateKey, point);
+  }
+
+  const validPos = orders.filter(
+    (o) => o.status !== 'VOIDED' && (outletId === 'ALL' || o.outletId === outletId)
+  );
+  const validOnline = onlineOrders.filter(
+    (o) =>
+      (o.status === 'COMPLETED' || o.status === 'READY' || o.status === 'PROCESSING') &&
+      (outletId === 'ALL' || o.outletId === outletId)
+  );
+
+  for (const o of validPos) {
+    const key = typeof o.createdAt === 'string' ? o.createdAt.slice(0, 10) : '';
+    const bucket = byDate.get(key);
+    if (!bucket) continue;
+    const amt = Number(o.totalAmount) || 0;
+    bucket.offline += amt;
+    bucket.total += amt;
+    if (o.outletId === 'toko-1') bucket.toko1 += amt;
+    else if (o.outletId === 'toko-2') bucket.toko2 += amt;
+  }
+
+  for (const o of validOnline) {
+    const key = typeof o.createdAt === 'string' ? o.createdAt.slice(0, 10) : '';
+    const bucket = byDate.get(key);
+    if (!bucket) continue;
+    const amt = Number(o.totalAmount) || 0;
+    bucket.online += amt;
+    bucket.total += amt;
+    if (o.outletId === 'toko-1') bucket.toko1 += amt;
+    else if (o.outletId === 'toko-2') bucket.toko2 += amt;
+  }
+
+  return buckets;
+}
+
 export function buildFinancialReport(
   orders: any[],
   onlineOrders: any[],
@@ -94,6 +167,7 @@ export function buildFinancialReport(
     totalItemsSold,
     topProducts,
     productBreakdown,
+    salesTrend: buildSalesTrend7Days(orders, onlineOrders, outletId),
     allOrders: filteredOrders,
   };
 }
