@@ -1202,13 +1202,40 @@ export class DbService {
     });
   }
 
+  static async getOrderById(orderId: string) {
+    const rows = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
+    const existing = rows[0];
+    if (!existing) return null;
+    const items = await db.select().from(orderItems).where(eq(orderItems.orderId, orderId));
+    return {
+      ...existing,
+      createdAt: existing.createdAt.toISOString(),
+      voidedAt: existing.voidedAt?.toISOString() ?? null,
+      items,
+    };
+  }
+
   static async executeVoidOrder(voidData: {
     orderId: string;
     reason: string;
     voidedBy: string;
     allowedOutletId?: string | 'ALL';
+    refundKey?: string;
+    refundResponse?: Record<string, unknown> | null;
   }) {
     return await db.transaction(async (tx) => {
+      if (voidData.refundKey) {
+        const refundStorageKey = `midtrans-refund:${voidData.refundKey}`;
+        const existingRefund = await tx
+          .select()
+          .from(idempotencyKeys)
+          .where(eq(idempotencyKeys.key, refundStorageKey))
+          .limit(1);
+        if (existingRefund.length > 0) {
+          throw new DomainError('Refund key sudah pernah diproses (duplikat dicegah constraint unik)', 409);
+        }
+      }
+
       const existingRows = await tx.select().from(orders).where(eq(orders.id, voidData.orderId)).limit(1);
       const existing = existingRows[0];
       if (!existing) {
@@ -1234,6 +1261,23 @@ export class DbService {
 
       if (updatedOrders.length === 0) {
         throw new DomainError('Transaksi ini sudah pernah dibatalkan / diretur sebelumnya', 400);
+      }
+
+      if (voidData.refundKey) {
+        await tx.insert(idempotencyKeys).values({
+          key: `midtrans-refund:${voidData.refundKey}`,
+          endpoint: `/api/pos/orders/${voidData.orderId}/refund`,
+          responseJson: JSON.stringify({
+            orderId: voidData.orderId,
+            refundKey: voidData.refundKey,
+            paymentMethod: existing.paymentMethod,
+            amount: existing.totalAmount,
+            reason: voidData.reason,
+            gatewayResponse: voidData.refundResponse ?? null,
+            createdAt: new Date().toISOString(),
+          }),
+          statusCode: 200,
+        });
       }
 
       const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, voidData.orderId));
@@ -1262,6 +1306,29 @@ export class DbService {
         });
       }
 
+      const auditId = `AUD-${randomUUID()}`;
+      await tx.insert(idempotencyKeys).values({
+        key: `audit-log:${auditId}`,
+        endpoint: '/api/admin/audit-logs',
+        responseJson: JSON.stringify({
+          id: auditId,
+          actorId: voidData.voidedBy,
+          actorName: voidData.voidedBy,
+          action: 'POS_REFUND',
+          entityType: 'ORDER',
+          entityId: voidData.orderId,
+          oldValue: { status: 'COMPLETED', paymentMethod: existing.paymentMethod, totalAmount: existing.totalAmount },
+          newValue: {
+            status: 'VOIDED',
+            reason: voidData.reason,
+            refundKey: voidData.refundKey || null,
+            gatewayResponse: voidData.refundResponse || null,
+          },
+          createdAt: new Date().toISOString(),
+        }),
+        statusCode: 200,
+      });
+
       const outletRows = await tx.select().from(outlets).where(eq(outlets.id, existing.outletId)).limit(1);
       const outletName = outletRows[0]?.name || existing.outletId;
       const updated = updatedOrders[0];
@@ -1276,6 +1343,7 @@ export class DbService {
         voidReason: updated.voidReason,
         voidedBy: updated.voidedBy,
         voidedAt: updated.voidedAt?.toISOString(),
+        refundKey: voidData.refundKey || null,
         items: items.map((it) => ({
           productId: it.productId,
           productName: it.productName,

@@ -70,6 +70,7 @@ export const voidOrderSchema = z
   .object({
     reason: z.string().trim().min(1, 'Alasan pembatalan/retur wajib diisi (Proposal F-13)'),
     voidedBy: z.string().trim().optional(),
+    refundKey: z.string().trim().min(1).optional(),
   })
   .passthrough();
 

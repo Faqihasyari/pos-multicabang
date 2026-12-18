@@ -1176,33 +1176,86 @@ app.get('/pos/orders', requireAuth, requireStaff, async (c) => {
   return c.json(results);
 });
 
-app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
+const PROCESSED_REFUND_KEYS = new Map<string, any>();
+
+async function handleVoidOrRefundOrder(c: any) {
   const user = c.get('user') as SessionUser;
   const id = c.req.param('id') || '';
   const rawBody = await c.req.json().catch(() => null);
   const parsed = voidOrderSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Alasan pembatalan/retur wajib diisi (Proposal F-13)' }, 400);
+    return c.json(
+      { success: false, error: parsed.error.issues[0]?.message || 'Alasan pembatalan/retur wajib diisi (Proposal F-13)' },
+      400
+    );
   }
   const reason = parsed.data.reason;
   const voidedBy = parsed.data.voidedBy || user.name;
+  const explicitRefundKey = parsed.data.refundKey?.trim();
 
   if (useDb()) {
     try {
+      const existing = await DbService.getOrderById(id);
+      if (!existing) {
+        return c.json({ success: false, error: 'Transaksi POS tidak ditemukan' }, 404);
+      }
+      if (!canAccessOutlet(user, existing.outletId)) {
+        return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses void untuk outlet ini' }, 403);
+      }
+      const resolvedRefundKey =
+        explicitRefundKey || (existing.paymentMethod === 'QRIS_MIDTRANS' ? `refund-${id}` : undefined);
+
+      if (resolvedRefundKey) {
+        const dup = await DbService.getKeyValue(`midtrans-refund:${resolvedRefundKey}`);
+        if (dup) {
+          return c.json(
+            { success: false, error: 'Refund key sudah pernah digunakan (duplikat dicegah constraint unik)' },
+            409
+          );
+        }
+      }
+      if (existing.status === 'VOIDED') {
+        return c.json({ success: false, error: 'Transaksi ini sudah pernah dibatalkan / diretur sebelumnya' }, 400);
+      }
+
+      let refundResult: Awaited<ReturnType<typeof refundMidtransGateway>> | null = null;
+      if (existing.paymentMethod === 'QRIS_MIDTRANS') {
+        try {
+          refundResult = await refundMidtransGateway({
+            orderId: existing.id,
+            refundKey: resolvedRefundKey!,
+            amount: existing.totalAmount,
+            reason,
+          });
+        } catch (gatewayErr: any) {
+          return c.json(
+            {
+              success: false,
+              error: `API Refund Midtrans gagal / timeout (${gatewayErr?.message || 'error'}). Stok dan status transaksi tidak diubah.`,
+            },
+            502
+          );
+        }
+      }
+
       const voidedOrder = await DbService.executeVoidOrder({
         orderId: id,
         reason,
         voidedBy,
         allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+        refundKey: resolvedRefundKey,
+        refundResponse: refundResult?.raw || null,
       });
+
       return c.json({
         success: true,
         message: `Transaksi ${voidedOrder.id} berhasil dibatalkan/diretur dan stok dikembalikan ke ${voidedOrder.outletName}.`,
         order: voidedOrder,
+        refund: refundResult,
       });
     } catch (err) {
       if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
-      return c.json({ success: false, error: 'Gagal memproses void transaksi di database' }, 500);
+      return c.json({ success: false, error: 'Gagal memproses void/refund transaksi di database' }, 500);
     }
   }
 
@@ -1213,11 +1266,41 @@ app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', '
   if (!canAccessOutlet(user, order.outletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses void untuk outlet ini' }, 403);
   }
+
+  const resolvedRefundKey =
+    explicitRefundKey || (order.paymentMethod === 'QRIS_MIDTRANS' ? `refund-${id}` : undefined);
+
+  if (resolvedRefundKey && PROCESSED_REFUND_KEYS.has(resolvedRefundKey)) {
+    return c.json(
+      { success: false, error: 'Refund key sudah pernah digunakan (duplikat dicegah constraint unik)' },
+      409
+    );
+  }
   if (order.status === 'VOIDED') {
     return c.json({ success: false, error: 'Transaksi ini sudah pernah dibatalkan / diretur sebelumnya' }, 400);
   }
 
-  // Atomic stock rollback to the order's branch
+  let refundResult: Awaited<ReturnType<typeof refundMidtransGateway>> | null = null;
+  if (order.paymentMethod === 'QRIS_MIDTRANS') {
+    try {
+      refundResult = await refundMidtransGateway({
+        orderId: order.id,
+        refundKey: resolvedRefundKey!,
+        amount: order.totalAmount,
+        reason,
+      });
+    } catch (gatewayErr: any) {
+      return c.json(
+        {
+          success: false,
+          error: `API Refund Midtrans gagal / timeout (${gatewayErr?.message || 'error'}). Stok dan status transaksi tidak diubah.`,
+        },
+        502
+      );
+    }
+  }
+
+  // Atomic stock rollback to the order's branch AFTER gateway refund succeeds
   for (const item of order.items || []) {
     const rollbackQty = item.baseQtyDeducted ?? item.qty;
     const inv = INVENTORY[item.productId];
@@ -1260,13 +1343,40 @@ app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', '
   order.voidReason = reason;
   order.voidedBy = voidedBy;
   order.voidedAt = new Date().toISOString();
+  if (resolvedRefundKey) {
+    order.refundKey = resolvedRefundKey;
+    order.refundResponse = refundResult?.raw || null;
+    PROCESSED_REFUND_KEYS.set(resolvedRefundKey, refundResult || { refundKey: resolvedRefundKey });
+  }
+
+  AUDIT_LOGS.unshift({
+    id: `AUD-${randomUUID()}`,
+    actorId: user.id,
+    actorName: voidedBy,
+    action: 'POS_REFUND',
+    entityType: 'ORDER',
+    entityId: order.id,
+    oldValue: { status: 'COMPLETED', paymentMethod: order.paymentMethod, totalAmount: order.totalAmount },
+    newValue: {
+      status: 'VOIDED',
+      reason,
+      refundKey: resolvedRefundKey || null,
+      gatewayResponse: refundResult?.raw || null,
+    },
+    reason,
+    createdAt: order.voidedAt,
+  });
 
   return c.json({
     success: true,
     message: `Transaksi ${order.id} berhasil dibatalkan/diretur dan stok dikembalikan ke ${order.outletName}.`,
     order,
+    refund: refundResult,
   });
-});
+}
+
+app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), handleVoidOrRefundOrder);
+app.post('/pos/orders/:id/refund', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), handleVoidOrRefundOrder);
 
 // 4.1. Midtrans Sandbox / Simulasi Digital Payment (QRIS & SHA-512 Idempotent Webhook)
 type MidtransResolvedItem = ReturnType<typeof resolveProductLineItem>;
@@ -3456,6 +3566,7 @@ export const _testing = {
     IN_MEMORY_IDEMPOTENCY.clear();
     PULLED_ONLINE_ORDERS.clear();
     PROCESSED_WEBHOOK_IDS.clear();
+    PROCESSED_REFUND_KEYS.clear();
     for (const k of Object.keys(MIDTRANS_TRANSACTIONS)) {
       delete MIDTRANS_TRANSACTIONS[k];
     }

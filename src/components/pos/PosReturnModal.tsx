@@ -36,6 +36,7 @@ export interface PosOrderRecord {
   voidReason?: string;
   voidedBy?: string;
   voidedAt?: string;
+  refundKey?: string | null;
 }
 
 interface PosReturnModalProps {
@@ -102,18 +103,27 @@ export function PosReturnModal({
     setSubmitting(true);
     setFeedback(null);
     try {
-      const res = await fetch(`/api/pos/orders/${orderId}/void`, {
+      const targetOrder = orders.find((o) => o.id === orderId);
+      const isQris = targetOrder?.paymentMethod === 'QRIS_MIDTRANS';
+      const res = await fetch(`/api/pos/orders/${orderId}/${isQris ? 'refund' : 'void'}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           reason: voidReason.trim(),
           voidedBy: cashierName,
+          ...(isQris ? { refundKey: `refund-${orderId}` } : {}),
         }),
       });
       const data = await res.json();
       if (res.ok && data.success) {
         playBeep(1100, 0.12);
-        setFeedback({ type: 'success', text: data.message || 'Transaksi berhasil diretur dan stok dikembalikan.' });
+        const refundNote = data.refund?.refundKey
+          ? ` (Midtrans Refund ${data.refund.refundKey} disetujui)`
+          : '';
+        setFeedback({
+          type: 'success',
+          text: `${data.message || 'Transaksi berhasil diretur dan stok dikembalikan.'}${refundNote}`,
+        });
         setSelectedVoidId(null);
         setVoidReason('');
         await loadOrders();
@@ -299,6 +309,11 @@ export function PosReturnModal({
                             <span>Jejak Audit Retur / Void</span>
                           </div>
                           <p>Alasan: {order.voidReason}</p>
+                          {order.refundKey && (
+                            <p className="font-mono text-[10px]">
+                              Refund Key Gateway: {order.refundKey}
+                            </p>
+                          )}
                           <p className="text-[10px] opacity-80">
                             Diproses oleh {order.voidedBy} pada{' '}
                             {order.voidedAt ? new Date(order.voidedAt).toLocaleString('id-ID') : '-'}
@@ -351,7 +366,13 @@ export function PosReturnModal({
                               className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                               <RotateCcw className="size-3.5" />
-                              <span>{submitting ? 'Memproses...' : 'Konfirmasi Retur & Kembalikan Stok'}</span>
+                              <span>
+                                {submitting
+                                  ? 'Memproses...'
+                                  : order.paymentMethod === 'QRIS_MIDTRANS'
+                                    ? 'Proses Refund QRIS & Kembalikan Stok'
+                                    : 'Konfirmasi Retur & Kembalikan Stok'}
+                              </span>
                             </button>
                           </div>
                         </div>
