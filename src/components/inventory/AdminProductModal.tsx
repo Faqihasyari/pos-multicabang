@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import { X, Package, Plus, Trash2 } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+import { Button } from '@/components/ui/button';
 
 interface ProductUnitDraft {
   unitName: string;
@@ -214,25 +217,29 @@ export function AdminProductModal({
               className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono tabular-nums"
             />
           </label>
-          <div className="flex flex-col justify-end gap-2 pb-1">
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
+          <div className="flex flex-col justify-end gap-2.5 pb-1">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+              <Label htmlFor="prod-allow-decimal" className="text-xs font-semibold cursor-pointer">
+                Curah Desimal (0,25 / 0,5 kg)
+              </Label>
+              <Switch
+                id="prod-allow-decimal"
+                size="sm"
                 checked={allowDecimal}
-                onChange={(e) => setAllowDecimal(e.target.checked)}
-                className="rounded border-zinc-300"
+                onCheckedChange={setAllowDecimal}
               />
-              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Curah Desimal (0,25 / 0,5 kg)</span>
-            </label>
-            <label className="inline-flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
+            </div>
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+              <Label htmlFor="prod-is-active" className="text-xs font-semibold cursor-pointer">
+                Produk Aktif di Katalog
+              </Label>
+              <Switch
+                id="prod-is-active"
+                size="sm"
                 checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                className="rounded border-zinc-300"
+                onCheckedChange={setIsActive}
               />
-              <span className="font-semibold text-zinc-700 dark:text-zinc-300">Produk Aktif di Katalog</span>
-            </label>
+            </div>
           </div>
         </div>
 

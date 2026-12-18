@@ -31,6 +31,7 @@ import { BarcodeScannerModal } from '@/components/pos/BarcodeScannerModal';
 import { MidtransQrisModal } from '@/components/pos/MidtransQrisModal';
 import { PosReturnModal } from '@/components/pos/PosReturnModal';
 import { FALLBACK_PRODUCT_IMAGES, INITIAL_SEMBAKO_PRODUCTS } from '@/routes/shop';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
 
 export const Route = createFileRoute('/pos')({
   component: PosPage,
@@ -439,6 +440,7 @@ function PosPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <ThemeSwitch compact />
           {/* Live Online Order Alert Pill */}
           <Link
             to="/online-orders"

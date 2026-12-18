@@ -20,6 +20,13 @@ import { StatsCards, StatItem } from "@/components/dashboard/stats-cards";
 import { BagTable, ColumnDef, TableRow } from "@/components/dashboard/bag-table";
 import { SalesTrendChart, SalesTrendPoint } from "@/components/dashboard/SalesTrendChart";
 import { authStore } from "@/lib/authStore";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export const Route = createFileRoute("/reports")({
   component: ReportsPage,
@@ -280,51 +287,39 @@ function ReportsPage() {
   return (
     <DashboardLayout title="Analitik, Laporan Penjualan & Log Audit">
       {error && (
-        <div className="mx-6 mt-5 p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-center justify-between gap-3 text-xs text-rose-800 dark:text-rose-300">
-          <div className="flex items-center gap-2 font-semibold">
+        <Alert variant="destructive" className="mx-6 mt-5 rounded-2xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-semibold text-xs">
             <AlertTriangle size={15} className="shrink-0" />
-            <span>{error}</span>
+            <AlertDescription>{error}</AlertDescription>
           </div>
-          <button
+          <Button
             type="button"
+            variant="destructive"
+            size="xs"
             onClick={loadReport}
-            className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 cursor-pointer"
+            className="shrink-0 cursor-pointer"
           >
             <RefreshCw size={12} />
             <span>Muat Ulang</span>
-          </button>
-        </div>
+          </Button>
+        </Alert>
       )}
 
-      {/* Tab Switcher (Laporan Penjualan vs Log Audit untuk OWNER) */}
+      {/* Tab Switcher (Shadcn Tabs: Laporan Penjualan vs Log Audit untuk OWNER) */}
       <div className="px-6 pt-5 flex items-center justify-between flex-wrap gap-3">
-        <div className="inline-flex rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab("SALES")}
-            className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-              activeTab === "SALES"
-                ? "bg-gray-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                : "text-gray-600 dark:text-neutral-400 hover:text-gray-900"
-            }`}
-          >
-            Laporan Penjualan &amp; Laba-Rugi
-          </button>
-          {isOwner && (
-            <button
-              type="button"
-              onClick={() => setActiveTab("AUDIT")}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
-                activeTab === "AUDIT"
-                  ? "bg-gray-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                  : "text-gray-600 dark:text-neutral-400 hover:text-gray-900"
-              }`}
-            >
-              <ShieldAlert size={13} />
-              <span>Log Audit Sistem</span>
-            </button>
-          )}
-        </div>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "SALES" | "AUDIT")}>
+          <TabsList className="rounded-xl">
+            <TabsTrigger value="SALES" className="rounded-lg text-xs font-bold cursor-pointer">
+              Laporan Penjualan &amp; Laba-Rugi
+            </TabsTrigger>
+            {isOwner && (
+              <TabsTrigger value="AUDIT" className="rounded-lg text-xs font-bold gap-1.5 cursor-pointer">
+                <ShieldAlert size={13} />
+                <span>Log Audit Sistem</span>
+              </TabsTrigger>
+            )}
+          </TabsList>
+        </Tabs>
       </div>
 
       {activeTab === "AUDIT" && isOwner ? (
@@ -346,44 +341,46 @@ function ReportsPage() {
                 </button>
               ))}
             </div>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={loadAuditLogs}
-              className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-gray-700 dark:text-neutral-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
             >
               <RefreshCw size={12} />
               <span>Muat Ulang Log</span>
-            </button>
+            </Button>
           </div>
 
           {auditError && (
-            <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300">
-              {auditError}
-            </div>
+            <Alert variant="destructive" className="rounded-xl text-xs">
+              <AlertDescription>{auditError}</AlertDescription>
+            </Alert>
           )}
 
           {auditLoading ? (
             <div className="space-y-2">
               {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="h-16 rounded-xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+                <Skeleton key={i} className="h-16 rounded-xl" />
               ))}
             </div>
           ) : auditLogs.length === 0 ? (
-            <div className="rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-8 text-center text-xs text-gray-500">
+            <Card className="rounded-2xl p-8 text-center text-xs text-muted-foreground shadow-none">
               Belum ada catatan log audit untuk kategori ini.
-            </div>
+            </Card>
           ) : (
             <div className="space-y-2">
               {auditLogs.map((log) => (
-                <div
+                <Card
                   key={log.id}
-                  className="rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 text-xs space-y-1.5"
+                  className="rounded-2xl p-4 text-xs gap-1.5 shadow-none"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-blue-500/10 text-blue-700 dark:text-blue-300">
+                      <Badge variant="secondary" className="rounded-full text-[10px] font-bold font-mono bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0">
                         {log.action}
-                      </span>
+                      </Badge>
                       <span className="font-bold text-gray-900 dark:text-neutral-100">
                         {log.actorName}
                       </span>
@@ -408,7 +405,7 @@ function ReportsPage() {
                       </div>
                     </div>
                   )}
-                </div>
+                </Card>
               ))}
             </div>
           )}
@@ -475,50 +472,52 @@ function ReportsPage() {
                 )}
               </div>
 
-              <button
+              <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleExportCsv}
                 disabled={!data}
-                className="flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800 shadow-2xs cursor-pointer disabled:opacity-50"
+                className="rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
               >
                 <Download size={13} />
                 Export Laporan CSV
-              </button>
+              </Button>
             </div>
 
-            {/* Filter Tanggal & Metode Pembayaran */}
+            {/* Filter Tanggal (Shadcn Calendar DatePicker) & Metode Pembayaran */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1 text-gray-500 font-semibold">
+                <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold">
                   <Calendar size={13} />
                   <span>Periode:</span>
                 </span>
-                <input
-                  type="date"
+                <DatePicker
                   value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 py-1 text-xs"
-                  aria-label="Tanggal Mulai"
+                  onChange={setStartDate}
+                  placeholder="Tanggal Mulai"
+                  ariaLabel="Tanggal Mulai"
                 />
-                <span className="text-gray-400">s/d</span>
-                <input
-                  type="date"
+                <span className="text-muted-foreground">s/d</span>
+                <DatePicker
                   value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-2.5 py-1 text-xs"
-                  aria-label="Tanggal Selesai"
+                  onChange={setEndDate}
+                  placeholder="Tanggal Selesai"
+                  ariaLabel="Tanggal Selesai"
                 />
                 {(startDate || endDate) && (
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
+                    size="xs"
                     onClick={() => {
                       setStartDate("");
                       setEndDate("");
                     }}
-                    className="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer"
+                    className="text-destructive cursor-pointer px-1"
                   >
-                    Reset Tanggal
-                  </button>
+                    Reset Semua
+                  </Button>
                 )}
               </div>
 

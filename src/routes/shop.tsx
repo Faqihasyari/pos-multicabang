@@ -17,8 +17,6 @@ import {
   X,
   AlertCircle,
   MessageCircle,
-  Sun,
-  Moon,
   QrCode,
   CreditCard,
   Banknote,
@@ -38,7 +36,7 @@ import {
   Download,
   ClipboardList,
 } from 'lucide-react';
-import { themeStore, Theme } from '@/lib/themeStore';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
 import { authStore, UserProfile } from '@/lib/authStore';
 import { playBeep } from '@/lib/audio';
 import { cartStore, CartItem } from '@/lib/cartStore';
@@ -80,7 +78,6 @@ export function PublicShopPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedStoreFilter, setSelectedStoreFilter] = useState<'ALL' | 'toko-1' | 'toko-2'>('ALL');
-  const [currentTheme, setCurrentTheme] = useState<Theme>(themeStore.getTheme());
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(authStore.getUser());
 
   // Global Cart State from cartStore
@@ -134,12 +131,10 @@ export function PublicShopPage() {
   };
 
   useEffect(() => {
-    const unsubTheme = themeStore.subscribe((t) => setCurrentTheme(t));
     const unsubAuth = authStore.subscribe((u) => setCurrentUser(u));
     const unsubCart = cartStore.subscribe((items) => setCart(items));
     authStore.initSession();
     return () => {
-      unsubTheme();
       unsubAuth();
       unsubCart();
     };
@@ -460,19 +455,8 @@ export function PublicShopPage() {
               )}
             </button>
 
-            {/* Theme Toggle */}
-            <button
-              type="button"
-              onClick={() => {
-                const next = currentTheme === 'dark' ? 'light' : 'dark';
-                themeStore.setTheme(next);
-                setCurrentTheme(next);
-              }}
-              className="p-2 rounded-xl border border-gray-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-gray-600 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors shadow-2xs"
-              title="Ganti Tema Terang/Gelap"
-            >
-              {currentTheme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
-            </button>
+            {/* Theme Switch */}
+            <ThemeSwitch compact />
 
             {/* Portal Staf & Kasir */}
             {currentUser ? (

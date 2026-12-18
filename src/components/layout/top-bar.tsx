@@ -3,75 +3,13 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { motion, AnimatePresence } from "motion/react";
-import { Sun, Moon, Bell, ShoppingBag, ArrowRight, UserCheck, Menu } from "lucide-react";
-import { themeStore } from "@/lib/themeStore";
+import { Bell, ShoppingBag, ArrowRight, UserCheck, Menu } from "lucide-react";
 import { UserProfile } from "@/lib/authStore";
 import { useOnlineOrderAlerts } from "@/lib/useOnlineOrderAlerts";
 import { getSidebarConfig } from "./sidebar";
-
-function Toggle({
-  checked,
-  onChange,
-}: {
-  checked: boolean;
-  onChange: (v: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={checked ? "Matikan mode gelap" : "Aktifkan mode gelap"}
-      onClick={() => onChange(!checked)}
-      className={`relative flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 ${
-        checked ? "bg-gray-900 dark:bg-neutral-50" : "bg-gray-200 dark:bg-neutral-700"
-      }`}
-    >
-      <motion.span
-        layout
-        transition={{ type: "spring", stiffness: 500, damping: 30 }}
-        className="h-4 w-4 rounded-full bg-white shadow-xs dark:bg-neutral-900"
-        style={{ marginLeft: checked ? "18px" : "2px" }}
-      />
-    </button>
-  );
-}
-
-function ThemeToggle({
-  darkMode,
-  setDarkMode,
-}: {
-  darkMode: boolean;
-  setDarkMode: (v: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center gap-1.5 rounded-lg px-2 py-1">
-      <button
-        type="button"
-        onClick={() => setDarkMode(false)}
-        aria-label="Mode Terang"
-        className={`flex h-4 w-4 cursor-pointer items-center justify-center ${
-          darkMode ? "text-gray-500 hover:text-gray-300" : "text-gray-900"
-        }`}
-      >
-        <Sun size={14} />
-      </button>
-
-      <Toggle checked={darkMode} onChange={setDarkMode} />
-
-      <button
-        type="button"
-        onClick={() => setDarkMode(true)}
-        aria-label="Mode Gelap"
-        className={`flex h-4 w-4 cursor-pointer items-center justify-center ${
-          darkMode ? "text-gray-50" : "text-gray-500 hover:text-gray-700"
-        }`}
-      >
-        <Moon size={14} />
-      </button>
-    </div>
-  );
-}
+import { ThemeSwitch } from "@/components/ui/theme-switch";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 export function TopBar({
   title,
@@ -87,7 +25,6 @@ export function TopBar({
   actions?: React.ReactNode;
 }) {
   const location = useLocation();
-  const [darkMode, setDarkMode] = useState(() => themeStore.getTheme() === "dark");
   const [notifOpen, setNotifOpen] = useState(false);
 
   useEffect(() => {
@@ -105,16 +42,6 @@ export function TopBar({
     );
   });
 
-  useEffect(() => {
-    const unsub = themeStore.subscribe((t) => setDarkMode(t === "dark"));
-    return unsub;
-  }, []);
-
-  const handleToggleDark = (toDark: boolean) => {
-    setDarkMode(toDark);
-    themeStore.setTheme(toDark ? "dark" : "light");
-  };
-
   return (
     <div className="relative z-30 flex flex-col">
       {/* Ambient Outlet Brand Stripe */}
@@ -123,30 +50,33 @@ export function TopBar({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 px-3 sm:px-5 py-3 dark:border-neutral-800 bg-white/90 dark:bg-black/90 backdrop-blur-xs">
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           {onOpenMobileMenu && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="icon"
               onClick={onOpenMobileMenu}
               aria-label="Buka menu navigasi"
-              className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="lg:hidden rounded-xl cursor-pointer"
             >
               <Menu size={18} aria-hidden="true" />
-            </button>
+            </Button>
           )}
           <h1 className="text-base sm:text-lg font-bold text-gray-900 dark:text-neutral-50 truncate">
             {title}
           </h1>
-          <span
-            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide uppercase shrink-0 ${config.badgeColor}`}
+          <Badge
+            variant="secondary"
+            className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold tracking-wide uppercase shrink-0 border-0 ${config.badgeColor}`}
           >
             <config.storeIcon size={11} className="shrink-0" />
             {config.storeTag}
-          </span>
+          </Badge>
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
           {actions}
 
-          <ThemeToggle darkMode={darkMode} setDarkMode={handleToggleDark} />
+          <ThemeSwitch />
 
           {/* Live Online Order Notification Bell */}
           <div className="relative">

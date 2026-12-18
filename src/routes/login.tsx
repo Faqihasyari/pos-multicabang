@@ -14,6 +14,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { authStore, DEMO_ACCOUNTS, DemoAccount, isDemoLoginEnabled } from '@/lib/authStore';
+import { ThemeSwitch } from '@/components/ui/theme-switch';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute('/login')({
   component: LoginPage,
@@ -99,7 +103,10 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans transition-colors">
+    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans transition-colors relative">
+      <div className="fixed top-4 right-4 z-30">
+        <ThemeSwitch />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md px-4">
         {/* Brand Header */}
         <div className="text-center">
@@ -115,37 +122,24 @@ function LoginPage() {
         </div>
 
         {/* Card Container */}
-        <div className="mt-6 bg-white dark:bg-zinc-900 py-8 px-6 shadow-xs border border-zinc-200/80 dark:border-zinc-800 rounded-3xl space-y-6">
-          <div className="grid grid-cols-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-800/60 p-1 text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthTab('login');
-                setError(null);
-              }}
-              className={`rounded-lg py-1.5 cursor-pointer transition-colors ${
-                authTab === 'login'
-                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              Masuk Akun
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthTab('register');
-                setError(null);
-              }}
-              className={`rounded-lg py-1.5 cursor-pointer transition-colors ${
-                authTab === 'register'
-                  ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                  : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200'
-              }`}
-            >
-              Daftar Pelanggan
-            </button>
-          </div>
+        <Card className="mt-6 py-8 px-6 shadow-xs border-zinc-200/80 dark:border-zinc-800 rounded-3xl space-y-6">
+          <Tabs
+            value={authTab}
+            onValueChange={(val) => {
+              setAuthTab(val as 'login' | 'register');
+              setError(null);
+            }}
+            className="w-full"
+          >
+            <TabsList className="grid w-full grid-cols-2 rounded-xl">
+              <TabsTrigger value="login" className="rounded-lg text-xs font-semibold cursor-pointer">
+                Masuk Akun
+              </TabsTrigger>
+              <TabsTrigger value="register" className="rounded-lg text-xs font-semibold cursor-pointer">
+                Daftar Pelanggan
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
 
           {authTab === 'login' && isDemoLoginEnabled() && DEMO_ACCOUNTS.length > 0 && (
             <>
@@ -344,20 +338,20 @@ function LoginPage() {
               </div>
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-bold text-xs shadow-xs transition-colors cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 mt-2"
-            >
-              <span>
-                {loading
-                  ? 'Memvalidasi...'
-                  : authTab === 'register'
-                    ? 'Daftar Akun Pelanggan'
-                    : 'Masuk ke Sistem POS'}
-              </span>
-              <ArrowRight className="size-4" />
-            </button>
+          <Button
+            type="submit"
+            disabled={loading}
+            className="w-full h-10 rounded-xl font-bold text-xs cursor-pointer mt-2"
+          >
+            <span>
+              {loading
+                ? 'Memvalidasi...'
+                : authTab === 'register'
+                  ? 'Daftar Akun Pelanggan'
+                  : 'Masuk ke Sistem POS'}
+            </span>
+            <ArrowRight className="size-4" />
+          </Button>
           </form>
 
           {/* Footer Navigation */}
@@ -370,7 +364,7 @@ function LoginPage() {
               Buka Katalog Toko Online (/shop) &rarr;
             </Link>
           </div>
-        </div>
+        </Card>
       </div>
     </div>
   );

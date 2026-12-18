@@ -16,6 +16,11 @@ import {
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { authStore } from "@/lib/authStore";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 
 export const Route = createFileRoute("/settings")({
   component: SettingsPage,
@@ -286,44 +291,27 @@ function SettingsPage() {
         {/* Role Overview Strip */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           {roles.map((r) => (
-            <div
-              key={r.id}
-              className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-3 space-y-1"
-            >
+            <Card key={r.id} className="rounded-xl p-3 gap-1 shadow-none">
               <div className="flex items-center gap-1.5">
-                <Shield size={13} className="text-zinc-500" />
-                <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">{r.name}</span>
+                <Shield size={13} className="text-muted-foreground" />
+                <span className="text-xs font-bold text-foreground">{r.name}</span>
               </div>
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400 leading-relaxed">{r.description}</p>
-            </div>
+              <p className="text-[11px] text-muted-foreground leading-relaxed">{r.description}</p>
+            </Card>
           ))}
         </div>
 
         {/* Sub-navigation Tabs */}
-        <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900 p-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab("users")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === "users"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-            }`}
-          >
-            <Users size={14} /> Daftar Pengguna ({users.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("outlets")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === "outlets"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200"
-            }`}
-          >
-            <Store size={14} /> Gerai &amp; Koordinat ({outlets.length})
-          </button>
-        </div>
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "users" | "outlets")}>
+          <TabsList className="rounded-xl">
+            <TabsTrigger value="users" className="gap-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              <Users size={14} /> Daftar Pengguna ({users.length})
+            </TabsTrigger>
+            <TabsTrigger value="outlets" className="gap-1.5 rounded-lg text-xs font-semibold cursor-pointer">
+              <Store size={14} /> Gerai &amp; Koordinat ({outlets.length})
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {loading ? (
           <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-xs text-zinc-500">
@@ -356,13 +344,14 @@ function SettingsPage() {
                         <div className="text-[11px] text-zinc-500 font-mono">{u.email}</div>
                       </td>
                       <td className="py-3 px-4">
-                        <span
-                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-bold ${
+                        <Badge
+                          variant="outline"
+                          className={`rounded-md text-[10px] font-bold ${
                             ROLE_BADGE_MAP[u.role] || ROLE_BADGE_MAP.CUSTOMER
                           }`}
                         >
                           {u.role}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">{u.outletName}</td>
                       <td className="py-3 px-4">
@@ -377,14 +366,25 @@ function SettingsPage() {
                         )}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <button
-                          type="button"
-                          disabled={u.id === currentUser?.id}
-                          onClick={() => handleToggleActive(u)}
-                          className="rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 disabled:opacity-40 cursor-pointer"
-                        >
-                          {u.isActive ? "Nonaktifkan" : "Aktifkan"}
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <Switch
+                            size="sm"
+                            checked={u.isActive}
+                            disabled={u.id === currentUser?.id}
+                            onCheckedChange={() => handleToggleActive(u)}
+                            aria-label={`Ubah status aktif ${u.name}`}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="xs"
+                            disabled={u.id === currentUser?.id}
+                            onClick={() => handleToggleActive(u)}
+                            className="cursor-pointer"
+                          >
+                            {u.isActive ? "Nonaktifkan" : "Aktifkan"}
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))

@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import { OutletId } from '@/lib/outletStore';
 import { playBeep } from '@/lib/audio';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Badge } from '@/components/ui/badge';
 
 interface PosOrderItem {
   productId: string;
@@ -66,6 +68,7 @@ export function PosReturnModal({
   const [orders, setOrders] = useState<PosOrderRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
   const [selectedVoidId, setSelectedVoidId] = useState<string | null>(null);
   const [voidReason, setVoidReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -139,6 +142,7 @@ export function PosReturnModal({
   };
 
   const filtered = orders.filter((o) => {
+    if (dateFilter && String(o.createdAt).slice(0, 10) !== dateFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -192,9 +196,9 @@ export function PosReturnModal({
               </button>
             </div>
 
-            {/* Search */}
-            <div className="px-5 py-3 bg-gray-50/70 dark:bg-neutral-800/40 border-b border-gray-100 dark:border-neutral-800">
-              <div className="relative">
+            {/* Search & Calendar Date Filter */}
+            <div className="px-5 py-3 bg-gray-50/70 dark:bg-neutral-800/40 border-b border-gray-100 dark:border-neutral-800 flex flex-wrap items-center gap-2">
+              <div className="relative flex-1 min-w-[200px]">
                 <Search className="size-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
@@ -204,6 +208,12 @@ export function PosReturnModal({
                   className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl pl-8 pr-3 py-2 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                 />
               </div>
+              <DatePicker
+                value={dateFilter}
+                onChange={setDateFilter}
+                placeholder="Tanggal Transaksi"
+                ariaLabel="Filter Tanggal Transaksi POS"
+              />
             </div>
 
             {/* Body */}
@@ -261,9 +271,9 @@ export function PosReturnModal({
                                 SELESAI
                               </span>
                             )}
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-gray-100 dark:bg-neutral-800 text-gray-600 dark:text-neutral-300">
+                            <Badge variant="secondary" className="rounded-full text-[10px] font-mono font-bold">
                               {order.paymentMethod}
-                            </span>
+                            </Badge>
                           </div>
                           <p className="text-[11px] text-gray-400 dark:text-neutral-500 mt-0.5">
                             {new Date(order.createdAt).toLocaleString('id-ID', {

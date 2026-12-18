@@ -23,6 +23,8 @@ import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { StockOpnameModal } from '@/components/inventory/StockOpnameModal';
 import { ProductImageUploadModal } from '@/components/inventory/ProductImageUploadModal';
 import { AdminProductModal } from '@/components/inventory/AdminProductModal';
+import { DatePicker } from '@/components/ui/date-picker';
+import { Badge } from '@/components/ui/badge';
 
 export const Route = createFileRoute('/inventory')({
   component: InventoryPage,
@@ -33,6 +35,7 @@ type InventoryViewScope = 'ACTIVE_STORE' | 'TOKO_1' | 'TOKO_2' | 'MATRIX' | 'STO
 function InventoryPage() {
   const [data, setData] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [movementDate, setMovementDate] = useState<string>('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
@@ -287,6 +290,15 @@ function InventoryPage() {
             <Filter className="size-3.5" />
             <span>Stok Kritis Saja</span>
           </button>
+
+          {scope === 'STOCK_CARD' && (
+            <DatePicker
+              value={movementDate}
+              onChange={setMovementDate}
+              placeholder="Tanggal Mutasi"
+              ariaLabel="Filter Tanggal Kartu Stok"
+            />
+          )}
         </div>
       </div>
 
@@ -312,14 +324,16 @@ function InventoryPage() {
                       Memuat kartu stok real-time...
                     </td>
                   </tr>
-                ) : movements.length === 0 ? (
+                ) : movements.filter((m) => !movementDate || String(m.createdAt).slice(0, 10) === movementDate).length === 0 ? (
                   <tr>
                     <td colSpan={7} className="p-10 text-center text-zinc-500">
-                      Belum ada riwayat pergerakan stok yang tercatat pada sesi ini.
+                      Belum ada riwayat pergerakan stok yang tercatat pada filter ini.
                     </td>
                   </tr>
                 ) : (
-                  movements.map((m) => (
+                  movements
+                    .filter((m) => !movementDate || String(m.createdAt).slice(0, 10) === movementDate)
+                    .map((m) => (
                     <tr key={m.id} className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40">
                       <td className="p-3.5 px-4 font-mono text-[11px] text-zinc-500 whitespace-nowrap">
                         {new Date(m.createdAt).toLocaleString('id-ID')}
@@ -329,9 +343,9 @@ function InventoryPage() {
                         <div className="text-[10px] font-mono text-zinc-500 uppercase">{m.outletId}</div>
                       </td>
                       <td className="p-3.5">
-                        <span className="inline-block rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-bold">
+                        <Badge variant="secondary" className="rounded-md text-[10px] font-bold">
                           {m.source}
-                        </span>
+                        </Badge>
                         <div className="text-[10px] font-mono text-zinc-500 mt-0.5">{m.referenceId}</div>
                       </td>
                       <td className="p-3.5 text-right font-mono tabular-nums text-zinc-500">{m.beforeQty}</td>
