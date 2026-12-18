@@ -28,7 +28,7 @@ export const Route = createFileRoute('/inventory')({
   component: InventoryPage,
 });
 
-type InventoryViewScope = 'ACTIVE_STORE' | 'TOKO_1' | 'TOKO_2' | 'MATRIX';
+type InventoryViewScope = 'ACTIVE_STORE' | 'TOKO_1' | 'TOKO_2' | 'MATRIX' | 'STOCK_CARD';
 
 function InventoryPage() {
   const [data, setData] = useState<any[]>([]);
@@ -40,6 +40,8 @@ function InventoryPage() {
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
+  const [movements, setMovements] = useState<any[]>([]);
+  const [movementsLoading, setMovementsLoading] = useState(false);
   const [uploadTargetProduct, setUploadTargetProduct] = useState<{
     id: string;
     sku: string;
@@ -90,6 +92,19 @@ function InventoryPage() {
       })
       .catch(() => {});
   }, [currentUser]);
+
+  useEffect(() => {
+    if (!currentUser || scope !== 'STOCK_CARD') return;
+    setMovementsLoading(true);
+    const outletParam = currentUser.outletId === 'ALL' ? '' : `?outletId=${currentUser.outletId}`;
+    fetch(`/api/inventory/movements${outletParam}`)
+      .then((res) => (res.ok ? res.json() : []))
+      .then((rows) => {
+        setMovements(Array.isArray(rows) ? rows : []);
+        setMovementsLoading(false);
+      })
+      .catch(() => setMovementsLoading(false));
+  }, [currentUser, scope]);
 
   // Filtered rows
   const filteredData = useMemo(() => {
@@ -231,6 +246,19 @@ function InventoryPage() {
               <Layers className="size-3.5" />
               <span>Matriks Lengkap (T1 &amp; T2)</span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setScope('STOCK_CARD')}
+              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                scope === 'STOCK_CARD'
+                  ? 'bg-indigo-600 text-white shadow-xs font-bold'
+                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+              }`}
+            >
+              <ClipboardCheck className="size-3.5" />
+              <span>Kartu Stok</span>
+            </button>
           </div>
         </div>
 
@@ -262,6 +290,73 @@ function InventoryPage() {
         </div>
       </div>
 
+      {scope === 'STOCK_CARD' ? (
+        <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-zinc-50 dark:bg-zinc-900/80 border-b border-zinc-200/80 dark:border-zinc-800 text-[11px] text-zinc-500 dark:text-zinc-400 font-semibold uppercase tracking-wider">
+                <tr>
+                  <th className="p-3.5 px-4">Waktu</th>
+                  <th className="p-3.5">Gerai &amp; Produk</th>
+                  <th className="p-3.5">Sumber / Referensi</th>
+                  <th className="p-3.5 text-right">Sebelum</th>
+                  <th className="p-3.5 text-right">Perubahan</th>
+                  <th className="p-3.5 text-right">Sesudah</th>
+                  <th className="p-3.5 px-4">Pelaku &amp; Alasan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
+                {movementsLoading ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-zinc-500">
+                      Memuat kartu stok real-time...
+                    </td>
+                  </tr>
+                ) : movements.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-10 text-center text-zinc-500">
+                      Belum ada riwayat pergerakan stok yang tercatat pada sesi ini.
+                    </td>
+                  </tr>
+                ) : (
+                  movements.map((m) => (
+                    <tr key={m.id} className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40">
+                      <td className="p-3.5 px-4 font-mono text-[11px] text-zinc-500 whitespace-nowrap">
+                        {new Date(m.createdAt).toLocaleString('id-ID')}
+                      </td>
+                      <td className="p-3.5">
+                        <div className="font-semibold text-zinc-900 dark:text-zinc-100">{m.productName}</div>
+                        <div className="text-[10px] font-mono text-zinc-500 uppercase">{m.outletId}</div>
+                      </td>
+                      <td className="p-3.5">
+                        <span className="inline-block rounded-md bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-[10px] font-bold">
+                          {m.source}
+                        </span>
+                        <div className="text-[10px] font-mono text-zinc-500 mt-0.5">{m.referenceId}</div>
+                      </td>
+                      <td className="p-3.5 text-right font-mono tabular-nums text-zinc-500">{m.beforeQty}</td>
+                      <td
+                        className={`p-3.5 text-right font-mono font-bold tabular-nums ${
+                          m.deltaQty >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                        }`}
+                      >
+                        {m.deltaQty >= 0 ? `+${m.deltaQty}` : m.deltaQty}
+                      </td>
+                      <td className="p-3.5 text-right font-mono font-bold tabular-nums text-zinc-900 dark:text-zinc-100">
+                        {m.afterQty}
+                      </td>
+                      <td className="p-3.5 px-4">
+                        <div className="font-semibold text-zinc-800 dark:text-zinc-200">{m.actorName}</div>
+                        <div className="text-[11px] text-zinc-500">{m.reason}</div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
@@ -581,6 +676,7 @@ function InventoryPage() {
           </table>
         </div>
       </div>
+      )}
       </div>
 
       {/* Stock Opname Modal */}

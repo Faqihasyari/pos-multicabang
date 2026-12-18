@@ -517,6 +517,52 @@ export class DbService {
     return record;
   }
 
+  static async insertStockMovementTx(
+    tx: any,
+    entry: {
+      outletId: string;
+      productId: string;
+      productName: string;
+      sku?: string;
+      beforeQty: number;
+      deltaQty: number;
+      afterQty: number;
+      source: string;
+      referenceId: string;
+      actorName: string;
+      reason?: string;
+    }
+  ) {
+    const id = `MOV-${randomUUID()}`;
+    const record = {
+      id,
+      ...entry,
+      createdAt: new Date().toISOString(),
+    };
+    await tx.insert(idempotencyKeys).values({
+      key: `stock-mov:${id}`,
+      endpoint: '/api/inventory/movements',
+      responseJson: JSON.stringify(record),
+      statusCode: 200,
+    });
+    return record;
+  }
+
+  static async getStockMovements(params?: { outletId?: string; productId?: string }) {
+    const rows = await db
+      .select()
+      .from(idempotencyKeys)
+      .where(like(idempotencyKeys.key, 'stock-mov:%'));
+    let list = rows.map((r) => JSON.parse(r.responseJson));
+    if (params?.outletId && params.outletId !== 'ALL') {
+      list = list.filter((m) => m.outletId === params.outletId);
+    }
+    if (params?.productId) {
+      list = list.filter((m) => m.productId === params.productId);
+    }
+    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
   static async getAuditLogs() {
     const rows = await db
       .select()
@@ -946,6 +992,20 @@ export class DbService {
             400
           );
         }
+
+        const afterQty = Number(updated[0].stockQty);
+        await DbService.insertStockMovementTx(tx, {
+          outletId: orderData.outletId,
+          productId: item.productId,
+          productName: item.productName,
+          beforeQty: afterQty + intDeduct,
+          deltaQty: -intDeduct,
+          afterQty,
+          source: 'POS_CHECKOUT',
+          referenceId: orderData.id,
+          actorName: orderData.cashierName || 'Kasir',
+          reason: `Penjualan POS (${orderData.paymentMethod})`,
+        });
       }
 
       const [inserted] = await tx
@@ -1042,13 +1102,28 @@ export class DbService {
 
       const items = await tx.select().from(orderItems).where(eq(orderItems.orderId, voidData.orderId));
       for (const item of items) {
-        await tx
+        const updatedInv = await tx
           .update(inventory)
           .set({
             stockQty: sql`${inventory.stockQty} + ${item.qty}`,
             updatedAt: new Date(),
           })
-          .where(and(eq(inventory.outletId, existing.outletId), eq(inventory.productId, item.productId)));
+          .where(and(eq(inventory.outletId, existing.outletId), eq(inventory.productId, item.productId)))
+          .returning();
+
+        const afterQty = updatedInv[0]?.stockQty ?? item.qty;
+        await DbService.insertStockMovementTx(tx, {
+          outletId: existing.outletId,
+          productId: item.productId,
+          productName: item.productName,
+          beforeQty: afterQty - item.qty,
+          deltaQty: item.qty,
+          afterQty,
+          source: 'POS_VOID',
+          referenceId: voidData.orderId,
+          actorName: voidData.voidedBy,
+          reason: voidData.reason,
+        });
       }
 
       const outletRows = await tx.select().from(outlets).where(eq(outlets.id, existing.outletId)).limit(1);
@@ -1569,6 +1644,39 @@ export class DbService {
           adjustedBy: opnameData.adjustedBy,
         })
         .returning();
+
+      await DbService.insertStockMovementTx(tx, {
+        outletId: opnameData.outletId,
+        productId: opnameData.productId,
+        productName: opnameData.productName,
+        sku: opnameData.sku,
+        beforeQty: previousStock,
+        deltaQty: difference,
+        afterQty: opnameData.actualStock,
+        source: 'STOCK_OPNAME',
+        referenceId: opnameData.id,
+        actorName: opnameData.adjustedBy,
+        reason: opnameData.reason,
+      });
+
+      const auditId = `AUD-${randomUUID()}`;
+      await tx.insert(idempotencyKeys).values({
+        key: `audit-log:${auditId}`,
+        endpoint: '/api/admin/audit-logs',
+        responseJson: JSON.stringify({
+          id: auditId,
+          actorId: opnameData.adjustedBy,
+          actorName: opnameData.adjustedBy,
+          action: 'STOCK_OPNAME',
+          entityType: 'inventory',
+          entityId: opnameData.productId,
+          oldValue: { outletId: opnameData.outletId, stock: previousStock },
+          newValue: { outletId: opnameData.outletId, stock: opnameData.actualStock, difference },
+          reason: opnameData.reason,
+          createdAt: new Date().toISOString(),
+        }),
+        statusCode: 200,
+      });
 
       return {
         ...inserted,

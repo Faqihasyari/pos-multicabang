@@ -223,6 +223,27 @@ let INVENTORY: Record<string, { t1Stock: number; t2Stock: number; minAlert: numb
 );
 let CATEGORIES: Array<{ id: string; name: string; slug: string }> = SEED_CATEGORIES.map((c) => ({ ...c }));
 const AUDIT_LOGS: any[] = [];
+const STOCK_MOVEMENTS: any[] = [];
+
+function recordMemoryStockMovement(entry: {
+  outletId: string;
+  productId: string;
+  productName: string;
+  sku?: string;
+  beforeQty: number;
+  deltaQty: number;
+  afterQty: number;
+  source: string;
+  referenceId: string;
+  actorName: string;
+  reason?: string;
+}) {
+  STOCK_MOVEMENTS.unshift({
+    id: `MOV-${randomUUID()}`,
+    ...entry,
+    createdAt: new Date().toISOString(),
+  });
+}
 let TRANSFERS: any[] = [...INITIAL_TRANSFERS];
 let ORDERS: any[] = [...INITIAL_ORDERS];
 const SALES_TREND = [...INITIAL_SALES_TREND];
@@ -487,6 +508,35 @@ app.get('/inventory/stock-opname/audit', requireAuth, requireStaff, async (c) =>
   return c.json(result);
 });
 
+app.get('/inventory/movements', requireAuth, requireStaff, async (c) => {
+  const user = c.get('user') as SessionUser;
+  const outletId = c.req.query('outletId');
+  const productId = c.req.query('productId');
+
+  if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke kartu stok outlet ini' }, 403);
+  }
+  const effectiveOutlet =
+    user.role !== 'OWNER' && user.outletId !== 'ALL' ? user.outletId : outletId || 'ALL';
+
+  if (useDb()) {
+    try {
+      return c.json(await DbService.getStockMovements({ outletId: effectiveOutlet, productId }));
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat kartu stok dari database' }, 500);
+    }
+  }
+
+  let list = [...STOCK_MOVEMENTS];
+  if (effectiveOutlet !== 'ALL') {
+    list = list.filter((m) => m.outletId === effectiveOutlet);
+  }
+  if (productId) {
+    list = list.filter((m) => m.productId === productId);
+  }
+  return c.json(list);
+});
+
 app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
   const rawBody = await c.req.json().catch(() => null);
@@ -569,11 +619,36 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
     actualStock: parsedActual,
     difference,
     reason: reason.trim(),
-    adjustedBy: adjustedBy?.trim() || 'Petugas Toko',
+    adjustedBy: adjustedBy?.trim() || user.name || 'Petugas Toko',
     createdAt: new Date().toISOString(),
   };
 
   STOCK_OPNAME_LOGS.unshift(opnameRecord);
+  recordMemoryStockMovement({
+    outletId: currentOutlet.id,
+    productId: prod.id,
+    productName: prod.name,
+    sku: prod.sku,
+    beforeQty: previousStock,
+    deltaQty: difference,
+    afterQty: parsedActual,
+    source: 'STOCK_OPNAME',
+    referenceId: opnameRecord.id,
+    actorName: opnameRecord.adjustedBy,
+    reason: opnameRecord.reason,
+  });
+  AUDIT_LOGS.unshift({
+    id: `AUD-${randomUUID()}`,
+    actorId: user.id,
+    actorName: opnameRecord.adjustedBy,
+    action: 'STOCK_OPNAME',
+    entityType: 'inventory',
+    entityId: prod.id,
+    oldValue: { outletId: currentOutlet.id, stock: previousStock },
+    newValue: { outletId: currentOutlet.id, stock: parsedActual, difference },
+    reason: opnameRecord.reason,
+    createdAt: opnameRecord.createdAt,
+  });
 
   return c.json({
     success: true,
@@ -680,20 +755,49 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
     return c.json({ success: false, error: 'Item keranjang tidak valid' }, 400);
   }
 
+  const orderId = generateId('TRX');
   for (const resolved of processedItems) {
     const inv = INVENTORY[resolved.productId];
     if (inv) {
       if (targetOutletId === 'toko-1') {
-        inv.t1Stock = roundQty3(Math.max(0, inv.t1Stock - resolved.baseQtyDeducted));
+        const before = inv.t1Stock;
+        const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
+        inv.t1Stock = after;
+        recordMemoryStockMovement({
+          outletId: currentOutlet.id,
+          productId: resolved.productId,
+          productName: resolved.productName,
+          beforeQty: before,
+          deltaQty: -resolved.baseQtyDeducted,
+          afterQty: after,
+          source: 'POS_CHECKOUT',
+          referenceId: orderId,
+          actorName: user.name || 'Kasir',
+          reason: `Penjualan POS (${paymentMethod || 'CASH'})`,
+        });
       } else {
-        inv.t2Stock = roundQty3(Math.max(0, inv.t2Stock - resolved.baseQtyDeducted));
+        const before = inv.t2Stock;
+        const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
+        inv.t2Stock = after;
+        recordMemoryStockMovement({
+          outletId: currentOutlet.id,
+          productId: resolved.productId,
+          productName: resolved.productName,
+          beforeQty: before,
+          deltaQty: -resolved.baseQtyDeducted,
+          afterQty: after,
+          source: 'POS_CHECKOUT',
+          referenceId: orderId,
+          actorName: user.name || 'Kasir',
+          reason: `Penjualan POS (${paymentMethod || 'CASH'})`,
+        });
       }
     }
   }
 
   const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
   const order = {
-    id: generateId('TRX'),
+    id: orderId,
     outletId: currentOutlet.id,
     outletName: currentOutlet.name,
     status: 'COMPLETED',
@@ -784,10 +888,40 @@ app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', '
 
   // Atomic stock rollback to the order's branch
   for (const item of order.items || []) {
+    const rollbackQty = item.baseQtyDeducted ?? item.qty;
     const inv = INVENTORY[item.productId];
     if (inv) {
-      if (order.outletId === 'toko-1') inv.t1Stock += item.qty;
-      else inv.t2Stock += item.qty;
+      if (order.outletId === 'toko-1') {
+        const before = inv.t1Stock;
+        inv.t1Stock = roundQty3(before + rollbackQty);
+        recordMemoryStockMovement({
+          outletId: order.outletId,
+          productId: item.productId,
+          productName: item.productName,
+          beforeQty: before,
+          deltaQty: rollbackQty,
+          afterQty: inv.t1Stock,
+          source: 'POS_VOID',
+          referenceId: order.id,
+          actorName: voidedBy,
+          reason,
+        });
+      } else {
+        const before = inv.t2Stock;
+        inv.t2Stock = roundQty3(before + rollbackQty);
+        recordMemoryStockMovement({
+          outletId: order.outletId,
+          productId: item.productId,
+          productName: item.productName,
+          beforeQty: before,
+          deltaQty: rollbackQty,
+          afterQty: inv.t2Stock,
+          source: 'POS_VOID',
+          referenceId: order.id,
+          actorName: voidedBy,
+          reason,
+        });
+      }
     }
   }
 
@@ -795,15 +929,6 @@ app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', '
   order.voidReason = reason;
   order.voidedBy = voidedBy;
   order.voidedAt = new Date().toISOString();
-
-  // Persist void status & stock rollback to Neon DB asynchronously
-  DbService.voidOrder({
-    orderId: order.id,
-    outletId: order.outletId,
-    reason,
-    voidedBy,
-    items: (order.items || []).map((it: any) => ({ productId: it.productId, qty: it.qty })),
-  }).catch((err) => console.error('DB async void order error:', err));
 
   return c.json({
     success: true,
