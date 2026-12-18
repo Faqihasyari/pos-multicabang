@@ -47,6 +47,9 @@ interface CartItem {
   qty: number;
   maxStock: number;
   image?: string;
+  unitName?: string;
+  allowDecimal?: boolean;
+  units?: Array<{ id?: string; unitName: string; conversionToBase: number; sellingPrice: number }>;
 }
 
 function PosPage() {
@@ -79,6 +82,15 @@ function PosPage() {
   const [isShiftModalOpen, setIsShiftModalOpen] = useState(false);
   const [isScannerModalOpen, setIsScannerModalOpen] = useState(false);
   const [isReturnModalOpen, setIsReturnModalOpen] = useState(false);
+  const [isPullModalOpen, setIsPullModalOpen] = useState(false);
+  const [pullableOrders, setPullableOrders] = useState<any[]>([]);
+  const [pullLoading, setPullLoading] = useState(false);
+  const [pulledOnlineOrder, setPulledOnlineOrder] = useState<{
+    id: string;
+    orderNumber: string;
+    customerName: string;
+    deliveryFee: number;
+  } | null>(null);
   const [currentShift, setCurrentShift] = useState<ShiftSession | null>(() =>
     shiftStore.getActiveShift(activeOutlet)
   );
@@ -164,6 +176,9 @@ function PosPage() {
           qty: 1,
           maxStock: available,
           image: prod.image || FALLBACK_PRODUCT_IMAGES[prod.id],
+          unitName: prod.unit,
+          allowDecimal: Boolean(prod.allowDecimal),
+          units: Array.isArray(prod.units) ? prod.units : [],
         },
       ];
     });
@@ -229,7 +244,51 @@ function PosPage() {
     setCart((prev) => prev.filter((item) => item.productId !== id));
   };
 
-  const totalAmount = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
+  const openPullModal = async () => {
+    setIsPullModalOpen(true);
+    setPullLoading(true);
+    try {
+      const res = await fetch(`/api/pos/pullable-online-orders?outletId=${activeOutlet}`, {
+        credentials: 'include',
+      });
+      if (res.ok) {
+        const list = await res.json();
+        setPullableOrders(Array.isArray(list) ? list : []);
+      }
+    } finally {
+      setPullLoading(false);
+    }
+  };
+
+  const handleSelectPullOrder = (ord: any) => {
+    const mappedItems: CartItem[] = (ord.items || []).map((it: any) => {
+      const matchedProd = products.find((p) => p.id === it.productId);
+      return {
+        productId: it.productId,
+        name: it.productName || matchedProd?.name || it.productId,
+        price: matchedProd?.sellingPrice ?? it.unitPrice,
+        qty: it.qty,
+        maxStock: matchedProd?.stock ?? it.qty + 50,
+        image: matchedProd?.image || FALLBACK_PRODUCT_IMAGES[it.productId],
+        unitName: it.unitName || matchedProd?.unit,
+        allowDecimal: Boolean(matchedProd?.allowDecimal),
+        units: Array.isArray(matchedProd?.units) ? matchedProd.units : [],
+      };
+    });
+    setCart(mappedItems);
+    setPulledOnlineOrder({
+      id: ord.id,
+      orderNumber: ord.orderNumber || `#SMB-${ord.id.slice(-6).toUpperCase()}`,
+      customerName: ord.customerName || 'Pelanggan Online',
+      deliveryFee: ord.deliveryFee || 0,
+    });
+    setIsPullModalOpen(false);
+    setErrorMessage(null);
+  };
+
+  const itemsSubtotal = Math.round(cart.reduce((acc, item) => acc + item.price * item.qty, 0));
+  const pulledDeliveryFee = pulledOnlineOrder?.deliveryFee || 0;
+  const totalAmount = itemsSubtotal + pulledDeliveryFee;
   const change = Math.max(0, cashReceived - totalAmount);
   const currentOutletInfo = OUTLET_CONFIG[activeOutlet];
 
@@ -250,7 +309,12 @@ function PosPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             outletId: activeOutlet,
-            items: cart,
+            onlineOrderId: pulledOnlineOrder?.id,
+            items: cart.map((it) => ({
+              productId: it.productId,
+              qty: it.qty,
+              unitName: it.unitName,
+            })),
             cashierName: currentUser?.name || 'Kasir',
           }),
         });
@@ -291,7 +355,12 @@ function PosPage() {
         body: JSON.stringify({
           idempotencyKey,
           outletId: activeOutlet,
-          items: cart,
+          onlineOrderId: pulledOnlineOrder?.id,
+          items: cart.map((it) => ({
+            productId: it.productId,
+            qty: it.qty,
+            unitName: it.unitName,
+          })),
           paymentMethod: 'CASH',
           cashReceived: cashReceived || totalAmount,
         }),
@@ -309,6 +378,7 @@ function PosPage() {
           cashierName: currentUser?.name || 'Kasir',
         });
         setCart([]);
+        setPulledOnlineOrder(null);
         setCashReceived(0);
         loadProducts();
       } else {
@@ -628,17 +698,44 @@ function PosPage() {
                   Keranjang Kasir ({cart.length} Item)
                 </h3>
               </div>
-              {cart.length > 0 && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setCart([])}
-                  className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer flex items-center gap-1 font-semibold"
+                  onClick={openPullModal}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold hover:bg-emerald-500/20 cursor-pointer"
                 >
-                  <Trash2 className="size-3" />
-                  <span>Reset</span>
+                  Tarik Pesanan #SMB
                 </button>
-              )}
+                {cart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCart([]);
+                      setPulledOnlineOrder(null);
+                    }}
+                    className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer flex items-center gap-1 font-semibold"
+                  >
+                    <Trash2 className="size-3" />
+                    <span>Reset</span>
+                  </button>
+                )}
+              </div>
             </div>
+
+            {pulledOnlineOrder && (
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-[11px] flex items-center justify-between">
+                <span>
+                  Terhubung ke <strong className="font-mono">{pulledOnlineOrder.orderNumber}</strong> ({pulledOnlineOrder.customerName})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPulledOnlineOrder(null)}
+                  className="text-rose-600 font-semibold underline cursor-pointer"
+                >
+                  Lepas
+                </button>
+              </div>
+            )}
 
             {/* Cart Items List */}
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -669,25 +766,52 @@ function PosPage() {
                       <div className="min-w-0">
                         <p className="font-bold text-gray-900 dark:text-neutral-100 truncate">{item.name}</p>
                         <p className="font-mono text-[11px] text-gray-500 dark:text-neutral-400">
-                          Rp {item.price.toLocaleString('id-ID')} &times; {item.qty}
+                          Rp {item.price.toLocaleString('id-ID')} &times; {item.qty} {item.unitName || ''}
                         </p>
+                        {item.units && item.units.length > 0 && (
+                          <select
+                            value={item.unitName || ''}
+                            onChange={(e) => {
+                              const nextUnit = e.target.value;
+                              const unitDef = item.units?.find((u) => u.unitName === nextUnit);
+                              setCart((prev) =>
+                                prev.map((it) =>
+                                  it.productId === item.productId
+                                    ? {
+                                        ...it,
+                                        unitName: nextUnit,
+                                        price: unitDef ? unitDef.sellingPrice : it.price,
+                                      }
+                                    : it
+                                )
+                              );
+                            }}
+                            className="mt-1 rounded-md border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-1.5 py-0.5 text-[10px] font-mono"
+                          >
+                            {item.units.map((u) => (
+                              <option key={u.unitName} value={u.unitName}>
+                                {u.unitName} (Rp {u.sellingPrice.toLocaleString('id-ID')})
+                              </option>
+                            ))}
+                          </select>
+                        )}
                       </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => updateQty(item.productId, -1)}
+                        onClick={() => updateQty(item.productId, item.allowDecimal ? -0.25 : -1)}
                         className="size-6 rounded-lg bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 flex items-center justify-center hover:bg-gray-100 cursor-pointer font-bold text-gray-700 dark:text-neutral-300"
                       >
                         <Minus className="size-3" />
                       </button>
-                      <span className="font-mono font-bold text-xs w-5 text-center text-gray-900 dark:text-neutral-100">
+                      <span className="font-mono font-bold text-xs min-w-8 text-center text-gray-900 dark:text-neutral-100">
                         {item.qty}
                       </span>
                       <button
                         type="button"
-                        onClick={() => updateQty(item.productId, 1)}
+                        onClick={() => updateQty(item.productId, item.allowDecimal ? 0.25 : 1)}
                         className="size-6 rounded-lg bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 flex items-center justify-center hover:bg-gray-100 cursor-pointer font-bold text-gray-700 dark:text-neutral-300"
                       >
                         <Plus className="size-3" />
@@ -709,8 +833,14 @@ function PosPage() {
             <div className="pt-2 border-t border-gray-100 dark:border-neutral-800 space-y-1 text-xs">
               <div className="flex justify-between font-bold text-gray-600 dark:text-neutral-400">
                 <span>Subtotal:</span>
-                <span className="font-mono">Rp {totalAmount.toLocaleString('id-ID')}</span>
+                <span className="font-mono">Rp {itemsSubtotal.toLocaleString('id-ID')}</span>
               </div>
+              {pulledDeliveryFee > 0 && (
+                <div className="flex justify-between font-semibold text-gray-600 dark:text-neutral-400">
+                  <span>Ongkos Kirim Pesanan Online:</span>
+                  <span className="font-mono">Rp {pulledDeliveryFee.toLocaleString('id-ID')}</span>
+                </div>
+              )}
               <div className="flex justify-between font-extrabold text-sm text-gray-900 dark:text-neutral-100 pt-1">
                 <span>Total Bayar:</span>
                 <span className="font-mono text-emerald-600 dark:text-emerald-400">
@@ -941,6 +1071,7 @@ function PosPage() {
             cashierName: currentUser?.name || 'Kasir',
           });
           setCart([]);
+          setPulledOnlineOrder(null);
           setCashReceived(0);
           setMidtransModalData(null);
           loadProducts();
@@ -966,6 +1097,58 @@ function PosPage() {
           });
         }}
       />
+      {/* Pull Online Order Modal (#SMB) */}
+      {isPullModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+                Tarik Pesanan Online ({OUTLET_CONFIG[activeOutlet].shortName})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsPullModalOpen(false)}
+                className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 cursor-pointer"
+              >
+                Tutup
+              </button>
+            </div>
+            <div className="max-h-72 overflow-y-auto space-y-2 text-xs">
+              {pullLoading ? (
+                <p className="py-6 text-center text-zinc-500">Memuat daftar pesanan...</p>
+              ) : pullableOrders.length === 0 ? (
+                <p className="py-6 text-center text-zinc-500">
+                  Tidak ada pesanan online aktif yang menunggu pelunasan di gerai ini.
+                </p>
+              ) : (
+                pullableOrders.map((ord) => (
+                  <button
+                    key={ord.id}
+                    type="button"
+                    onClick={() => handleSelectPullOrder(ord)}
+                    className="w-full text-left rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 hover:border-emerald-500 transition-colors cursor-pointer space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                        {ord.orderNumber || `#SMB-${ord.id.slice(-6).toUpperCase()}`}
+                      </span>
+                      <span className="font-mono font-bold">
+                        Rp {Number(ord.totalAmount).toLocaleString('id-ID')}
+                      </span>
+                    </div>
+                    <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                      {ord.customerName} &bull; {ord.fulfillmentType}
+                    </p>
+                    <p className="text-[11px] text-zinc-500">
+                      {(ord.items || []).map((i: any) => `${i.productName} x${i.qty}`).join(', ')}
+                    </p>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

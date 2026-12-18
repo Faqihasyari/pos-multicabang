@@ -23,6 +23,7 @@ export const cartItemSchema = z
 export const posCheckoutSchema = z
   .object({
     outletId: outletIdSchema.optional(),
+    onlineOrderId: z.string().trim().optional(),
     items: z.array(cartItemSchema).min(1, 'Keranjang belanja kosong'),
     paymentMethod: z.enum(['CASH', 'QRIS', 'DEBIT', 'TRANSFER']).optional(),
     cashReceived: z.number().nonnegative('Nominal bayar tidak boleh negatif').optional(),
@@ -32,6 +33,7 @@ export const posCheckoutSchema = z
 export const midtransChargeSchema = z
   .object({
     outletId: outletIdSchema.optional(),
+    onlineOrderId: z.string().trim().optional(),
     items: z.array(cartItemSchema).min(1, 'Keranjang belanja kosong'),
     cashierName: z.string().trim().optional(),
   })

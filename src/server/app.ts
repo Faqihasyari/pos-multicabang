@@ -445,6 +445,8 @@ let CATEGORIES: Array<{ id: string; name: string; slug: string }> = SEED_CATEGOR
 const AUDIT_LOGS: any[] = [];
 const STOCK_MOVEMENTS: any[] = [];
 const CUSTOMER_PROFILES = new Map<string, any>();
+const PULLED_ONLINE_ORDERS = new Set<string>();
+const formatSmbOrderNumber = (id: string) => `#SMB-${id.slice(-6).toUpperCase()}`;
 
 function recordMemoryStockMovement(entry: {
   outletId: string;
@@ -879,6 +881,31 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
 });
 
 // 4. POS Checkout
+app.get('/pos/pullable-online-orders', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
+  const outletId = c.req.query('outletId') || (user.outletId === 'toko-1' ? 'toko-1' : 'toko-2');
+  if (!canAccessOutlet(user, outletId)) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke pesanan outlet ini' }, 403);
+  }
+  if (useDb()) {
+    try {
+      return c.json(await DbService.getPullableOnlineOrders(outletId));
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat pesanan siap tarik dari database' }, 500);
+    }
+  }
+  const list = ONLINE_ORDERS.filter(
+    (o) =>
+      o.outletId === outletId &&
+      (o.status === 'PENDING' || o.status === 'PROCESSING' || o.status === 'READY') &&
+      !PULLED_ONLINE_ORDERS.has(o.id)
+  ).map((o) => ({
+    ...o,
+    orderNumber: o.orderNumber || formatSmbOrderNumber(o.id),
+  }));
+  return c.json(list);
+});
+
 app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
   const rawBody = await c.req.json().catch(() => null);
@@ -886,7 +913,7 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
   if (!parsed.success) {
     return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input checkout tidak valid' }, 400);
   }
-  const { outletId, items, paymentMethod, cashReceived } = parsed.data;
+  const { outletId, onlineOrderId, items, paymentMethod, cashReceived } = parsed.data;
 
   const targetOutletId = outletId === 'toko-1' ? 'toko-1' : 'toko-2';
   if (!canAccessOutlet(user, targetOutletId)) {
@@ -919,25 +946,40 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
         return c.json({ success: false, error: 'Outlet tidak valid' }, 400);
       }
 
-      let totalAmount = 0;
+      let itemsSubtotal = 0;
       const processedItems = items.map((item) => {
         const prod = dbProds.find((p) => p.id === item.productId);
         if (!prod) {
           throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
         }
         const resolved = resolveProductLineItem(prod, item);
-        totalAmount += resolved.subtotal;
+        itemsSubtotal += resolved.subtotal;
         return resolved;
       });
 
-      const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
+      let deliveryFee = 0;
+      if (onlineOrderId) {
+        const pulled = await DbService.getOnlineOrderById(onlineOrderId);
+        if (!pulled) return c.json({ success: false, error: 'Pesanan online tidak ditemukan' }, 404);
+        deliveryFee = pulled.deliveryFee ?? 0;
+      }
+
+      const totalAmount = itemsSubtotal + deliveryFee;
+      const resolvedPaymentMethod = paymentMethod || 'CASH';
+      if (resolvedPaymentMethod === 'CASH' && cashReceived !== undefined && cashReceived < totalAmount) {
+        return c.json({ success: false, error: 'Nominal uang tunai kurang dari total transaksi' }, 400);
+      }
+
+      const cashChange = cashReceived !== undefined ? Math.max(0, cashReceived - totalAmount) : 0;
       const result = await DbService.executePosCheckout({
         id: generateId('TRX'),
         outletId: currentOutlet.id,
         outletName: currentOutlet.name,
+        onlineOrderId,
+        deliveryFee,
         totalAmount,
-        paymentMethod: paymentMethod || 'CASH',
-        cashReceived: cashReceived || totalAmount,
+        paymentMethod: resolvedPaymentMethod,
+        cashReceived: cashReceived ?? totalAmount,
         cashChange,
         cashierName: user.name || 'Kasir',
         idempotencyKey: idempotencyKey ? `pos:${idempotencyKey}` : undefined,
@@ -950,9 +992,29 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
     }
   }
 
+  let pulledOnlineOrder: any = null;
+  if (onlineOrderId) {
+    pulledOnlineOrder = ONLINE_ORDERS.find((o) => o.id === onlineOrderId);
+    if (!pulledOnlineOrder) {
+      return c.json({ success: false, error: 'Pesanan online tidak ditemukan' }, 404);
+    }
+    if (pulledOnlineOrder.outletId !== targetOutletId) {
+      return c.json({ success: false, error: 'Forbidden: Pesanan online bukan milik gerai ini' }, 403);
+    }
+    if (pulledOnlineOrder.status === 'CANCELLED') {
+      return c.json({ success: false, error: 'Pesanan online ini telah dibatalkan' }, 400);
+    }
+    if (pulledOnlineOrder.status === 'COMPLETED' || PULLED_ONLINE_ORDERS.has(onlineOrderId)) {
+      return c.json({ success: false, error: 'Pesanan online sudah pernah ditarik & dilunasi sebelumnya' }, 409);
+    }
+  }
+
   // 1. Validasi Produk, Satuan (curah/karungan) & Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
-  let totalAmount = 0;
+  let itemsSubtotal = 0;
   let processedItems: Array<ReturnType<typeof resolveProductLineItem>>;
+  const skipStockDeduct =
+    pulledOnlineOrder && (pulledOnlineOrder.status === 'PROCESSING' || pulledOnlineOrder.status === 'READY');
+
   try {
     processedItems = items.map((item) => {
       const prod = PRODUCTS.find((p) => p.id === item.productId);
@@ -960,15 +1022,17 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
         throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
       }
       const resolved = resolveProductLineItem(prod, item);
-      const inv = INVENTORY[item.productId];
-      const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-      if (available < resolved.baseQtyDeducted) {
-        throw new DomainError(
-          `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
-          400
-        );
+      if (!skipStockDeduct) {
+        const inv = INVENTORY[item.productId];
+        const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+        if (available < resolved.baseQtyDeducted) {
+          throw new DomainError(
+            `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${resolved.baseQtyDeducted}`,
+            400
+          );
+        }
       }
-      totalAmount += resolved.subtotal;
+      itemsSubtotal += resolved.subtotal;
       return resolved;
     });
   } catch (err) {
@@ -976,56 +1040,78 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
     return c.json({ success: false, error: 'Item keranjang tidak valid' }, 400);
   }
 
+  const deliveryFee = pulledOnlineOrder?.deliveryFee ?? 0;
+  const totalAmount = itemsSubtotal + deliveryFee;
+  const resolvedPaymentMethod = paymentMethod || 'CASH';
+
+  if (resolvedPaymentMethod === 'CASH' && cashReceived !== undefined && cashReceived < totalAmount) {
+    return c.json({ success: false, error: 'Nominal uang tunai kurang dari total transaksi' }, 400);
+  }
+
+  if (pulledOnlineOrder) {
+    if (PULLED_ONLINE_ORDERS.has(pulledOnlineOrder.id) || pulledOnlineOrder.status === 'COMPLETED') {
+      return c.json({ success: false, error: 'Pesanan online sudah pernah ditarik & dilunasi sebelumnya' }, 409);
+    }
+    PULLED_ONLINE_ORDERS.add(pulledOnlineOrder.id);
+    pulledOnlineOrder.status = 'COMPLETED';
+    pulledOnlineOrder.updatedAt = new Date().toISOString();
+  }
+
   const orderId = generateId('TRX');
-  for (const resolved of processedItems) {
-    const inv = INVENTORY[resolved.productId];
-    if (inv) {
-      if (targetOutletId === 'toko-1') {
-        const before = inv.t1Stock;
-        const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
-        inv.t1Stock = after;
-        recordMemoryStockMovement({
-          outletId: currentOutlet.id,
-          productId: resolved.productId,
-          productName: resolved.productName,
-          beforeQty: before,
-          deltaQty: -resolved.baseQtyDeducted,
-          afterQty: after,
-          source: 'POS_CHECKOUT',
-          referenceId: orderId,
-          actorName: user.name || 'Kasir',
-          reason: `Penjualan POS (${paymentMethod || 'CASH'})`,
-        });
-      } else {
-        const before = inv.t2Stock;
-        const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
-        inv.t2Stock = after;
-        recordMemoryStockMovement({
-          outletId: currentOutlet.id,
-          productId: resolved.productId,
-          productName: resolved.productName,
-          beforeQty: before,
-          deltaQty: -resolved.baseQtyDeducted,
-          afterQty: after,
-          source: 'POS_CHECKOUT',
-          referenceId: orderId,
-          actorName: user.name || 'Kasir',
-          reason: `Penjualan POS (${paymentMethod || 'CASH'})`,
-        });
+  if (!skipStockDeduct) {
+    for (const resolved of processedItems) {
+      const inv = INVENTORY[resolved.productId];
+      if (inv) {
+        if (targetOutletId === 'toko-1') {
+          const before = inv.t1Stock;
+          const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
+          inv.t1Stock = after;
+          recordMemoryStockMovement({
+            outletId: currentOutlet.id,
+            productId: resolved.productId,
+            productName: resolved.productName,
+            beforeQty: before,
+            deltaQty: -resolved.baseQtyDeducted,
+            afterQty: after,
+            source: 'POS_CHECKOUT',
+            referenceId: orderId,
+            actorName: user.name || 'Kasir',
+            reason: `Penjualan POS (${resolvedPaymentMethod})`,
+          });
+        } else {
+          const before = inv.t2Stock;
+          const after = roundQty3(Math.max(0, before - resolved.baseQtyDeducted));
+          inv.t2Stock = after;
+          recordMemoryStockMovement({
+            outletId: currentOutlet.id,
+            productId: resolved.productId,
+            productName: resolved.productName,
+            beforeQty: before,
+            deltaQty: -resolved.baseQtyDeducted,
+            afterQty: after,
+            source: 'POS_CHECKOUT',
+            referenceId: orderId,
+            actorName: user.name || 'Kasir',
+            reason: `Penjualan POS (${resolvedPaymentMethod})`,
+          });
+        }
       }
     }
   }
 
-  const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
+  const cashChange = cashReceived !== undefined ? Math.max(0, cashReceived - totalAmount) : 0;
   const order = {
     id: orderId,
     outletId: currentOutlet.id,
     outletName: currentOutlet.name,
+    onlineOrderId: pulledOnlineOrder?.id || null,
+    deliveryFee,
     status: 'COMPLETED',
     totalAmount,
-    paymentMethod: paymentMethod || 'CASH',
-    cashReceived: cashReceived || totalAmount,
+    paymentMethod: resolvedPaymentMethod,
+    cashReceived: cashReceived ?? totalAmount,
     cashChange,
+    cashierName: user.name || 'Kasir',
     items: processedItems,
     createdAt: new Date().toISOString(),
   };
@@ -2325,8 +2411,10 @@ app.post('/online-orders', requireAuth, async (c) => {
     }
   }
 
+  const onlId = generateId('ONL');
   const newOrder = {
-    id: generateId('ONL'),
+    id: onlId,
+    orderNumber: formatSmbOrderNumber(onlId),
     outletId,
     customerId: user.id,
     customerName: body.customerName || savedProf?.name || user.name || 'Pelanggan Online',
@@ -3102,6 +3190,7 @@ export const _testing = {
   },
   clearIdempotency: () => {
     IN_MEMORY_IDEMPOTENCY.clear();
+    PULLED_ONLINE_ORDERS.clear();
   },
   setStock: (productId: string, t1: number, t2: number) => {
     if (INVENTORY[productId]) {

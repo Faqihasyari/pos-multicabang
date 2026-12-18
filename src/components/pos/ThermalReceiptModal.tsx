@@ -12,6 +12,8 @@ export type ThermalReceiptData = {
   totalAmount: number;
   cashReceived: number;
   cashChange: number;
+  deliveryFee?: number;
+  onlineOrderId?: string | null;
   items: Array<{
     productId: string;
     productName: string;
@@ -198,6 +200,18 @@ KEMBALI  : Rp ${order.cashChange.toLocaleString('id-ID')}
 
             {/* Totals */}
             <div className="py-2 border-b border-dashed border-zinc-400 space-y-1 text-xs">
+              {order.onlineOrderId && (
+                <div className="flex justify-between text-[10px] text-zinc-600">
+                  <span>Ref Pesanan Online:</span>
+                  <span className="font-mono font-semibold">{order.onlineOrderId}</span>
+                </div>
+              )}
+              {Number(order.deliveryFee || 0) > 0 && (
+                <div className="flex justify-between text-[10px]">
+                  <span>Ongkos Kirim:</span>
+                  <span>Rp {Number(order.deliveryFee).toLocaleString('id-ID')}</span>
+                </div>
+              )}
               <div className="flex justify-between font-black">
                 <span>TOTAL:</span>
                 <span>Rp {order.totalAmount.toLocaleString('id-ID')}</span>

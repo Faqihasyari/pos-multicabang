@@ -891,6 +891,7 @@ export class DbService {
 
     return orderRows.map((o) => ({
       id: o.id,
+      orderNumber: `#SMB-${o.id.slice(-6).toUpperCase()}`,
       outletId: o.outletId,
       customerName: o.customerName,
       customerPhone: o.customerPhone,
@@ -920,6 +921,7 @@ export class DbService {
     const items = await db.select().from(onlineOrderItems).where(eq(onlineOrderItems.orderId, o.id));
     return {
       id: o.id,
+      orderNumber: `#SMB-${o.id.slice(-6).toUpperCase()}`,
       outletId: o.outletId,
       customerName: o.customerName,
       customerPhone: o.customerPhone,
@@ -991,10 +993,26 @@ export class DbService {
     }));
   }
 
+  static async getPullableOnlineOrders(outletId: string) {
+    const ordersList = await DbService.getOnlineOrders(outletId);
+    const pulledRows = await db
+      .select()
+      .from(idempotencyKeys)
+      .where(like(idempotencyKeys.key, 'pos-pulled:%'));
+    const pulledIds = new Set(pulledRows.map((r) => r.key.replace('pos-pulled:', '')));
+    return ordersList.filter(
+      (o) =>
+        (o.status === 'PENDING' || o.status === 'PROCESSING' || o.status === 'READY') &&
+        !pulledIds.has(o.id)
+    );
+  }
+
   static async executePosCheckout(orderData: {
     id: string;
     outletId: string;
     outletName: string;
+    onlineOrderId?: string;
+    deliveryFee?: number;
     totalAmount: number;
     paymentMethod: string;
     cashReceived?: number;
@@ -1026,54 +1044,104 @@ export class DbService {
         }
       }
 
-      // Atomic stock deduction per item with stock >= qty guard (supports integer & decimal base units)
-      const movementRows: any[] = [];
-      for (const item of orderData.items) {
-        const deductQty = item.baseQtyDeducted ?? item.qty;
-        const intDeduct = Math.round(deductQty);
-        const updated = await tx
-          .update(inventory)
-          .set({
-            stockQty: sql`${inventory.stockQty} - ${intDeduct}`,
-            updatedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(inventory.outletId, orderData.outletId),
-              eq(inventory.productId, item.productId),
-              gte(inventory.stockQty, Math.ceil(deductQty))
-            )
-          )
-          .returning();
-
-        if (updated.length === 0) {
-          throw new DomainError(
-            `Stok "${item.productName}" tidak mencukupi di ${orderData.outletName}`,
-            400
-          );
+      let pulledOnline: any = null;
+      if (orderData.onlineOrderId) {
+        const onlRows = await tx
+          .select()
+          .from(onlineOrders)
+          .where(eq(onlineOrders.id, orderData.onlineOrderId))
+          .limit(1);
+        pulledOnline = onlRows[0];
+        if (!pulledOnline) {
+          throw new DomainError('Pesanan online tidak ditemukan', 404);
+        }
+        if (pulledOnline.outletId !== orderData.outletId) {
+          throw new DomainError('Forbidden: Pesanan online milik gerai lain', 403);
+        }
+        if (pulledOnline.status === 'CANCELLED') {
+          throw new DomainError('Pesanan online telah dibatalkan', 400);
+        }
+        if (pulledOnline.status === 'COMPLETED') {
+          throw new DomainError('Pesanan online sudah pernah ditarik & dilunasi', 409);
         }
 
-        const afterQty = Number(updated[0].stockQty);
-        const movId = `MOV-${randomUUID()}`;
-        movementRows.push({
-          key: `stock-mov:${movId}`,
-          endpoint: '/api/inventory/movements',
-          responseJson: JSON.stringify({
-            id: movId,
-            outletId: orderData.outletId,
-            productId: item.productId,
-            productName: item.productName,
-            beforeQty: afterQty + intDeduct,
-            deltaQty: -intDeduct,
-            afterQty,
-            source: 'POS_CHECKOUT',
-            referenceId: orderData.id,
-            actorName: orderData.cashierName || 'Kasir',
-            reason: `Penjualan POS (${orderData.paymentMethod})`,
-            createdAt: new Date().toISOString(),
-          }),
-          statusCode: 200,
-        });
+        const lockInserted = await tx
+          .insert(idempotencyKeys)
+          .values({
+            key: `pos-pulled:${orderData.onlineOrderId}`,
+            endpoint: '/api/pos/checkout',
+            responseJson: JSON.stringify({ orderId: orderData.id }),
+            statusCode: 200,
+          })
+          .onConflictDoNothing()
+          .returning();
+
+        if (lockInserted.length === 0) {
+          throw new DomainError('Pesanan online sudah pernah ditarik & dilunasi', 409);
+        }
+      }
+
+      // Skip double deduction only if legacy PROCESSING/READY order already deducted stock
+      const skipDeductForLegacyProcessed =
+        pulledOnline && (pulledOnline.status === 'PROCESSING' || pulledOnline.status === 'READY');
+
+      // Atomic stock deduction per item with stock >= qty guard (supports integer & decimal base units)
+      const movementRows: any[] = [];
+      if (!skipDeductForLegacyProcessed) {
+        for (const item of orderData.items) {
+          const deductQty = item.baseQtyDeducted ?? item.qty;
+          const intDeduct = Math.round(deductQty);
+          const updated = await tx
+            .update(inventory)
+            .set({
+              stockQty: sql`${inventory.stockQty} - ${intDeduct}`,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(inventory.outletId, orderData.outletId),
+                eq(inventory.productId, item.productId),
+                gte(inventory.stockQty, Math.ceil(deductQty))
+              )
+            )
+            .returning();
+
+          if (updated.length === 0) {
+            throw new DomainError(
+              `Stok "${item.productName}" tidak mencukupi di ${orderData.outletName}`,
+              400
+            );
+          }
+
+          const afterQty = Number(updated[0].stockQty);
+          const movId = `MOV-${randomUUID()}`;
+          movementRows.push({
+            key: `stock-mov:${movId}`,
+            endpoint: '/api/inventory/movements',
+            responseJson: JSON.stringify({
+              id: movId,
+              outletId: orderData.outletId,
+              productId: item.productId,
+              productName: item.productName,
+              beforeQty: afterQty + intDeduct,
+              deltaQty: -intDeduct,
+              afterQty,
+              source: 'POS_CHECKOUT',
+              referenceId: orderData.id,
+              actorName: orderData.cashierName || 'Kasir',
+              reason: `Penjualan POS (${orderData.paymentMethod})`,
+              createdAt: new Date().toISOString(),
+            }),
+            statusCode: 200,
+          });
+        }
+      }
+
+      if (pulledOnline) {
+        await tx
+          .update(onlineOrders)
+          .set({ status: 'COMPLETED', updatedAt: new Date() })
+          .where(eq(onlineOrders.id, pulledOnline.id));
       }
 
       const [inserted] = await tx
@@ -1108,8 +1176,11 @@ export class DbService {
 
       const orderObj = {
         id: inserted.id,
+        orderNumber: `#SMB-${inserted.id.slice(-6).toUpperCase()}`,
         outletId: inserted.outletId,
         outletName: orderData.outletName,
+        onlineOrderId: orderData.onlineOrderId || null,
+        deliveryFee: orderData.deliveryFee ?? 0,
         status: inserted.status,
         totalAmount: inserted.totalAmount,
         paymentMethod: inserted.paymentMethod,
@@ -1307,6 +1378,7 @@ export class DbService {
 
       const orderObj = {
         id: inserted.id,
+        orderNumber: `#SMB-${inserted.id.slice(-6).toUpperCase()}`,
         outletId: inserted.outletId,
         customerName: inserted.customerName,
         customerPhone: inserted.customerPhone,
