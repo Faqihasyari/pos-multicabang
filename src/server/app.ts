@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
-import { DbService } from '../db/service.js';
+import { DbService, DomainError, isDbEnabled } from '../db/service.js';
 import {
   type SessionUser,
   authenticateUser,
@@ -186,6 +187,11 @@ app.get('/docs', (c) => {
   return c.html(renderSwaggerHtml('/api/openapi.json'));
 });
 
+let forceInMemoryForTest = process.env.NODE_ENV === 'test';
+const useDb = () => isDbEnabled() && !forceInMemoryForTest;
+const generateId = (prefix: string) => `${prefix}-${randomUUID()}`;
+const IN_MEMORY_IDEMPOTENCY = new Map<string, { statusCode: number; response: any }>();
+
 const OUTLETS = [...INITIAL_OUTLETS];
 let PRODUCTS = INITIAL_PRODUCTS.map((p) => ({ ...p }));
 let INVENTORY: Record<string, { t1Stock: number; t2Stock: number; minAlert: number }> = Object.fromEntries(
@@ -196,12 +202,44 @@ let ORDERS: any[] = [...INITIAL_ORDERS];
 const SALES_TREND = [...INITIAL_SALES_TREND];
 
 // 1. Outlets List
-app.get('/outlets', (c) => c.json(OUTLETS));
+app.get('/outlets', async (c) => {
+  if (useDb()) {
+    const rows = await DbService.getOutlets();
+    if (!rows) return c.json({ success: false, error: 'Gagal memuat daftar outlet dari database' }, 500);
+    return c.json(rows);
+  }
+  return c.json(OUTLETS);
+});
 
 // 2. Master Products & Search
-app.get('/products', (c) => {
+app.get('/products', async (c) => {
   const q = c.req.query('q')?.toLowerCase() || '';
   const outletId = c.req.query('outletId') || 'toko-2';
+
+  if (useDb()) {
+    const dbProds = await DbService.getProductsWithInventory();
+    if (!dbProds) return c.json({ success: false, error: 'Gagal memuat produk dari database' }, 500);
+    const filtered = dbProds
+      .filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          (p.barcode && p.barcode.includes(q)) ||
+          p.category.toLowerCase().includes(q)
+      )
+      .map((p) => {
+        const fallbackImg = INITIAL_PRODUCTS.find((ip) => ip.id === p.id)?.image || '';
+        const stock = outletId === 'toko-1' ? p.t1Stock : p.t2Stock;
+        return {
+          ...p,
+          image: p.image || fallbackImg,
+          stock,
+          isLow: stock <= p.minAlert,
+        };
+      });
+    return c.json(filtered);
+  }
+
   const filtered = PRODUCTS.filter(
     (p) =>
       p.name.toLowerCase().includes(q) ||
@@ -273,6 +311,9 @@ app.post('/products/upload-image', requireAuth, requireRoles('OWNER', 'WAREHOUSE
     const resolvedProxyUrl = isLocal ? uploaded.proxyUrl : `${reqOrigin}${uploaded.proxyUrl}`;
 
     if (productId) {
+      if (useDb()) {
+        await DbService.updateProductImage(productId, resolvedProxyUrl);
+      }
       const targetProd = PRODUCTS.find((p) => p.id === productId);
       if (targetProd) {
         targetProd.image = resolvedProxyUrl;
@@ -325,7 +366,25 @@ app.get('/products/image', async (c) => {
 });
 
 // 3. Multi-Outlet Stock Monitoring & Alerts
-app.get('/inventory/monitoring', requireAuth, (c) => {
+app.get('/inventory/monitoring', requireAuth, async (c) => {
+  if (useDb()) {
+    const dbProds = await DbService.getProductsWithInventory();
+    if (!dbProds) return c.json({ success: false, error: 'Gagal memuat monitoring stok dari database' }, 500);
+    return c.json(
+      dbProds.map((p) => {
+        const fallbackImg = INITIAL_PRODUCTS.find((ip) => ip.id === p.id)?.image || '';
+        return {
+          product: { ...p, image: p.image || fallbackImg },
+          toko1Stock: p.t1Stock,
+          toko2Stock: p.t2Stock,
+          minAlertQty: p.minAlert,
+          isToko2Low: p.t2Stock <= p.minAlert,
+          isToko1Low: p.t1Stock <= p.minAlert,
+        };
+      })
+    );
+  }
+
   const result = PRODUCTS.map((prod) => {
     const inv = INVENTORY[prod.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
     return {
@@ -373,17 +432,27 @@ let STOCK_OPNAME_LOGS: StockOpnameRecord[] = [
   },
 ];
 
-app.get('/inventory/stock-opname/audit', requireAuth, (c) => {
+app.get('/inventory/stock-opname/audit', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke audit outlet ini' }, 403);
   }
+  const effectiveOutlet =
+    user.role !== 'OWNER' && user.outletId !== 'ALL' ? user.outletId : outletId || 'ALL';
+
+  if (useDb()) {
+    try {
+      const logs = await DbService.getStockOpnameLogs(effectiveOutlet);
+      return c.json(logs);
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat audit opname dari database' }, 500);
+    }
+  }
+
   let result = [...STOCK_OPNAME_LOGS];
-  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
-    result = result.filter((r) => r.outletId === user.outletId);
-  } else if (outletId && outletId !== 'ALL') {
-    result = result.filter((r) => r.outletId === outletId);
+  if (effectiveOutlet !== 'ALL') {
+    result = result.filter((r) => r.outletId === effectiveOutlet);
   }
   return c.json(result);
 });
@@ -408,6 +477,30 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
     return c.json({ success: false, error: 'Produk tidak ditemukan' }, 400);
   }
 
+  if (useDb()) {
+    try {
+      const opnameRecord = await DbService.executeStockOpname({
+        id: generateId('OPN'),
+        outletId: currentOutlet.id,
+        outletName: currentOutlet.name,
+        productId: prod.id,
+        productName: prod.name,
+        sku: prod.sku,
+        actualStock,
+        reason: reason.trim(),
+        adjustedBy: adjustedBy?.trim() || user.name || 'Petugas Toko',
+      });
+      return c.json({
+        success: true,
+        message: `Stok "${prod.name}" di ${currentOutlet.name} disesuaikan dari ${opnameRecord.previousStock} menjadi ${opnameRecord.actualStock} (Selisih: ${opnameRecord.difference >= 0 ? '+' : ''}${opnameRecord.difference})`,
+        opname: opnameRecord,
+      });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal menyimpan stock opname ke database' }, 500);
+    }
+  }
+
   const parsedActual = actualStock;
   const inv = INVENTORY[prod.id] || { t1Stock: 0, t2Stock: 0, minAlert: 5 };
   const previousStock = targetOutletId === 'toko-1' ? inv.t1Stock : inv.t2Stock;
@@ -421,7 +514,7 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
   }
 
   const opnameRecord: StockOpnameRecord = {
-    id: `OPN-${Date.now().toString().slice(-6)}`,
+    id: generateId('OPN'),
     outletId: currentOutlet.id,
     outletName: currentOutlet.name,
     productId: prod.id,
@@ -436,11 +529,6 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
   };
 
   STOCK_OPNAME_LOGS.unshift(opnameRecord);
-
-  // Persist opname audit log & updated stock to Neon DB asynchronously
-  DbService.recordStockOpname(opnameRecord).catch((err) =>
-    console.error('DB async stock opname record error:', err)
-  );
 
   return c.json({
     success: true,
@@ -464,6 +552,60 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
     return c.json({ success: false, error: 'Forbidden: Kasir hanya boleh memproses transaksi di outlet penempatannya' }, 403);
   }
   const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
+
+  const idempotencyKey =
+    c.req.header('idempotency-key')?.trim() ||
+    (typeof rawBody?.idempotencyKey === 'string' ? rawBody.idempotencyKey.trim() : '');
+
+  if (idempotencyKey && !useDb()) {
+    const cached = IN_MEMORY_IDEMPOTENCY.get(`pos:${idempotencyKey}`);
+    if (cached) {
+      return c.json(cached.response, cached.statusCode as any);
+    }
+  }
+
+  if (useDb()) {
+    try {
+      const dbProds = await DbService.getProductsWithInventory();
+      if (!dbProds) return c.json({ success: false, error: 'Gagal membaca katalog produk dari database' }, 500);
+
+      let totalAmount = 0;
+      const processedItems = items.map((item) => {
+        const prod = dbProds.find((p) => p.id === item.productId);
+        if (!prod) {
+          throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+        }
+        const unitPrice = prod.sellingPrice;
+        const subtotal = unitPrice * item.qty;
+        totalAmount += subtotal;
+        return {
+          productId: item.productId,
+          productName: prod.name,
+          qty: item.qty,
+          unitPrice,
+          subtotal,
+        };
+      });
+
+      const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
+      const result = await DbService.executePosCheckout({
+        id: generateId('TRX'),
+        outletId: currentOutlet.id,
+        outletName: currentOutlet.name,
+        totalAmount,
+        paymentMethod: paymentMethod || 'CASH',
+        cashReceived: cashReceived || totalAmount,
+        cashChange,
+        cashierName: user.name || 'Kasir',
+        idempotencyKey: idempotencyKey ? `pos:${idempotencyKey}` : undefined,
+        items: processedItems,
+      });
+      return c.json(result.response, result.statusCode as any);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memproses checkout ke database' }, 500);
+    }
+  }
 
   // 1. Validasi Produk & Ketersediaan Stok Sebelum Pengurangan (Anti-Negativity Guard)
   for (const item of items) {
@@ -514,7 +656,7 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
 
   const cashChange = cashReceived ? Math.max(0, cashReceived - totalAmount) : 0;
   const order = {
-    id: `TRX-${Date.now().toString().slice(-6)}`,
+    id: generateId('TRX'),
     outletId: currentOutlet.id,
     outletName: currentOutlet.name,
     status: 'COMPLETED',
@@ -528,39 +670,43 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
 
   ORDERS.unshift(order);
 
-  // Persist to Neon DB asynchronously
-  DbService.recordOrder({
-    id: order.id,
-    outletId: order.outletId,
-    totalAmount: order.totalAmount,
-    paymentMethod: order.paymentMethod,
-    cashReceived: order.cashReceived,
-    cashChange: order.cashChange,
-    items: order.items,
-  }).catch((err) => console.error('DB async order record error:', err));
+  const responsePayload = { success: true, order };
+  if (idempotencyKey) {
+    IN_MEMORY_IDEMPOTENCY.set(`pos:${idempotencyKey}`, { statusCode: 200, response: responsePayload });
+  }
 
-  return c.json({ success: true, order });
+  return c.json(responsePayload);
 });
 
 // 4.0b. POS Order History & Void / Return (Proposal F-13)
-app.get('/pos/orders', requireAuth, (c) => {
+app.get('/pos/orders', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke riwayat outlet ini' }, 403);
   }
+  const effectiveOutlet =
+    user.role !== 'OWNER' && user.outletId !== 'ALL' ? user.outletId : outletId || 'ALL';
+
+  if (useDb()) {
+    try {
+      const dbOrders = await DbService.getOrders(effectiveOutlet);
+      return c.json(dbOrders);
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat riwayat transaksi dari database' }, 500);
+    }
+  }
+
   let results = [...ORDERS];
-  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
-    results = results.filter((o) => o.outletId === user.outletId);
-  } else if (outletId && outletId !== 'ALL') {
-    results = results.filter((o) => o.outletId === outletId);
+  if (effectiveOutlet !== 'ALL') {
+    results = results.filter((o) => o.outletId === effectiveOutlet);
   }
   return c.json(results);
 });
 
 app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const id = c.req.param('id');
+  const id = c.req.param('id') || '';
   const rawBody = await c.req.json().catch(() => null);
   const parsed = voidOrderSchema.safeParse(rawBody);
   if (!parsed.success) {
@@ -568,6 +714,25 @@ app.post('/pos/orders/:id/void', requireAuth, requireRoles('OWNER', 'CASHIER', '
   }
   const reason = parsed.data.reason;
   const voidedBy = parsed.data.voidedBy || user.name;
+
+  if (useDb()) {
+    try {
+      const voidedOrder = await DbService.executeVoidOrder({
+        orderId: id,
+        reason,
+        voidedBy,
+        allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+      });
+      return c.json({
+        success: true,
+        message: `Transaksi ${voidedOrder.id} berhasil dibatalkan/diretur dan stok dikembalikan ke ${voidedOrder.outletName}.`,
+        order: voidedOrder,
+      });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memproses void transaksi di database' }, 500);
+    }
+  }
 
   const order = ORDERS.find((o) => o.id === id);
   if (!order) {
@@ -795,8 +960,19 @@ app.get('/pos/midtrans/status/:orderId', requireAuth, (c) => {
 });
 
 // 5. Stock Transfers (Request, Dispatch, Receive)
-app.get('/transfers', requireAuth, (c) => {
+app.get('/transfers', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
+  if (useDb()) {
+    try {
+      const dbTransfers = await DbService.getTransfers();
+      if (user.role === 'OWNER' || user.outletId === 'ALL') {
+        return c.json(dbTransfers);
+      }
+      return c.json(dbTransfers.filter((t) => t.fromOutletId === user.outletId || t.toOutletId === user.outletId));
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat data mutasi dari database' }, 500);
+    }
+  }
   if (user.role === 'OWNER' || user.outletId === 'ALL') {
     return c.json(TRANSFERS);
   }
@@ -848,8 +1024,29 @@ app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', '
   }
   const type = body.type || (fromOutletId === 'toko-1' ? 'RESTOCK' : 'RETURN');
 
+  if (useDb()) {
+    try {
+      const newTransfer = await DbService.executeCreateTransfer({
+        id: generateId('MUT'),
+        fromOutletId,
+        toOutletId,
+        type,
+        courierName: body.courierName || null,
+        notes: body.notes || (type === 'RESTOCK' ? 'Permintaan stok tambahan' : 'Retur / Relokasi stok cabang'),
+        items: items.map((it) => ({
+          productId: it.productId,
+          productName: it.productName,
+          qtyRequested: it.qtyRequested,
+        })),
+      });
+      return c.json({ success: true, transfer: newTransfer });
+    } catch {
+      return c.json({ success: false, error: 'Gagal membuat permintaan mutasi di database' }, 500);
+    }
+  }
+
   const newTransfer = {
-    id: `MUT-${Date.now().toString().slice(-6)}`,
+    id: generateId('MUT'),
     fromOutletId,
     toOutletId,
     type,
@@ -864,26 +1061,29 @@ app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', '
 
   TRANSFERS.unshift(newTransfer);
 
-  // Persist to Neon DB asynchronously
-  DbService.recordStockTransfer({
-    id: newTransfer.id,
-    fromOutletId: newTransfer.fromOutletId,
-    toOutletId: newTransfer.toOutletId,
-    type: newTransfer.type,
-    notes: newTransfer.notes,
-    items: newTransfer.items.map((i: any) => ({
-      productId: i.productId,
-      qtyRequested: i.qtyRequested,
-    })),
-  }).catch((err) => console.error('DB async transfer record error:', err));
-
   return c.json({ success: true, transfer: newTransfer });
 });
 
 app.post('/transfers/:id/dispatch', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const id = c.req.param('id');
+  const id = c.req.param('id') || '';
   const body = await c.req.json().catch(() => ({}));
+
+  if (useDb()) {
+    try {
+      const transfer = await DbService.executeDispatchTransfer({
+        id,
+        courierName: body.courierName,
+        dispatchedBy: body.dispatchedBy || user.name || 'Petugas Gudang',
+        allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+      });
+      return c.json({ success: true, transfer });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal mengirim mutasi di database' }, 500);
+    }
+  }
+
   const transfer = TRANSFERS.find((t) => t.id === id);
   if (!transfer) return c.json({ error: 'Transfer not found' }, 404);
   if (!canAccessOutlet(user, transfer.fromOutletId)) {
@@ -916,8 +1116,23 @@ app.post('/transfers/:id/dispatch', requireAuth, requireRoles('OWNER', 'WAREHOUS
 
 app.post('/transfers/:id/receive', requireAuth, requireRoles('OWNER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const id = c.req.param('id');
+  const id = c.req.param('id') || '';
   const body = await c.req.json().catch(() => ({}));
+
+  if (useDb()) {
+    try {
+      const transfer = await DbService.executeReceiveTransfer({
+        id,
+        receivedBy: body.receivedBy || user.name || 'Petugas Penerima',
+        allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+      });
+      return c.json({ success: true, transfer });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal konfirmasi penerimaan mutasi di database' }, 500);
+    }
+  }
+
   const transfer = TRANSFERS.find((t) => t.id === id);
   if (!transfer) return c.json({ error: 'Transfer not found' }, 404);
   if (!canAccessOutlet(user, transfer.toOutletId)) {
@@ -998,35 +1213,42 @@ const maskCustomerName = (name: string): string => {
 };
 
 // Public customer order lookup by phone — omits PII (deliveryAddress, customerPhone, notes)
-app.get('/online-orders/customer-lookup', (c) => {
+app.get('/online-orders/customer-lookup', async (c) => {
   const phone = c.req.query('phone')?.trim() || '';
   const queryNorm = normalizePhone(phone);
   if (queryNorm.length < 6) {
     return c.json({ success: false, error: 'Masukkan minimal 6 digit nomor WhatsApp/telepon' }, 400);
   }
 
-  const results = ONLINE_ORDERS.filter((o) => {
-    const orderNorm = normalizePhone(o.customerPhone || '');
-    return orderNorm.length >= 6 && (orderNorm.includes(queryNorm) || queryNorm.includes(orderNorm));
-  }).map((o) => ({
-    id: o.id,
-    outletId: o.outletId,
-    customerName: maskCustomerName(o.customerName || 'Pelanggan'),
-    customerPhone: '',
-    fulfillmentType: o.fulfillmentType,
-    deliveryAddress: null,
-    status: o.status,
-    subtotal: o.subtotal,
-    deliveryFee: o.deliveryFee,
-    totalAmount: o.totalAmount,
-    items: o.items,
-    createdAt: o.createdAt,
-  }));
+  const source = useDb() ? await DbService.getOnlineOrders('ALL').catch(() => null) : ONLINE_ORDERS;
+  if (!source) {
+    return c.json({ success: false, error: 'Gagal memuat riwayat pesanan dari database' }, 500);
+  }
+
+  const results = source
+    .filter((o) => {
+      const orderNorm = normalizePhone(o.customerPhone || '');
+      return orderNorm.length >= 6 && (orderNorm.includes(queryNorm) || queryNorm.includes(orderNorm));
+    })
+    .map((o) => ({
+      id: o.id,
+      outletId: o.outletId,
+      customerName: maskCustomerName(o.customerName || 'Pelanggan'),
+      customerPhone: '',
+      fulfillmentType: o.fulfillmentType,
+      deliveryAddress: null,
+      status: o.status,
+      subtotal: o.subtotal,
+      deliveryFee: o.deliveryFee,
+      totalAmount: o.totalAmount,
+      items: o.items,
+      createdAt: o.createdAt,
+    }));
 
   return c.json(results);
 });
 
-app.get('/online-orders', requireAuth, (c) => {
+app.get('/online-orders', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   const status = c.req.query('status');
@@ -1036,11 +1258,18 @@ app.get('/online-orders', requireAuth, (c) => {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke pesanan outlet ini' }, 403);
   }
 
-  let results = [...ONLINE_ORDERS];
-  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
-    results = results.filter((o) => o.outletId === user.outletId);
-  } else if (outletId && outletId !== 'ALL') {
-    results = results.filter((o) => o.outletId === outletId);
+  const effectiveOutlet =
+    user.role !== 'OWNER' && user.outletId !== 'ALL' ? user.outletId : outletId || 'ALL';
+
+  let results = useDb()
+    ? await DbService.getOnlineOrders(effectiveOutlet).catch(() => null)
+    : [...ONLINE_ORDERS];
+  if (!results) {
+    return c.json({ success: false, error: 'Gagal memuat pesanan online dari database' }, 500);
+  }
+
+  if (!useDb() && effectiveOutlet !== 'ALL') {
+    results = results.filter((o) => o.outletId === effectiveOutlet);
   }
   if (status && status !== 'ALL') {
     results = results.filter((o) => o.status === status);
@@ -1055,18 +1284,26 @@ app.get('/online-orders', requireAuth, (c) => {
   return c.json(results);
 });
 
-app.get('/online-orders/pending-count', requireAuth, (c) => {
+app.get('/online-orders/pending-count', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke outlet ini' }, 403);
   }
 
-  let pending = ONLINE_ORDERS.filter((o) => o.status === 'PENDING');
-  if (user.role !== 'OWNER' && user.outletId !== 'ALL') {
-    pending = pending.filter((o) => o.outletId === user.outletId);
-  } else if (outletId && outletId !== 'ALL') {
-    pending = pending.filter((o) => o.outletId === outletId);
+  const effectiveOutlet =
+    user.role !== 'OWNER' && user.outletId !== 'ALL' ? user.outletId : outletId || 'ALL';
+
+  const source = useDb()
+    ? await DbService.getOnlineOrders(effectiveOutlet).catch(() => null)
+    : ONLINE_ORDERS;
+  if (!source) {
+    return c.json({ success: false, error: 'Gagal memuat jumlah pesanan pending' }, 500);
+  }
+
+  let pending = source.filter((o) => o.status === 'PENDING');
+  if (!useDb() && effectiveOutlet !== 'ALL') {
+    pending = pending.filter((o) => o.outletId === effectiveOutlet);
   }
   const latest = pending[0]
     ? {
@@ -1085,20 +1322,30 @@ app.get('/online-orders/pending-count', requireAuth, (c) => {
   });
 });
 
-app.get('/online-orders/:id/reorder', (c) => {
+app.get('/online-orders/:id/reorder', async (c) => {
   const id = c.req.param('id');
-  const order = ONLINE_ORDERS.find((o) => o.id === id);
+  const order = useDb()
+    ? await DbService.getOnlineOrderById(id).catch(() => null)
+    : ONLINE_ORDERS.find((o) => o.id === id);
   if (!order) {
     return c.json({ success: false, error: 'Pesanan tidak ditemukan' }, 404);
   }
 
+  const dbProducts = useDb() ? await DbService.getProductsWithInventory().catch(() => null) : null;
   const targetOutlet = OUTLETS.find((o) => o.id === order.outletId) || OUTLETS[0];
   const warnings: string[] = [];
 
   const validatedItems = (order.items || []).map((item: any) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
+    const dbProd = dbProducts?.find((p) => p.id === item.productId);
+    const prod = dbProd || PRODUCTS.find((p) => p.id === item.productId);
     const inv = INVENTORY[item.productId];
-    const availableQty = order.outletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+    const availableQty = dbProd
+      ? order.outletId === 'toko-1'
+        ? dbProd.t1Stock
+        : dbProd.t2Stock
+      : order.outletId === 'toko-1'
+        ? (inv?.t1Stock ?? 0)
+        : (inv?.t2Stock ?? 0);
     const currentUnitPrice = prod?.sellingPrice ?? item.unitPrice ?? 0;
     const priceChanged = currentUnitPrice !== item.unitPrice;
     const outOfStock = availableQty <= 0;
@@ -1233,8 +1480,43 @@ app.post('/online-orders', async (c) => {
   const deliveryFee = fulfillmentType === 'DELIVERY' ? (subtotalAmount < 50000 ? 5000 : 0) : 0;
   const totalAmount = subtotalAmount + deliveryFee;
 
+  const idempotencyKey =
+    c.req.header('idempotency-key')?.trim() ||
+    (typeof rawBody?.idempotencyKey === 'string' ? rawBody.idempotencyKey.trim() : '');
+
+  if (idempotencyKey && !useDb()) {
+    const cached = IN_MEMORY_IDEMPOTENCY.get(`online:${idempotencyKey}`);
+    if (cached) {
+      return c.json(cached.response, cached.statusCode as any);
+    }
+  }
+
+  if (useDb()) {
+    try {
+      const result = await DbService.executeCreateOnlineOrder({
+        id: generateId('ONL'),
+        outletId,
+        outletName: targetOutlet.name,
+        customerName: body.customerName || 'Pelanggan Online',
+        customerPhone: body.customerPhone || '-',
+        fulfillmentType,
+        deliveryAddress: body.deliveryAddress || null,
+        subtotal: subtotalAmount,
+        deliveryFee,
+        totalAmount,
+        notes: body.notes || '',
+        idempotencyKey: idempotencyKey ? `online:${idempotencyKey}` : undefined,
+        items: processedItems,
+      });
+      return c.json(result.response, result.statusCode as any);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal menyimpan pesanan online ke database' }, 500);
+    }
+  }
+
   const newOrder = {
-    id: `ONL-${Date.now().toString().slice(-6)}`,
+    id: generateId('ONL'),
     outletId,
     customerName: body.customerName || 'Pelanggan Online',
     customerPhone: body.customerPhone || '-',
@@ -1252,31 +1534,37 @@ app.post('/online-orders', async (c) => {
 
   ONLINE_ORDERS.unshift(newOrder);
 
-  // Persist to Neon DB asynchronously
-  DbService.recordOnlineOrder({
-    id: newOrder.id,
-    outletId: newOrder.outletId,
-    customerName: newOrder.customerName,
-    customerPhone: newOrder.customerPhone,
-    fulfillmentType: newOrder.fulfillmentType,
-    deliveryAddress: newOrder.deliveryAddress || undefined,
-    totalAmount: newOrder.totalAmount,
-    notes: newOrder.notes,
-    items: newOrder.items,
-  }).catch((err) => console.error('DB async online order record error:', err));
+  const responsePayload = { success: true, order: newOrder };
+  if (idempotencyKey) {
+    IN_MEMORY_IDEMPOTENCY.set(`online:${idempotencyKey}`, { statusCode: 200, response: responsePayload });
+  }
 
-  return c.json({ success: true, order: newOrder });
+  return c.json(responsePayload);
 });
 
 app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHIER', 'WAREHOUSE', 'BRANCH_STAFF'), async (c) => {
   const user = c.get('user') as SessionUser;
-  const id = c.req.param('id');
+  const id = c.req.param('id') || '';
   const rawBody = await c.req.json().catch(() => null);
   const parsed = onlineOrderStatusSchema.safeParse(rawBody);
   if (!parsed.success) {
     return c.json({ success: false, error: 'Status pesanan tidak valid' }, 400);
   }
   const newStatus = parsed.data.status;
+
+  if (useDb()) {
+    try {
+      const updated = await DbService.executeUpdateOnlineOrderStatus({
+        id,
+        newStatus,
+        allowedOutletId: user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId,
+      });
+      return c.json({ success: true, order: updated });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memperbarui status pesanan online di database' }, 500);
+    }
+  }
 
   const order = ONLINE_ORDERS.find((o) => o.id === id);
   if (!order) {
@@ -1324,32 +1612,61 @@ app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHI
 });
 
 // 7. Analytics & Performance Dashboard
-app.get('/analytics/dashboard', requireAuth, (c) => {
+app.get('/analytics/dashboard', requireAuth, async (c) => {
+  let dbProds: Awaited<ReturnType<typeof DbService.getProductsWithInventory>> = null;
+  let ordersSource = ORDERS;
+  let onlineSource = ONLINE_ORDERS;
+  let transfersSource = TRANSFERS;
+
+  if (useDb()) {
+    try {
+      const [pRows, oRows, onlRows, trRows] = await Promise.all([
+        DbService.getProductsWithInventory(),
+        DbService.getOrders('ALL'),
+        DbService.getOnlineOrders('ALL'),
+        DbService.getTransfers(),
+      ]);
+      if (!pRows) return c.json({ success: false, error: 'Gagal memuat analitik dari database' }, 500);
+      dbProds = pRows;
+      ordersSource = oRows;
+      onlineSource = onlRows;
+      transfersSource = trRows;
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat analitik dari database' }, 500);
+    }
+  }
+
   // Base Inventory Calculations
-  const totalToko1Stock = Object.values(INVENTORY).reduce((acc, curr) => acc + curr.t1Stock, 0);
-  const totalToko2Stock = Object.values(INVENTORY).reduce((acc, curr) => acc + curr.t2Stock, 0);
-  const lowStockToko2Count = Object.values(INVENTORY).filter((curr) => curr.t2Stock <= curr.minAlert).length;
-  const lowStockToko1Count = Object.values(INVENTORY).filter((curr) => curr.t1Stock <= curr.minAlert).length;
+  const totalToko1Stock = dbProds
+    ? dbProds.reduce((acc, p) => acc + p.t1Stock, 0)
+    : Object.values(INVENTORY).reduce((acc, curr) => acc + curr.t1Stock, 0);
+  const totalToko2Stock = dbProds
+    ? dbProds.reduce((acc, p) => acc + p.t2Stock, 0)
+    : Object.values(INVENTORY).reduce((acc, curr) => acc + curr.t2Stock, 0);
+  const lowStockToko2Count = dbProds
+    ? dbProds.filter((p) => p.t2Stock <= p.minAlert).length
+    : Object.values(INVENTORY).filter((curr) => curr.t2Stock <= curr.minAlert).length;
+  const lowStockToko1Count = dbProds
+    ? dbProds.filter((p) => p.t1Stock <= p.minAlert).length
+    : Object.values(INVENTORY).filter((curr) => curr.t1Stock <= curr.minAlert).length;
 
   // Stock Valuation Calculation (Based on Cost & Selling Price)
-  const toko1Valuation = PRODUCTS.reduce((acc, p) => {
-    const inv = INVENTORY[p.id]?.t1Stock || 0;
-    return acc + inv * p.costPrice;
-  }, 0);
+  const toko1Valuation = dbProds
+    ? dbProds.reduce((acc, p) => acc + p.t1Stock * p.costPrice, 0)
+    : PRODUCTS.reduce((acc, p) => acc + (INVENTORY[p.id]?.t1Stock || 0) * p.costPrice, 0);
 
-  const toko2Valuation = PRODUCTS.reduce((acc, p) => {
-    const inv = INVENTORY[p.id]?.t2Stock || 0;
-    return acc + inv * p.costPrice;
-  }, 0);
+  const toko2Valuation = dbProds
+    ? dbProds.reduce((acc, p) => acc + p.t2Stock * p.costPrice, 0)
+    : PRODUCTS.reduce((acc, p) => acc + (INVENTORY[p.id]?.t2Stock || 0) * p.costPrice, 0);
 
   // Transfer Metrics
-  const pendingTransfersCount = TRANSFERS.filter((t) => t.status === 'REQUESTED').length;
-  const inTransitTransfersCount = TRANSFERS.filter((t) => t.status === 'DISPATCHED').length;
-  const pendingOnlineOrdersCount = ONLINE_ORDERS.filter((o) => o.status === 'PENDING').length;
+  const pendingTransfersCount = transfersSource.filter((t) => t.status === 'REQUESTED').length;
+  const inTransitTransfersCount = transfersSource.filter((t) => t.status === 'DISPATCHED').length;
+  const pendingOnlineOrdersCount = onlineSource.filter((o) => o.status === 'PENDING').length;
 
   // Segmented Orders & Revenues (exclude VOIDED POS orders, match reportsHelper realized online revenue)
-  const activePosOrders = ORDERS.filter((o) => o.status !== 'VOIDED');
-  const activeOnlineOrders = ONLINE_ORDERS.filter(
+  const activePosOrders = ordersSource.filter((o) => o.status !== 'VOIDED');
+  const activeOnlineOrders = onlineSource.filter(
     (o) => o.status === 'COMPLETED' || o.status === 'READY' || o.status === 'PROCESSING'
   );
   const toko1PosOrders = activePosOrders.filter((o) => o.outletId === 'toko-1');
@@ -1368,14 +1685,14 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
   const posRevenue = activePosOrders.reduce((acc, o) => acc + o.totalAmount, 0);
   const onlineRevenue = activeOnlineOrders.reduce((acc, o) => acc + o.totalAmount, 0);
   const todayRevenue = posRevenue + onlineRevenue;
-  const salesTrend = buildSalesTrend7Days(ORDERS, ONLINE_ORDERS, 'ALL');
+  const salesTrend = buildSalesTrend7Days(ordersSource, onlineSource, 'ALL');
 
   // Cache-Control for High Speed & Cold Start Mitigation
   c.header('Cache-Control', 's-maxage=5, stale-while-revalidate=30');
 
   return c.json({
     kpis: {
-      totalProducts: PRODUCTS.length,
+      totalProducts: dbProds ? dbProds.length : PRODUCTS.length,
       totalToko1Stock,
       totalToko2Stock,
       lowStockToko2Count,
@@ -1383,9 +1700,9 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
       pendingTransfersCount,
       inTransitTransfersCount,
       pendingOnlineOrdersCount,
-      totalOrdersToday: ORDERS.length + ONLINE_ORDERS.length,
-      posOrdersToday: ORDERS.length,
-      onlineOrdersToday: ONLINE_ORDERS.length,
+      totalOrdersToday: ordersSource.length + onlineSource.length,
+      posOrdersToday: ordersSource.length,
+      onlineOrdersToday: onlineSource.length,
       posRevenue,
       onlineRevenue,
       todayRevenue,
@@ -1398,8 +1715,8 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
         onlineRevenue: toko1OnlineRevenue,
         totalRevenue: toko1TotalRevenue,
         ordersCount: toko1PosOrders.length + toko1OnlineOrders.length,
-        pendingDispatchToToko2: TRANSFERS.filter((t) => t.fromOutletId === 'toko-1' && t.status === 'REQUESTED').length,
-        inboundReturns: TRANSFERS.filter((t) => t.toOutletId === 'toko-1' && t.status === 'DISPATCHED').length,
+        pendingDispatchToToko2: transfersSource.filter((t) => t.fromOutletId === 'toko-1' && t.status === 'REQUESTED').length,
+        inboundReturns: transfersSource.filter((t) => t.toOutletId === 'toko-1' && t.status === 'DISPATCHED').length,
       },
       toko2: {
         name: 'Toko 2 (Cabang Satelit)',
@@ -1410,37 +1727,57 @@ app.get('/analytics/dashboard', requireAuth, (c) => {
         totalRevenue: toko2TotalRevenue,
         ordersCount: toko2PosOrders.length + toko2OnlineOrders.length,
         criticalStockCount: lowStockToko2Count,
-        inTransitFromPusat: TRANSFERS.filter((t) => t.toOutletId === 'toko-2' && t.status === 'DISPATCHED').length,
-        pendingRestockRequests: TRANSFERS.filter((t) => t.toOutletId === 'toko-2' && t.status === 'REQUESTED').length,
+        inTransitFromPusat: transfersSource.filter((t) => t.toOutletId === 'toko-2' && t.status === 'DISPATCHED').length,
+        pendingRestockRequests: transfersSource.filter((t) => t.toOutletId === 'toko-2' && t.status === 'REQUESTED').length,
       },
     },
     salesTrend,
-    recentOrders: ORDERS.slice(0, 5),
-    recentOnlineOrders: ONLINE_ORDERS.slice(0, 5),
+    recentOrders: ordersSource.slice(0, 5),
+    recentOnlineOrders: onlineSource.slice(0, 5),
     toko1RecentOrders: toko1PosOrders.slice(0, 5),
     toko2RecentOrders: toko2PosOrders.slice(0, 5),
   });
 });
 
-// 8. Financial Report & Profit/Loss Analysis
-app.get('/reports/financial', requireAuth, (c) => {
+// 8. Financial Report & Profit/Loss Analysis (Single source of truth)
+async function buildReportFromSource(outletId: string) {
+  if (useDb()) {
+    const [oRows, onlRows, pRows] = await Promise.all([
+      DbService.getOrders('ALL'),
+      DbService.getOnlineOrders('ALL'),
+      DbService.getProductsWithInventory(),
+    ]);
+    return buildFinancialReport(oRows, onlRows, pRows || PRODUCTS, outletId);
+  }
+  return buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId);
+}
+
+app.get('/reports/financial', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const requestedOutlet = c.req.query('outletId');
   const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
   if (!canAccessOutlet(user, outletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
   }
-  return c.json(buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId));
+  try {
+    return c.json(await buildReportFromSource(outletId));
+  } catch {
+    return c.json({ success: false, error: 'Gagal memuat laporan keuangan dari database' }, 500);
+  }
 });
 
-app.get('/analytics/financial-report', requireAuth, (c) => {
+app.get('/analytics/financial-report', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const requestedOutlet = c.req.query('outletId');
   const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
   if (!canAccessOutlet(user, outletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
   }
-  return c.json(buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId));
+  try {
+    return c.json(await buildReportFromSource(outletId));
+  } catch {
+    return c.json({ success: false, error: 'Gagal memuat laporan keuangan dari database' }, 500);
+  }
 });
 
 // Helper testing state accessors
@@ -1450,6 +1787,12 @@ export const _testing = {
   getOrders: () => ORDERS,
   getOnlineOrders: () => ONLINE_ORDERS,
   getTransfers: () => TRANSFERS,
+  setUseDb: (use: boolean) => {
+    forceInMemoryForTest = !use;
+  },
+  clearIdempotency: () => {
+    IN_MEMORY_IDEMPOTENCY.clear();
+  },
   setStock: (productId: string, t1: number, t2: number) => {
     if (INVENTORY[productId]) {
       INVENTORY[productId].t1Stock = t1;

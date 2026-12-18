@@ -228,3 +228,12 @@ export const stockOpnameLogs = pgTable('stock_opname_logs', {
   adjustedBy: text('adjusted_by').notNull().default('Petugas Toko'),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
+
+// 9. IDEMPOTENCY KEYS (FASE 2 B3 — SAFE RETRY FOR CHECKOUT & ONLINE ORDERS)
+export const idempotencyKeys = pgTable('idempotency_keys', {
+  key: text('key').primaryKey(),
+  endpoint: text('endpoint').notNull(),
+  responseJson: text('response_json').notNull(),
+  statusCode: integer('status_code').notNull().default(200),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});

@@ -258,11 +258,19 @@ function PosPage() {
     }
 
     // Cash Payment Flow
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
     try {
       const res = await fetch('/api/pos/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
+          idempotencyKey,
           outletId: activeOutlet,
           items: cart,
           paymentMethod: 'CASH',

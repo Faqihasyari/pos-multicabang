@@ -23,7 +23,23 @@ describe.skipIf(!process.env.DATABASE_URL)('Neon PostgreSQL Database Suite', () 
   }, 15000);
 
   it('should atomically record a POS order and deduct stock in Neon DB', async () => {
-    const orderId = `TRX-TEST-${Date.now().toString().slice(-4)}`;
+    const before = await DbService.getProductsWithInventory();
+    const p2 = before?.find((p) => p.id === 'p-2');
+    if ((p2?.t2Stock ?? 0) < 1) {
+      await DbService.executeStockOpname({
+        id: `OPN-TEST-${crypto.randomUUID()}`,
+        outletId: 'toko-2',
+        outletName: 'Toko 2 (Cabang Satelit)',
+        productId: 'p-2',
+        productName: 'Minyak Goreng Sawit 2L',
+        sku: 'BRG-002',
+        actualStock: 5,
+        reason: 'Setup stok minimum untuk db.test.ts',
+        adjustedBy: 'Test Runner',
+      });
+    }
+
+    const orderId = `TRX-TEST-${crypto.randomUUID()}`;
     const success = await DbService.recordOrder({
       id: orderId,
       outletId: 'toko-2',

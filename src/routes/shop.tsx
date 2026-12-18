@@ -260,12 +260,20 @@ export function PublicShopPage() {
 
     setIsSubmitting(true);
     const primaryOutlet = cart[0]?.outletId || 'toko-1';
+    const idempotencyKey =
+      typeof crypto !== 'undefined' && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
 
     try {
       const res = await fetch('/api/online-orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
+          idempotencyKey,
           outletId: primaryOutlet,
           customerName: customerName.trim(),
           customerPhone: customerPhone.trim(),
