@@ -480,10 +480,11 @@ export function PublicShopPage() {
             ) : (
               <Link
                 to="/login"
-                className="px-3.5 py-1.5 rounded-xl bg-gray-900 dark:bg-neutral-50 text-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 transition-opacity shadow-2xs flex items-center gap-1.5"
+                className="px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-gray-900 dark:bg-neutral-50 text-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 transition-opacity shadow-2xs flex items-center gap-1.5"
               >
                 <Lock className="size-3.5" />
-                <span>Portal Kasir &amp; Staf</span>
+                <span className="hidden sm:inline">Portal Kasir &amp; Staf</span>
+                <span className="sm:hidden">Masuk</span>
               </Link>
             )}
           </div>
