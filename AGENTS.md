@@ -5,8 +5,11 @@ di repo ini. Baca file ini sebelum mengubah kode.
 
 ## Proyek
 Sistem POS kasir, inventaris multi-outlet (Toko 1 Pusat & Gudang, Toko 2 Cabang),
-dan etalase penjualan online (`/shop`). Referensi produk: `PRD.md`, `SPEC.md`,
-`DESIGN.md`, `docs/ARSITEKTUR_FLOW_DAN_E2E_TEST.md`.
+dan etalase penjualan online (`/shop`). Referensi produk utama: Laporan Perancangan Sistem POS Multi-Cabang
+(FR-01..FR-26, BR-01..BR-12, NFR-01..NFR-10) dan Proposal Capstone TI23B,
+ditambah `PRD.md`, `SPEC.md`, `DESIGN.md`. Keputusan Rizqi 2026-12-18:
+alur dibuat align dengan laporan, KECUALI tech stack tetap
+Bun + Hono + React + PostgreSQL (bukan Laravel/MySQL/Blade di laporan).
 
 - Frontend: Vite + React 19 + TanStack Router + Tailwind CSS v4, deploy Vercel
   (`https://pos.fizaa.me`).
@@ -27,11 +30,13 @@ dan etalase penjualan online (`/shop`). Referensi produk: `PRD.md`, `SPEC.md`,
    (`.env` sudah di-gitignore; contoh placeholder di `.env.example`).
    Kunci payment sandbox pun hanya di env, tidak di kode/chat/repo.
 2. **Harga dan stok ditentukan server.** Jangan percaya harga, total, atau
-   qty dari client. Qty harus bilangan bulat positif; produk tidak dikenal
+   qty dari client. Qty produk pcs bilangan bulat positif, produk curah desimal positif
+   (mis. 0,25 kg) dengan konversi karungan ke satuan dasar; produk tidak dikenal
    ditolak, bukan diberi harga dari client.
 3. **Otorisasi di server.** Pembatasan role/outlet tidak cukup di UI;
    endpoint non-publik wajib memeriksa autentikasi + role + outlet di backend.
-   Route publik hanya: health, daftar outlet, katalog, buat pesanan online.
+   Route publik hanya: health, daftar outlet, katalog; checkout online
+   wajib login pelanggan sesuai laporan.
 4. **Mutasi stok harus atomik dan persisten.** Checkout, void, mutasi,
    opname, dan perubahan status pesanan online tidak boleh hanya mengubah
    state in-memory; kegagalan database harus menggagalkan request.
