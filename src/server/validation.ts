@@ -97,3 +97,48 @@ export const transferRequestSchema = z.union([
     })
     .passthrough(),
 ]);
+
+export const userRoleSchema = z.enum(['OWNER', 'WAREHOUSE', 'CASHIER', 'BRANCH_STAFF', 'CUSTOMER']);
+
+export const adminCreateUserSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 karakter'),
+  email: z.string().trim().email('Format email tidak valid'),
+  password: z.string().min(6, 'Password minimal 6 karakter'),
+  role: userRoleSchema,
+  outletId: z.string().trim().nullable().optional(),
+  phone: z.string().trim().nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const adminUpdateUserSchema = z.object({
+  name: z.string().trim().min(2, 'Nama minimal 2 karakter').optional(),
+  password: z.string().min(6, 'Password minimal 6 karakter').optional(),
+  role: userRoleSchema.optional(),
+  outletId: z.string().trim().nullable().optional(),
+  phone: z.string().trim().nullable().optional(),
+  isActive: z.boolean().optional(),
+});
+
+export const adminOutletSchema = z.object({
+  name: z.string().trim().min(2, 'Nama gerai wajib diisi').optional(),
+  address: z.string().trim().min(5, 'Alamat gerai wajib diisi').optional(),
+  phone: z.string().trim().nullable().optional(),
+  officialWhatsapp: z.string().trim().nullable().optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  maxDeliveryRadiusKm: z.number().positive('Radius maksimal harus positif').max(50).optional(),
+  isPusat: z.boolean().optional(),
+});
+
+export const adminCreateOutletSchema = z.object({
+  id: z.string().trim().min(2, 'ID gerai wajib diisi').regex(/^[a-z0-9-]+$/, 'ID hanya huruf kecil, angka, dan tanda hubung'),
+  name: z.string().trim().min(2, 'Nama gerai wajib diisi'),
+  code: z.string().trim().min(2, 'Kode gerai wajib diisi').optional(),
+  address: z.string().trim().min(5, 'Alamat gerai wajib diisi'),
+  phone: z.string().trim().nullable().optional(),
+  officialWhatsapp: z.string().trim().min(8, 'Nomor WhatsApp resmi wajib diisi'),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  maxDeliveryRadiusKm: z.number().positive().max(50).optional(),
+  isPusat: z.boolean().optional(),
+});

@@ -1,7 +1,31 @@
 // Initial Seed Data for POS & Multi-Outlet Inventory API
 export const INITIAL_OUTLETS = [
-  { id: 'toko-1', name: 'Toko 1 (Pusat & Gudang)', code: 'T1-PUSAT', type: 'STORE_WAREHOUSE', address: 'Jl. Pemuda No. 12, Cirebon' },
-  { id: 'toko-2', name: 'Toko 2 (Cabang Satelit)', code: 'T2-CABANG', type: 'STORE_BRANCH', address: 'Jl. Kesambi No. 45, Cirebon' },
+  {
+    id: 'toko-1',
+    name: 'Toko 1 (Pusat & Gudang)',
+    code: 'T1-PUSAT',
+    type: 'STORE_WAREHOUSE',
+    address: 'Jl. Pemuda No. 12, Cirebon',
+    phone: '0231-201100',
+    officialWhatsapp: '6281122334401',
+    latitude: -6.7165,
+    longitude: 108.5544,
+    maxDeliveryRadiusKm: 5,
+    isPusat: true,
+  },
+  {
+    id: 'toko-2',
+    name: 'Toko 2 (Cabang Satelit)',
+    code: 'T2-CABANG',
+    type: 'STORE_BRANCH',
+    address: 'Jl. Kesambi No. 45, Cirebon',
+    phone: '0231-202200',
+    officialWhatsapp: '6281122334402',
+    latitude: -6.7279,
+    longitude: 108.5518,
+    maxDeliveryRadiusKm: 5,
+    isPusat: false,
+  },
 ];
 
 export const INITIAL_PRODUCTS = [

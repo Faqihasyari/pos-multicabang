@@ -1,6 +1,6 @@
 import { scryptSync, timingSafeEqual } from 'node:crypto';
 import { db, queryClient } from './client.js';
-import { outlets, products, inventory, users } from './schema.js';
+import { outlets, products, inventory, users, idempotencyKeys } from './schema.js';
 import { roles, categories, productUnits } from './schemaExpanded.js';
 
 const PASSWORD_SALT = 'pos-multicabang-umc-2026';
@@ -104,6 +104,18 @@ export const SEED_USERS = [
     avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&h=100&fit=crop&crop=faces',
     isActive: true,
   },
+  {
+    id: 'usr-pelanggan-1',
+    name: 'Nadia Kartika',
+    email: 'pelanggan@pos.id',
+    passwordHash: hashPassword('password123'),
+    role: 'CUSTOMER' as const,
+    roleLabel: 'Pelanggan Online',
+    outletId: null,
+    outletName: 'Etalase Online',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces',
+    isActive: true,
+  },
 ];
 
 export async function seedDatabase() {
@@ -172,8 +184,39 @@ export async function seedDatabase() {
     ])
     .onConflictDoNothing();
 
-  // 2. Seed Users (5 Proposal RBAC Actors with hashed passwords)
-  await db.insert(users).values(SEED_USERS).onConflictDoNothing();
+  // 2. Seed Users (5 Proposal RBAC Actors with hashed passwords; skip CUSTOMER row until 0002 enum is applied)
+  let supportsCustomerEnum = false;
+  if (queryClient) {
+    const enumRows = await queryClient`
+      SELECT 1 FROM pg_enum e
+      JOIN pg_type t ON e.enumtypid = t.oid
+      WHERE t.typname = 'user_role' AND e.enumlabel = 'CUSTOMER'
+      LIMIT 1
+    `;
+    supportsCustomerEnum = enumRows.length > 0;
+  }
+  const usersToSeed = supportsCustomerEnum
+    ? SEED_USERS
+    : SEED_USERS.filter((u) => u.role !== 'CUSTOMER');
+  await db.insert(users).values(usersToSeed as any).onConflictDoNothing();
+
+  if (!supportsCustomerEnum) {
+    const customerSeed = SEED_USERS.find((u) => u.role === 'CUSTOMER');
+    if (customerSeed) {
+      await db
+        .insert(idempotencyKeys)
+        .values({
+          key: `admin-user-ext:${customerSeed.email.toLowerCase()}`,
+          endpoint: '/api/admin/users',
+          responseJson: JSON.stringify({
+            ...customerSeed,
+            createdAt: new Date().toISOString(),
+          }),
+          statusCode: 200,
+        })
+        .onConflictDoNothing();
+    }
+  }
 
   // 3. Seed Master Products (Idempotent)
   await db

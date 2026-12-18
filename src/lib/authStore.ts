@@ -1,6 +1,6 @@
 import { outletStore, OutletId } from './outletStore';
 
-export type UserRole = 'OWNER' | 'MANAGER' | 'CASHIER' | 'WAREHOUSE' | 'BRANCH_STAFF';
+export type UserRole = 'OWNER' | 'MANAGER' | 'CASHIER' | 'WAREHOUSE' | 'BRANCH_STAFF' | 'CUSTOMER';
 
 export interface UserProfile {
   id: string;
@@ -104,6 +104,21 @@ export const DEMO_ACCOUNTS: DemoAccount[] = ENABLE_DEMO_LOGIN
       outletId: 'toko-2',
       outletName: 'Toko 2 (Cabang Satelit)',
       avatar: 'https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=100&h=100&fit=crop&crop=faces',
+    },
+  },
+  {
+    label: 'Pelanggan Online (Shop)',
+    email: 'pelanggan@pos.id',
+    password: 'password123',
+    user: {
+      id: 'usr-pelanggan-1',
+      name: 'Nadia Kartika',
+      email: 'pelanggan@pos.id',
+      role: 'CUSTOMER',
+      roleLabel: 'Pelanggan Online',
+      outletId: 'ALL',
+      outletName: 'Etalase Online',
+      avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=faces',
     },
   },
 ]
@@ -225,7 +240,7 @@ class AuthStore {
     return this.currentUser !== null;
   }
 
-  public async login(email: string, password: string): Promise<{ success: boolean; error?: string }> {
+  public async login(email: string, password: string): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -241,13 +256,13 @@ class AuthStore {
       this.sessionChecked = true;
       this.sessionListeners.forEach((fn) => fn(true));
       this.broadcastSync('LOGIN', data.user);
-      return { success: true };
+      return { success: true, user: data.user };
     } catch {
       return { success: false, error: 'Gagal terhubung ke server autentikasi.' };
     }
   }
 
-  public async loginWithDemo(account: DemoAccount): Promise<{ success: boolean; error?: string }> {
+  public async loginWithDemo(account: DemoAccount): Promise<{ success: boolean; user?: UserProfile; error?: string }> {
     if (!ENABLE_DEMO_LOGIN) {
       return { success: false, error: 'Login demo dinonaktifkan di lingkungan produksi.' };
     }

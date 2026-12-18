@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { db } from './client.js';
+import { db, queryClient } from './client.js';
 import {
   outlets,
   products,
@@ -14,7 +14,7 @@ import {
   users,
   idempotencyKeys,
 } from './schema.js';
-import { sql, eq, and, gte, desc, ne } from 'drizzle-orm';
+import { sql, eq, and, gte, desc, ne, like } from 'drizzle-orm';
 
 export class DomainError extends Error {
   public readonly statusCode: number;
@@ -43,23 +43,388 @@ export class DbService {
   static async getUserByEmail(email: string) {
     try {
       if (!process.env.DATABASE_URL) return null;
+      const normEmail = email.trim().toLowerCase();
       const rows = await db
         .select()
         .from(users)
-        .where(eq(users.email, email.trim().toLowerCase()))
+        .where(eq(users.email, normEmail))
         .limit(1);
-      return rows[0] || null;
+      const ext = await DbService.getKeyValue<{ isActive?: boolean; phone?: string | null; role?: string; roleLabel?: string; outletId?: string | null; outletName?: string; passwordHash?: string; name?: string; id?: string; avatar?: string }>(`admin-user-ext:${normEmail}`);
+      if (rows[0]) {
+        return {
+          ...rows[0],
+          isActive: ext?.payload?.isActive ?? true,
+          phone: ext?.payload?.phone ?? null,
+        };
+      }
+      if (ext?.payload?.passwordHash) {
+        return ext.payload;
+      }
+      return null;
     } catch {
       return null;
     }
   }
 
+  static async hasCustomerEnum(): Promise<boolean> {
+    try {
+      if (!queryClient) return false;
+      const res = await queryClient`
+        SELECT 1 FROM pg_enum e
+        JOIN pg_type t ON e.enumtypid = t.oid
+        WHERE t.typname = 'user_role' AND e.enumlabel = 'CUSTOMER'
+        LIMIT 1
+      `;
+      return res.length > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  static async getAdminUsers() {
+    const dbUsers = await db.select().from(users);
+    const extRows = await db
+      .select()
+      .from(idempotencyKeys)
+      .where(like(idempotencyKeys.key, 'admin-user-ext:%'));
+    const extMap = new Map<string, any>();
+    for (const row of extRows) {
+      extMap.set(row.key.replace('admin-user-ext:', ''), JSON.parse(row.responseJson));
+    }
+
+    const combined = dbUsers.map((u) => {
+      const ext = extMap.get(u.email.toLowerCase());
+      extMap.delete(u.email.toLowerCase());
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        roleLabel: u.roleLabel,
+        outletId: u.outletId,
+        outletName: u.outletName,
+        avatar: u.avatar || '',
+        phone: ext?.phone ?? null,
+        isActive: ext?.isActive ?? true,
+        createdAt: u.createdAt.toISOString(),
+      };
+    });
+
+    for (const [, ext] of extMap) {
+      if (ext?.id && ext?.email) {
+        combined.push({
+          id: ext.id,
+          name: ext.name,
+          email: ext.email,
+          role: ext.role,
+          roleLabel: ext.roleLabel,
+          outletId: ext.outletId ?? null,
+          outletName: ext.outletName || 'Etalase Online',
+          avatar: ext.avatar || '',
+          phone: ext.phone ?? null,
+          isActive: ext.isActive ?? true,
+          createdAt: ext.createdAt || new Date().toISOString(),
+        });
+      }
+    }
+    return combined;
+  }
+
+  static async createAdminUser(userData: {
+    id: string;
+    name: string;
+    email: string;
+    passwordHash: string;
+    role: 'OWNER' | 'WAREHOUSE' | 'CASHIER' | 'BRANCH_STAFF' | 'CUSTOMER';
+    roleLabel: string;
+    outletId: string | null;
+    outletName: string;
+    phone?: string | null;
+    isActive: boolean;
+  }) {
+    const normEmail = userData.email.trim().toLowerCase();
+    const existing = await DbService.getUserByEmail(normEmail);
+    if (existing) {
+      throw new DomainError('Email sudah terdaftar pada akun lain', 409);
+    }
+
+    const supportsCustomer = userData.role !== 'CUSTOMER' || (await DbService.hasCustomerEnum());
+    if (supportsCustomer) {
+      const [inserted] = await db
+        .insert(users)
+        .values({
+          id: userData.id,
+          name: userData.name,
+          email: normEmail,
+          passwordHash: userData.passwordHash,
+          role: userData.role as any,
+          roleLabel: userData.roleLabel,
+          outletId: userData.outletId,
+          outletName: userData.outletName,
+          avatar: '',
+        })
+        .returning();
+
+      await DbService.saveKeyValue(`admin-user-ext:${normEmail}`, '/api/admin/users', {
+        phone: userData.phone ?? null,
+        isActive: userData.isActive,
+      });
+
+      return {
+        id: inserted.id,
+        name: inserted.name,
+        email: inserted.email,
+        role: inserted.role,
+        roleLabel: inserted.roleLabel,
+        outletId: inserted.outletId,
+        outletName: inserted.outletName,
+        avatar: inserted.avatar || '',
+        phone: userData.phone ?? null,
+        isActive: userData.isActive,
+        createdAt: inserted.createdAt.toISOString(),
+      };
+    }
+
+    // Before 0002 enum CUSTOMER migration is run on Neon, store CUSTOMER cleanly in metadata table
+    const createdAt = new Date().toISOString();
+    await DbService.saveKeyValue(`admin-user-ext:${normEmail}`, '/api/admin/users', {
+      ...userData,
+      email: normEmail,
+      avatar: '',
+      createdAt,
+    });
+
+    return {
+      id: userData.id,
+      name: userData.name,
+      email: normEmail,
+      role: userData.role,
+      roleLabel: userData.roleLabel,
+      outletId: userData.outletId,
+      outletName: userData.outletName,
+      avatar: '',
+      phone: userData.phone ?? null,
+      isActive: userData.isActive,
+      createdAt,
+    };
+  }
+
+  static async updateAdminUser(
+    id: string,
+    patch: {
+      name?: string;
+      passwordHash?: string;
+      role?: 'OWNER' | 'WAREHOUSE' | 'CASHIER' | 'BRANCH_STAFF' | 'CUSTOMER';
+      roleLabel?: string;
+      outletId?: string | null;
+      outletName?: string;
+      phone?: string | null;
+      isActive?: boolean;
+    }
+  ) {
+    const rows = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    if (rows[0]) {
+      const current = rows[0];
+      const nextRole = patch.role ?? (current.role as any);
+      const canStoreRoleInUsers = nextRole !== 'CUSTOMER' || (await DbService.hasCustomerEnum());
+
+      const updateFields: any = {
+        name: patch.name ?? current.name,
+        roleLabel: patch.roleLabel ?? current.roleLabel,
+        outletId: patch.outletId !== undefined ? patch.outletId : current.outletId,
+        outletName: patch.outletName ?? current.outletName,
+      };
+      if (canStoreRoleInUsers && patch.role) {
+        updateFields.role = patch.role;
+      }
+      if (patch.passwordHash) {
+        updateFields.passwordHash = patch.passwordHash;
+      }
+
+      const [updated] = await db.update(users).set(updateFields).where(eq(users.id, id)).returning();
+      const prevExt = await DbService.getKeyValue<any>(`admin-user-ext:${current.email.toLowerCase()}`);
+      const nextExt = {
+        ...(prevExt?.payload || {}),
+        phone: patch.phone !== undefined ? patch.phone : (prevExt?.payload?.phone ?? null),
+        isActive: patch.isActive !== undefined ? patch.isActive : (prevExt?.payload?.isActive ?? true),
+      };
+      await DbService.saveKeyValue(`admin-user-ext:${current.email.toLowerCase()}`, '/api/admin/users', nextExt);
+
+      return {
+        id: updated.id,
+        name: updated.name,
+        email: updated.email,
+        role: nextRole,
+        roleLabel: updated.roleLabel,
+        outletId: updated.outletId,
+        outletName: updated.outletName,
+        avatar: updated.avatar || '',
+        phone: nextExt.phone,
+        isActive: nextExt.isActive,
+        createdAt: updated.createdAt.toISOString(),
+      };
+    }
+
+    // Check metadata-backed users (e.g. CUSTOMER before 0002 migration)
+    const extRows = await db
+      .select()
+      .from(idempotencyKeys)
+      .where(like(idempotencyKeys.key, 'admin-user-ext:%'));
+    for (const row of extRows) {
+      const parsed = JSON.parse(row.responseJson);
+      if (parsed?.id === id) {
+        const merged = {
+          ...parsed,
+          ...patch,
+        };
+        await DbService.saveKeyValue(row.key, '/api/admin/users', merged);
+        return {
+          id: merged.id,
+          name: merged.name,
+          email: merged.email,
+          role: merged.role,
+          roleLabel: merged.roleLabel,
+          outletId: merged.outletId ?? null,
+          outletName: merged.outletName,
+          avatar: merged.avatar || '',
+          phone: merged.phone ?? null,
+          isActive: merged.isActive ?? true,
+          createdAt: merged.createdAt,
+        };
+      }
+    }
+
+    throw new DomainError('Pengguna tidak ditemukan', 404);
+  }
+
   static async getOutlets() {
     try {
-      return await db.select().from(outlets);
+      const rows = await db.select().from(outlets);
+      const extRows = await db
+        .select()
+        .from(idempotencyKeys)
+        .where(like(idempotencyKeys.key, 'admin-outlet-ext:%'));
+      const extMap = new Map<string, any>();
+      for (const r of extRows) {
+        extMap.set(r.key.replace('admin-outlet-ext:', ''), JSON.parse(r.responseJson));
+      }
+
+      const defaultCoords: Record<string, { officialWhatsapp: string; phone: string; latitude: number; longitude: number; maxDeliveryRadiusKm: number; isPusat: boolean }> = {
+        'toko-1': { officialWhatsapp: '6281122334401', phone: '0231-201100', latitude: -6.7165, longitude: 108.5544, maxDeliveryRadiusKm: 5, isPusat: true },
+        'toko-2': { officialWhatsapp: '6281122334402', phone: '0231-202200', latitude: -6.7279, longitude: 108.5518, maxDeliveryRadiusKm: 5, isPusat: false },
+      };
+
+      return rows.map((o) => {
+        const defaults = defaultCoords[o.id] || {
+          officialWhatsapp: '',
+          phone: '',
+          latitude: -6.72,
+          longitude: 108.55,
+          maxDeliveryRadiusKm: 5,
+          isPusat: o.type === 'STORE_WAREHOUSE',
+        };
+        const ext = extMap.get(o.id) || {};
+        return {
+          ...o,
+          phone: ext.phone ?? defaults.phone,
+          officialWhatsapp: ext.officialWhatsapp ?? defaults.officialWhatsapp,
+          latitude: ext.latitude ?? defaults.latitude,
+          longitude: ext.longitude ?? defaults.longitude,
+          maxDeliveryRadiusKm: ext.maxDeliveryRadiusKm ?? defaults.maxDeliveryRadiusKm,
+          isPusat: ext.isPusat ?? defaults.isPusat,
+        };
+      });
     } catch {
       return null;
     }
+  }
+
+  static async createAdminOutlet(outletData: {
+    id: string;
+    name: string;
+    code: string;
+    address: string;
+    phone?: string | null;
+    officialWhatsapp: string;
+    latitude?: number | null;
+    longitude?: number | null;
+    maxDeliveryRadiusKm?: number;
+    isPusat?: boolean;
+  }) {
+    const existing = await db.select().from(outlets).where(eq(outlets.id, outletData.id)).limit(1);
+    if (existing[0]) {
+      throw new DomainError('ID gerai sudah digunakan', 409);
+    }
+
+    const type = outletData.isPusat ? 'STORE_WAREHOUSE' : 'STORE_BRANCH';
+    const [inserted] = await db
+      .insert(outlets)
+      .values({
+        id: outletData.id,
+        name: outletData.name,
+        code: outletData.code,
+        type,
+        address: outletData.address,
+      })
+      .returning();
+
+    const extPayload = {
+      phone: outletData.phone ?? null,
+      officialWhatsapp: outletData.officialWhatsapp,
+      latitude: outletData.latitude ?? null,
+      longitude: outletData.longitude ?? null,
+      maxDeliveryRadiusKm: outletData.maxDeliveryRadiusKm ?? 5,
+      isPusat: Boolean(outletData.isPusat),
+    };
+    await DbService.saveKeyValue(`admin-outlet-ext:${outletData.id}`, '/api/admin/outlets', extPayload);
+
+    return { ...inserted, ...extPayload };
+  }
+
+  static async updateAdminOutlet(
+    id: string,
+    patch: {
+      name?: string;
+      address?: string;
+      phone?: string | null;
+      officialWhatsapp?: string | null;
+      latitude?: number | null;
+      longitude?: number | null;
+      maxDeliveryRadiusKm?: number;
+      isPusat?: boolean;
+    }
+  ) {
+    const rows = await db.select().from(outlets).where(eq(outlets.id, id)).limit(1);
+    if (!rows[0]) {
+      throw new DomainError('Gerai tidak ditemukan', 404);
+    }
+    const current = rows[0];
+    const [updated] = await db
+      .update(outlets)
+      .set({
+        name: patch.name ?? current.name,
+        address: patch.address ?? current.address,
+        type: patch.isPusat !== undefined ? (patch.isPusat ? 'STORE_WAREHOUSE' : 'STORE_BRANCH') : current.type,
+      })
+      .where(eq(outlets.id, id))
+      .returning();
+
+    const prevExt = await DbService.getKeyValue<any>(`admin-outlet-ext:${id}`);
+    const defaults = id === 'toko-1'
+      ? { phone: '0231-201100', officialWhatsapp: '6281122334401', latitude: -6.7165, longitude: 108.5544, maxDeliveryRadiusKm: 5, isPusat: true }
+      : { phone: '0231-202200', officialWhatsapp: '6281122334402', latitude: -6.7279, longitude: 108.5518, maxDeliveryRadiusKm: 5, isPusat: false };
+    const mergedExt = {
+      ...defaults,
+      ...(prevExt?.payload || {}),
+      ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+      ...(patch.officialWhatsapp !== undefined ? { officialWhatsapp: patch.officialWhatsapp } : {}),
+      ...(patch.latitude !== undefined ? { latitude: patch.latitude } : {}),
+      ...(patch.longitude !== undefined ? { longitude: patch.longitude } : {}),
+      ...(patch.maxDeliveryRadiusKm !== undefined ? { maxDeliveryRadiusKm: patch.maxDeliveryRadiusKm } : {}),
+      ...(patch.isPusat !== undefined ? { isPusat: patch.isPusat } : {}),
+    };
+    await DbService.saveKeyValue(`admin-outlet-ext:${id}`, '/api/admin/outlets', mergedExt);
+    return { ...updated, ...mergedExt };
   }
 
   static async getProductsWithInventory() {

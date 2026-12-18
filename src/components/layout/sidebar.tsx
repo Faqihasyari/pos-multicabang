@@ -21,6 +21,7 @@ import {
   Check,
   LogOut,
   Crown,
+  Users,
 } from "lucide-react";
 import { authStore, UserProfile, DEMO_ACCOUNTS, DemoAccount } from "@/lib/authStore";
 import { OUTLET_CONFIG, outletStore } from "@/lib/outletStore";
@@ -127,6 +128,7 @@ export function getSidebarConfig(user: UserProfile | null) {
     ] as NavItem[],
     toolsMenu: [
       { label: "Analitik & Laba Rugi", path: "/reports", icon: BarChart3 },
+      { label: "Pengguna & Gerai (RBAC)", path: "/settings", icon: Users },
     ] as NavItem[],
   };
 }

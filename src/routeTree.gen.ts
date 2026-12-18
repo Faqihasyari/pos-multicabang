@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as OnlineOrdersRouteImport } from './routes/online-orders'
 import { Route as PosRouteImport } from './routes/pos'
 import { Route as ReportsRouteImport } from './routes/reports'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as TrackingRouteImport } from './routes/tracking'
 import { Route as TransfersRouteImport } from './routes/transfers'
@@ -56,6 +57,11 @@ const ReportsRoute = ReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ShopRoute = ShopRouteImport.update({
   id: '/shop',
   path: '/shop',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/online-orders': typeof OnlineOrdersRoute
   '/pos': typeof PosRoute
   '/reports': typeof ReportsRoute
+  '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/tracking': typeof TrackingRoute
   '/transfers': typeof TransfersRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/online-orders': typeof OnlineOrdersRoute
   '/pos': typeof PosRoute
   '/reports': typeof ReportsRoute
+  '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/tracking': typeof TrackingRoute
   '/transfers': typeof TransfersRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/online-orders': typeof OnlineOrdersRoute
   '/pos': typeof PosRoute
   '/reports': typeof ReportsRoute
+  '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/tracking': typeof TrackingRoute
   '/transfers': typeof TransfersRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/online-orders'
     | '/pos'
     | '/reports'
+    | '/settings'
     | '/shop'
     | '/tracking'
     | '/transfers'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/online-orders'
     | '/pos'
     | '/reports'
+    | '/settings'
     | '/shop'
     | '/tracking'
     | '/transfers'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/online-orders'
     | '/pos'
     | '/reports'
+    | '/settings'
     | '/shop'
     | '/tracking'
     | '/transfers'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   OnlineOrdersRoute: typeof OnlineOrdersRoute
   PosRoute: typeof PosRoute
   ReportsRoute: typeof ReportsRoute
+  SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
   TrackingRoute: typeof TrackingRoute
   TransfersRoute: typeof TransfersRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ReportsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/shop': {
       id: '/shop'
       path: '/shop'
@@ -263,6 +283,7 @@ const rootRouteChildren: RootRouteChildren = {
   OnlineOrdersRoute: OnlineOrdersRoute,
   PosRoute: PosRoute,
   ReportsRoute: ReportsRoute,
+  SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
   TrackingRoute: TrackingRoute,
   TransfersRoute: TransfersRoute,

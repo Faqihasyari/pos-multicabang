@@ -4,7 +4,58 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie';
 import { DbService } from '../db/service.js';
 import { SEED_USERS } from '../db/seed.js';
 
-export type ServerUserRole = 'OWNER' | 'WAREHOUSE' | 'CASHIER' | 'BRANCH_STAFF';
+export type ServerUserRole = 'OWNER' | 'WAREHOUSE' | 'CASHIER' | 'BRANCH_STAFF' | 'CUSTOMER';
+
+export const STAFF_ROLES: ServerUserRole[] = ['OWNER', 'WAREHOUSE', 'CASHIER', 'BRANCH_STAFF'];
+
+export const ROLE_LABELS: Record<ServerUserRole, string> = {
+  OWNER: 'Pemilik / Super Admin (Lintas Gerai)',
+  WAREHOUSE: 'Petugas Gudang Toko 1 (Pusat & Pasokan)',
+  CASHIER: 'Kasir POS',
+  BRANCH_STAFF: 'Petugas Gerai Toko 2 (Cabang)',
+  CUSTOMER: 'Pelanggan Online',
+};
+
+export interface UserLookupRecord {
+  id: string;
+  name: string;
+  email: string;
+  passwordHash: string;
+  role: ServerUserRole;
+  roleLabel: string;
+  outletId: string | null;
+  outletName: string;
+  avatar?: string;
+  phone?: string | null;
+  isActive?: boolean;
+}
+
+type InMemoryUserOverride = UserLookupRecord;
+const IN_MEMORY_ADMIN_USERS = new Map<string, InMemoryUserOverride>();
+
+export function registerInMemoryUsers(usersList: InMemoryUserOverride[]) {
+  IN_MEMORY_ADMIN_USERS.clear();
+  for (const u of usersList) {
+    IN_MEMORY_ADMIN_USERS.set(u.email.trim().toLowerCase(), u);
+  }
+}
+
+export function upsertInMemoryUser(u: InMemoryUserOverride) {
+  IN_MEMORY_ADMIN_USERS.set(u.email.trim().toLowerCase(), u);
+}
+
+export function getInMemoryUsers(): InMemoryUserOverride[] {
+  if (IN_MEMORY_ADMIN_USERS.size === 0) {
+    registerInMemoryUsers(SEED_USERS as InMemoryUserOverride[]);
+  }
+  return Array.from(IN_MEMORY_ADMIN_USERS.values());
+}
+
+export function hashPasswordWithSalt(plain: string): string {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(plain, salt, 32).toString('hex');
+  return `${salt}:${hash}`;
+}
 
 export interface SessionUser {
   id: string;
@@ -52,37 +103,50 @@ export function verifyStoredPassword(plain: string, storedHash: string): boolean
   }
 }
 
+export async function authenticateUserWithStatus(
+  email: string,
+  password: string,
+  useDatabase = Boolean(process.env.DATABASE_URL)
+): Promise<{ user: SessionUser | null; disabled?: boolean }> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || !password) return { user: null };
+
+  let record: any = null;
+  if (useDatabase) {
+    record = await DbService.getUserByEmail(normalizedEmail);
+  } else {
+    record = getInMemoryUsers().find((u) => u.email.toLowerCase() === normalizedEmail) || null;
+  }
+
+  if (!record) return { user: null };
+  if (!verifyStoredPassword(password, record.passwordHash)) return { user: null };
+  if (record.isActive === false) return { user: null, disabled: true };
+
+  return {
+    user: {
+      id: record.id,
+      name: record.name,
+      email: record.email,
+      role: record.role as ServerUserRole,
+      roleLabel: record.roleLabel || ROLE_LABELS[record.role as ServerUserRole] || record.role,
+      outletId:
+        record.role === 'CUSTOMER'
+          ? 'ALL'
+          : record.outletId === 'toko-1' || record.outletId === 'toko-2'
+            ? record.outletId
+            : 'ALL',
+      outletName: record.outletName || 'Semua Cabang',
+      avatar: record.avatar || '',
+    },
+  };
+}
+
 export async function authenticateUser(
   email: string,
   password: string
 ): Promise<SessionUser | null> {
-  const normalizedEmail = email.trim().toLowerCase();
-  if (!normalizedEmail || !password) return null;
-
-  let record: any = null;
-  if (process.env.DATABASE_URL) {
-    record = await DbService.getUserByEmail(normalizedEmail);
-  }
-  if (!record) {
-    // Fallback to SEED_USERS only when DB is not configured or unavailable in local/test
-    if (!process.env.DATABASE_URL) {
-      record = SEED_USERS.find((u) => u.email.toLowerCase() === normalizedEmail) || null;
-    }
-  }
-
-  if (!record || record.isActive === false) return null;
-  if (!verifyStoredPassword(password, record.passwordHash)) return null;
-
-  return {
-    id: record.id,
-    name: record.name,
-    email: record.email,
-    role: record.role as ServerUserRole,
-    roleLabel: record.roleLabel,
-    outletId: record.outletId === 'toko-1' || record.outletId === 'toko-2' ? record.outletId : 'ALL',
-    outletName: record.outletName,
-    avatar: record.avatar || '',
-  };
+  const res = await authenticateUserWithStatus(email, password);
+  return res.user;
 }
 
 export function signSessionToken(user: SessionUser): string {
@@ -182,7 +246,10 @@ export function requireRoles(...roles: ServerUserRole[]) {
   };
 }
 
+export const requireStaff = requireRoles(...STAFF_ROLES);
+
 export function canAccessOutlet(user: SessionUser, targetOutletId: string): boolean {
+  if (user.role === 'CUSTOMER') return false;
   if (user.role === 'OWNER' || user.outletId === 'ALL') return true;
   return user.outletId === targetOutletId;
 }

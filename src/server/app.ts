@@ -2,15 +2,22 @@ import { randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { DbService, DomainError, isDbEnabled } from '../db/service.js';
+import { SEED_ROLES } from '../db/seed.js';
 import {
   type SessionUser,
-  authenticateUser,
+  type ServerUserRole,
+  ROLE_LABELS,
+  authenticateUserWithStatus,
+  hashPasswordWithSalt,
+  getInMemoryUsers,
+  upsertInMemoryUser,
   signSessionToken,
   setSessionCookie,
   clearSessionCookie,
   getSessionUser,
   requireAuth,
   requireRoles,
+  requireStaff,
   canAccessOutlet,
 } from './auth.js';
 import { checkRateLimit, clearRateLimit } from './rateLimit.js';
@@ -22,6 +29,10 @@ import {
   voidOrderSchema,
   onlineOrderStatusSchema,
   transferRequestSchema,
+  adminCreateUserSchema,
+  adminUpdateUserSchema,
+  adminOutletSchema,
+  adminCreateOutletSchema,
 } from './validation.js';
 import {
   INITIAL_OUTLETS,
@@ -146,7 +157,11 @@ app.post('/auth/login', async (c) => {
     );
   }
 
-  const user = await authenticateUser(email, password);
+  const authResult = await authenticateUserWithStatus(email, password, useDb());
+  if (authResult.disabled) {
+    return c.json({ success: false, error: 'Akun Anda sedang dinonaktifkan oleh Admin' }, 403);
+  }
+  const user = authResult.user;
   if (!user) {
     checkRateLimit(rateKey, LOGIN_MAX_ATTEMPTS, LOGIN_WINDOW_MS, true);
     return c.json({ success: false, error: 'Email atau password salah' }, 401);
@@ -192,7 +207,7 @@ const useDb = () => isDbEnabled() && !forceInMemoryForTest;
 const generateId = (prefix: string) => `${prefix}-${randomUUID()}`;
 const IN_MEMORY_IDEMPOTENCY = new Map<string, { statusCode: number; response: any }>();
 
-const OUTLETS = [...INITIAL_OUTLETS];
+const OUTLETS: any[] = INITIAL_OUTLETS.map((o) => ({ ...o }));
 let PRODUCTS = INITIAL_PRODUCTS.map((p) => ({ ...p }));
 let INVENTORY: Record<string, { t1Stock: number; t2Stock: number; minAlert: number }> = Object.fromEntries(
   Object.entries(INITIAL_INVENTORY).map(([k, v]) => [k, { ...v }])
@@ -262,7 +277,7 @@ app.get('/products', async (c) => {
 });
 
 // 2.1. Product Image Upload & Proxy via S3-Compatible Storage (Proposal F-03)
-app.get('/products/storage/status', requireAuth, (c) => {
+app.get('/products/storage/status', requireAuth, requireStaff, (c) => {
   return c.json({
     configured: isS3Configured(),
     endpoint: S3_ENDPOINT,
@@ -366,7 +381,7 @@ app.get('/products/image', async (c) => {
 });
 
 // 3. Multi-Outlet Stock Monitoring & Alerts
-app.get('/inventory/monitoring', requireAuth, async (c) => {
+app.get('/inventory/monitoring', requireAuth, requireStaff, async (c) => {
   if (useDb()) {
     const dbProds = await DbService.getProductsWithInventory();
     if (!dbProds) return c.json({ success: false, error: 'Gagal memuat monitoring stok dari database' }, 500);
@@ -432,7 +447,7 @@ let STOCK_OPNAME_LOGS: StockOpnameRecord[] = [
   },
 ];
 
-app.get('/inventory/stock-opname/audit', requireAuth, async (c) => {
+app.get('/inventory/stock-opname/audit', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
@@ -700,7 +715,7 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
 });
 
 // 4.0b. POS Order History & Void / Return (Proposal F-13)
-app.get('/pos/orders', requireAuth, async (c) => {
+app.get('/pos/orders', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
@@ -1071,7 +1086,7 @@ app.post('/pos/midtrans/webhook', async (c) => {
   return c.json({ success: true, status: tx.status });
 });
 
-app.get('/pos/midtrans/status/:orderId', requireAuth, async (c) => {
+app.get('/pos/midtrans/status/:orderId', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const orderId = c.req.param('orderId') || '';
   let tx: MidtransTx | undefined = MIDTRANS_TRANSACTIONS[orderId];
@@ -1091,7 +1106,7 @@ app.get('/pos/midtrans/status/:orderId', requireAuth, async (c) => {
 });
 
 // 5. Stock Transfers (Request, Dispatch, Receive)
-app.get('/transfers', requireAuth, async (c) => {
+app.get('/transfers', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   if (useDb()) {
     try {
@@ -1392,7 +1407,7 @@ app.get('/online-orders/customer-lookup', async (c) => {
   return c.json(results);
 });
 
-app.get('/online-orders', requireAuth, async (c) => {
+app.get('/online-orders', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   const status = c.req.query('status');
@@ -1428,7 +1443,7 @@ app.get('/online-orders', requireAuth, async (c) => {
   return c.json(results);
 });
 
-app.get('/online-orders/pending-count', requireAuth, async (c) => {
+app.get('/online-orders/pending-count', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const outletId = c.req.query('outletId');
   if (outletId && outletId !== 'ALL' && !canAccessOutlet(user, outletId)) {
@@ -1832,7 +1847,7 @@ app.patch('/online-orders/:id/status', requireAuth, requireRoles('OWNER', 'CASHI
 });
 
 // 7. Analytics & Performance Dashboard
-app.get('/analytics/dashboard', requireAuth, async (c) => {
+app.get('/analytics/dashboard', requireAuth, requireStaff, async (c) => {
   let dbProds: Awaited<ReturnType<typeof DbService.getProductsWithInventory>> = null;
   let ordersSource = ORDERS;
   let onlineSource = ONLINE_ORDERS;
@@ -1975,7 +1990,7 @@ async function buildReportFromSource(outletId: string) {
   return buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId);
 }
 
-app.get('/reports/financial', requireAuth, async (c) => {
+app.get('/reports/financial', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const requestedOutlet = c.req.query('outletId');
   const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
@@ -1989,7 +2004,7 @@ app.get('/reports/financial', requireAuth, async (c) => {
   }
 });
 
-app.get('/analytics/financial-report', requireAuth, async (c) => {
+app.get('/analytics/financial-report', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
   const requestedOutlet = c.req.query('outletId');
   const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
@@ -2001,6 +2016,285 @@ app.get('/analytics/financial-report', requireAuth, async (c) => {
   } catch {
     return c.json({ success: false, error: 'Gagal memuat laporan keuangan dari database' }, 500);
   }
+});
+
+// 9. Admin RBAC Management: Roles, Users & Outlets (Tiket 04)
+function resolveRoleOutletBinding(
+  role: ServerUserRole,
+  requestedOutletId: string | null | undefined,
+  outletsList: Array<{ id: string; name: string }>
+): { outletId: string | null; outletName: string } {
+  if (role === 'OWNER') {
+    return { outletId: null, outletName: 'Semua Cabang (Konsolidasi)' };
+  }
+  if (role === 'CUSTOMER') {
+    return { outletId: null, outletName: 'Etalase Online' };
+  }
+  if (role === 'WAREHOUSE') {
+    const t1 = outletsList.find((o) => o.id === 'toko-1');
+    return { outletId: 'toko-1', outletName: t1?.name || 'Toko 1 (Pusat & Gudang)' };
+  }
+  if (role === 'BRANCH_STAFF') {
+    const t2 = outletsList.find((o) => o.id === 'toko-2');
+    return { outletId: 'toko-2', outletName: t2?.name || 'Toko 2 (Cabang Satelit)' };
+  }
+  const resolvedId = requestedOutletId === 'toko-1' || requestedOutletId === 'toko-2' ? requestedOutletId : 'toko-2';
+  const match = outletsList.find((o) => o.id === resolvedId);
+  return { outletId: resolvedId, outletName: match?.name || resolvedId };
+}
+
+app.get('/admin/roles', requireAuth, requireRoles('OWNER'), (c) => {
+  return c.json(SEED_ROLES);
+});
+
+app.get('/admin/users', requireAuth, requireRoles('OWNER'), async (c) => {
+  if (useDb()) {
+    try {
+      const list = await DbService.getAdminUsers();
+      return c.json(list);
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat daftar pengguna dari database' }, 500);
+    }
+  }
+  const list = getInMemoryUsers().map(({ passwordHash: _ph, ...safe }) => ({
+    ...safe,
+    isActive: safe.isActive ?? true,
+  }));
+  return c.json(list);
+});
+
+app.post('/admin/users', requireAuth, requireRoles('OWNER'), async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminCreateUserSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input pengguna tidak valid' }, 400);
+  }
+  const data = parsed.data;
+  const outletsList = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+  const binding = resolveRoleOutletBinding(data.role, data.outletId, outletsList);
+  const passwordHash = hashPasswordWithSalt(data.password);
+  const newUserId = generateId('USR');
+  const roleLabel =
+    data.role === 'CASHIER'
+      ? `Kasir POS ${binding.outletId === 'toko-1' ? 'Toko 1' : 'Toko 2'}`
+      : ROLE_LABELS[data.role];
+
+  if (useDb()) {
+    try {
+      const created = await DbService.createAdminUser({
+        id: newUserId,
+        name: data.name,
+        email: data.email.trim().toLowerCase(),
+        passwordHash,
+        role: data.role,
+        roleLabel,
+        outletId: binding.outletId,
+        outletName: binding.outletName,
+        phone: data.phone ?? null,
+        isActive: data.isActive ?? true,
+      });
+      return c.json({ success: true, user: created }, 201);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal membuat pengguna di database' }, 500);
+    }
+  }
+
+  const normEmail = data.email.trim().toLowerCase();
+  if (getInMemoryUsers().some((u) => u.email.toLowerCase() === normEmail)) {
+    return c.json({ success: false, error: 'Email sudah terdaftar pada akun lain' }, 409);
+  }
+
+  const record = {
+    id: newUserId,
+    name: data.name,
+    email: normEmail,
+    passwordHash,
+    role: data.role as ServerUserRole,
+    roleLabel,
+    outletId: binding.outletId,
+    outletName: binding.outletName,
+    avatar: '',
+    phone: data.phone ?? null,
+    isActive: data.isActive ?? true,
+  };
+  upsertInMemoryUser(record);
+  const { passwordHash: _ph, ...safeUser } = record;
+  return c.json({ success: true, user: safeUser }, 201);
+});
+
+app.patch('/admin/users/:id', requireAuth, requireRoles('OWNER'), async (c) => {
+  const actor = c.get('user') as SessionUser;
+  const targetId = c.req.param('id') || '';
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminUpdateUserSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input pembaruan pengguna tidak valid' }, 400);
+  }
+  const patch = parsed.data;
+  if (targetId === actor.id && patch.isActive === false) {
+    return c.json({ success: false, error: 'Tidak dapat menonaktifkan akun yang sedang login' }, 400);
+  }
+
+  const outletsList = useDb() ? (await DbService.getOutlets()) || OUTLETS : OUTLETS;
+
+  if (useDb()) {
+    try {
+      const existingList = await DbService.getAdminUsers();
+      const target = existingList.find((u) => u.id === targetId);
+      if (!target) return c.json({ success: false, error: 'Pengguna tidak ditemukan' }, 404);
+      const nextRole = (patch.role || target.role) as ServerUserRole;
+      const binding =
+        patch.role !== undefined || patch.outletId !== undefined
+          ? resolveRoleOutletBinding(nextRole, patch.outletId ?? target.outletId, outletsList)
+          : undefined;
+      const updated = await DbService.updateAdminUser(targetId, {
+        ...(patch.name !== undefined ? { name: patch.name } : {}),
+        ...(patch.password ? { passwordHash: hashPasswordWithSalt(patch.password) } : {}),
+        ...(patch.role !== undefined ? { role: patch.role } : {}),
+        ...(binding
+          ? {
+              outletId: binding.outletId,
+              outletName: binding.outletName,
+              roleLabel:
+                nextRole === 'CASHIER'
+                  ? `Kasir POS ${binding.outletId === 'toko-1' ? 'Toko 1' : 'Toko 2'}`
+                  : ROLE_LABELS[nextRole],
+            }
+          : {}),
+        ...(patch.phone !== undefined ? { phone: patch.phone } : {}),
+        ...(patch.isActive !== undefined ? { isActive: patch.isActive } : {}),
+      });
+      return c.json({ success: true, user: updated });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memperbarui pengguna di database' }, 500);
+    }
+  }
+
+  const target = getInMemoryUsers().find((u) => u.id === targetId);
+  if (!target) {
+    return c.json({ success: false, error: 'Pengguna tidak ditemukan' }, 404);
+  }
+  const nextRole = (patch.role || target.role) as ServerUserRole;
+  const binding =
+    patch.role !== undefined || patch.outletId !== undefined
+      ? resolveRoleOutletBinding(nextRole, patch.outletId ?? target.outletId, outletsList)
+      : { outletId: target.outletId, outletName: target.outletName };
+
+  const updatedRecord = {
+    ...target,
+    name: patch.name ?? target.name,
+    passwordHash: patch.password ? hashPasswordWithSalt(patch.password) : target.passwordHash,
+    role: nextRole,
+    outletId: binding.outletId,
+    outletName: binding.outletName,
+    roleLabel:
+      patch.role !== undefined || patch.outletId !== undefined
+        ? nextRole === 'CASHIER'
+          ? `Kasir POS ${binding.outletId === 'toko-1' ? 'Toko 1' : 'Toko 2'}`
+          : ROLE_LABELS[nextRole]
+        : target.roleLabel,
+    phone: patch.phone !== undefined ? patch.phone : target.phone,
+    isActive: patch.isActive !== undefined ? patch.isActive : target.isActive,
+  };
+  upsertInMemoryUser(updatedRecord);
+  const { passwordHash: _ph, ...safeUser } = updatedRecord;
+  return c.json({ success: true, user: safeUser });
+});
+
+app.get('/admin/outlets', requireAuth, requireRoles('OWNER'), async (c) => {
+  if (useDb()) {
+    const rows = await DbService.getOutlets();
+    if (!rows) return c.json({ success: false, error: 'Gagal memuat gerai dari database' }, 500);
+    return c.json(rows);
+  }
+  return c.json(OUTLETS);
+});
+
+app.post('/admin/outlets', requireAuth, requireRoles('OWNER'), async (c) => {
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminCreateOutletSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input gerai tidak valid' }, 400);
+  }
+  const data = parsed.data;
+  const code = data.code || data.id.toUpperCase();
+
+  if (useDb()) {
+    try {
+      const created = await DbService.createAdminOutlet({
+        id: data.id,
+        name: data.name,
+        code,
+        address: data.address,
+        phone: data.phone ?? null,
+        officialWhatsapp: data.officialWhatsapp,
+        latitude: data.latitude ?? null,
+        longitude: data.longitude ?? null,
+        maxDeliveryRadiusKm: data.maxDeliveryRadiusKm ?? 5,
+        isPusat: Boolean(data.isPusat),
+      });
+      return c.json({ success: true, outlet: created }, 201);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal membuat gerai di database' }, 500);
+    }
+  }
+
+  if (OUTLETS.some((o) => o.id === data.id)) {
+    return c.json({ success: false, error: 'ID gerai sudah digunakan' }, 409);
+  }
+  const created = {
+    id: data.id,
+    name: data.name,
+    code,
+    type: data.isPusat ? 'STORE_WAREHOUSE' : 'STORE_BRANCH',
+    address: data.address,
+    phone: data.phone ?? null,
+    officialWhatsapp: data.officialWhatsapp,
+    latitude: data.latitude ?? null,
+    longitude: data.longitude ?? null,
+    maxDeliveryRadiusKm: data.maxDeliveryRadiusKm ?? 5,
+    isPusat: Boolean(data.isPusat),
+  };
+  OUTLETS.push(created);
+  return c.json({ success: true, outlet: created }, 201);
+});
+
+app.patch('/admin/outlets/:id', requireAuth, requireRoles('OWNER'), async (c) => {
+  const id = c.req.param('id') || '';
+  const rawBody = await c.req.json().catch(() => null);
+  const parsed = adminOutletSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return c.json({ success: false, error: parsed.error.issues[0]?.message || 'Input gerai tidak valid' }, 400);
+  }
+
+  if (useDb()) {
+    try {
+      const updated = await DbService.updateAdminOutlet(id, parsed.data);
+      return c.json({ success: true, outlet: updated });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memperbarui gerai di database' }, 500);
+    }
+  }
+
+  const idx = OUTLETS.findIndex((o) => o.id === id);
+  if (idx === -1) {
+    return c.json({ success: false, error: 'Gerai tidak ditemukan' }, 404);
+  }
+  OUTLETS[idx] = {
+    ...OUTLETS[idx],
+    ...parsed.data,
+    type:
+      parsed.data.isPusat !== undefined
+        ? parsed.data.isPusat
+          ? 'STORE_WAREHOUSE'
+          : 'STORE_BRANCH'
+        : OUTLETS[idx].type,
+  };
+  return c.json({ success: true, outlet: OUTLETS[idx] });
 });
 
 // Helper testing state accessors

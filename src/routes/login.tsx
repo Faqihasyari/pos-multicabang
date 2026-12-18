@@ -40,7 +40,7 @@ function LoginPage() {
     setLoading(true);
     const res = await authStore.loginWithDemo(acc);
     if (res.success) {
-      navigate({ to: '/dashboard' });
+      navigate({ to: res.user?.role === 'CUSTOMER' || acc.user.role === 'CUSTOMER' ? '/shop' : '/dashboard' });
     } else {
       setError(res.error || 'Login demo gagal.');
       setLoading(false);
@@ -54,7 +54,7 @@ function LoginPage() {
 
     const res = await authStore.login(email, password);
     if (res.success) {
-      navigate({ to: '/dashboard' });
+      navigate({ to: res.user?.role === 'CUSTOMER' ? '/shop' : '/dashboard' });
     } else {
       setError(res.error || 'Login gagal, periksa email dan password.');
       setLoading(false);

@@ -65,6 +65,8 @@ export function DashboardLayout({
   useEffect(() => {
     if (sessionChecked && !currentUser) {
       navigate({ to: "/login", replace: true });
+    } else if (sessionChecked && currentUser?.role === "CUSTOMER") {
+      navigate({ to: "/shop", replace: true });
     }
   }, [sessionChecked, currentUser, navigate]);
 
