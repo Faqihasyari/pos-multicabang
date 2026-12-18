@@ -93,6 +93,38 @@ export class DbService {
     return updated[0] || null;
   }
 
+  static async saveKeyValue(key: string, endpoint: string, payload: unknown, statusCode = 200) {
+    await db
+      .insert(idempotencyKeys)
+      .values({
+        key,
+        endpoint,
+        responseJson: JSON.stringify(payload),
+        statusCode,
+      })
+      .onConflictDoUpdate({
+        target: idempotencyKeys.key,
+        set: {
+          endpoint,
+          responseJson: JSON.stringify(payload),
+          statusCode,
+        },
+      });
+  }
+
+  static async getKeyValue<T = any>(key: string): Promise<{ statusCode: number; payload: T } | null> {
+    const rows = await db
+      .select()
+      .from(idempotencyKeys)
+      .where(eq(idempotencyKeys.key, key))
+      .limit(1);
+    if (!rows[0]) return null;
+    return {
+      statusCode: rows[0].statusCode,
+      payload: JSON.parse(rows[0].responseJson) as T,
+    };
+  }
+
   static async getOrders(outletId?: string) {
     const outletRows = await db.select().from(outlets);
     const outletMap = new Map(outletRows.map((o) => [o.id, o.name]));
@@ -764,6 +796,10 @@ export class DbService {
         .where(and(eq(stockTransfers.id, transfer.id), eq(stockTransfers.status, 'REQUESTED')))
         .returning();
 
+      if (updatedTr.length === 0) {
+        throw new DomainError('Status mutasi berubah secara bersamaan, silakan muat ulang', 409);
+      }
+
       const t = updatedTr[0];
       return {
         id: t.id,
@@ -808,13 +844,24 @@ export class DbService {
       const items = await tx.select().from(transferItems).where(eq(transferItems.transferId, transfer.id));
       for (const item of items) {
         const receiveQty = item.qtyDispatched ?? item.qtyRequested;
-        await tx
+        const updatedInv = await tx
           .update(inventory)
           .set({
             stockQty: sql`${inventory.stockQty} + ${receiveQty}`,
             updatedAt: new Date(),
           })
-          .where(and(eq(inventory.outletId, transfer.toOutletId), eq(inventory.productId, item.productId)));
+          .where(and(eq(inventory.outletId, transfer.toOutletId), eq(inventory.productId, item.productId)))
+          .returning();
+
+        if (updatedInv.length === 0) {
+          await tx.insert(inventory).values({
+            id: `inv-${transfer.toOutletId}-${item.productId}`,
+            outletId: transfer.toOutletId,
+            productId: item.productId,
+            stockQty: receiveQty,
+            minAlertQty: 6,
+          });
+        }
 
         await tx
           .update(transferItems)
@@ -831,6 +878,10 @@ export class DbService {
         })
         .where(and(eq(stockTransfers.id, transfer.id), eq(stockTransfers.status, 'DISPATCHED')))
         .returning();
+
+      if (updatedTr.length === 0) {
+        throw new DomainError('Mutasi sudah diterima atau status berubah secara bersamaan', 409);
+      }
 
       const t = updatedTr[0];
       return {
@@ -877,13 +928,24 @@ export class DbService {
       const previousStock = invRows[0]?.stockQty ?? 0;
       const difference = opnameData.actualStock - previousStock;
 
-      await tx
+      const updatedInv = await tx
         .update(inventory)
         .set({
           stockQty: opnameData.actualStock,
           updatedAt: new Date(),
         })
-        .where(and(eq(inventory.outletId, opnameData.outletId), eq(inventory.productId, opnameData.productId)));
+        .where(and(eq(inventory.outletId, opnameData.outletId), eq(inventory.productId, opnameData.productId)))
+        .returning();
+
+      if (updatedInv.length === 0) {
+        await tx.insert(inventory).values({
+          id: `inv-${opnameData.outletId}-${opnameData.productId}`,
+          outletId: opnameData.outletId,
+          productId: opnameData.productId,
+          stockQty: opnameData.actualStock,
+          minAlertQty: 6,
+        });
+      }
 
       const [inserted] = await tx
         .insert(stockOpnameLogs)

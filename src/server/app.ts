@@ -470,15 +470,20 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
   if (!canAccessOutlet(user, targetOutletId)) {
     return c.json({ success: false, error: 'Forbidden: Anda tidak memiliki akses ke outlet ini' }, 403);
   }
-  const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
-  const prod = PRODUCTS.find((p) => p.id === productId);
-
-  if (!prod) {
-    return c.json({ success: false, error: 'Produk tidak ditemukan' }, 400);
-  }
-
   if (useDb()) {
     try {
+      const [dbOutlets, dbProds] = await Promise.all([
+        DbService.getOutlets(),
+        DbService.getProductsWithInventory(),
+      ]);
+      if (!dbOutlets || !dbProds) {
+        return c.json({ success: false, error: 'Gagal memuat master outlet/produk dari database' }, 500);
+      }
+      const currentOutlet = dbOutlets.find((o) => o.id === targetOutletId) || dbOutlets[0];
+      const prod = dbProds.find((p) => p.id === productId);
+      if (!currentOutlet || !prod) {
+        return c.json({ success: false, error: 'Produk atau outlet tidak ditemukan' }, 400);
+      }
       const opnameRecord = await DbService.executeStockOpname({
         id: generateId('OPN'),
         outletId: currentOutlet.id,
@@ -499,6 +504,13 @@ app.post('/inventory/stock-opname', requireAuth, requireRoles('OWNER', 'WAREHOUS
       if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
       return c.json({ success: false, error: 'Gagal menyimpan stock opname ke database' }, 500);
     }
+  }
+
+  const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
+  const prod = PRODUCTS.find((p) => p.id === productId);
+
+  if (!prod) {
+    return c.json({ success: false, error: 'Produk tidak ditemukan' }, 400);
   }
 
   const parsedActual = actualStock;
@@ -566,8 +578,17 @@ app.post('/pos/checkout', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_
 
   if (useDb()) {
     try {
-      const dbProds = await DbService.getProductsWithInventory();
-      if (!dbProds) return c.json({ success: false, error: 'Gagal membaca katalog produk dari database' }, 500);
+      const [dbOutlets, dbProds] = await Promise.all([
+        DbService.getOutlets(),
+        DbService.getProductsWithInventory(),
+      ]);
+      if (!dbOutlets || !dbProds) {
+        return c.json({ success: false, error: 'Gagal membaca katalog outlet/produk dari database' }, 500);
+      }
+      const currentOutlet = dbOutlets.find((o) => o.id === targetOutletId) || dbOutlets[0];
+      if (!currentOutlet) {
+        return c.json({ success: false, error: 'Outlet tidak valid' }, 400);
+      }
 
       let totalAmount = 0;
       const processedItems = items.map((item) => {
@@ -804,43 +825,90 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
   if (!canAccessOutlet(user, targetOutletId)) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke outlet ini' }, 403);
   }
-  const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
-  // Pre-validate product existence and stock availability (WITHOUT deducting yet!)
-  for (const item of items) {
-    const prod = PRODUCTS.find((p) => p.id === item.productId);
-    if (!prod) {
-      return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
-    }
-    const inv = INVENTORY[item.productId];
-    const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
-
-    if (available < item.qty) {
-      return c.json(
-        {
-          success: false,
-          error: `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
-        },
-        400
-      );
-    }
-  }
-
+  let currentOutlet: { id: string; name: string };
   let grossAmount = 0;
-  const processedItems = items.map((item) => {
-    const prod = PRODUCTS.find((p) => p.id === item.productId)!;
-    const unitPrice = prod.sellingPrice; // Server-authoritative price
-    const subtotal = unitPrice * item.qty;
-    grossAmount += subtotal;
+  let processedItems: Array<{ productId: string; productName: string; qty: number; unitPrice: number; subtotal: number }>;
 
-    return {
-      productId: item.productId,
-      productName: prod.name,
-      qty: item.qty,
-      unitPrice,
-      subtotal,
-    };
-  });
+  if (useDb()) {
+    try {
+      const [dbOutlets, dbProds] = await Promise.all([
+        DbService.getOutlets(),
+        DbService.getProductsWithInventory(),
+      ]);
+      if (!dbOutlets || !dbProds) {
+        return c.json({ success: false, error: 'Gagal memuat master produk/outlet dari database' }, 500);
+      }
+      const foundOutlet = dbOutlets.find((o) => o.id === targetOutletId) || dbOutlets[0];
+      if (!foundOutlet) {
+        return c.json({ success: false, error: 'Outlet tidak ditemukan' }, 400);
+      }
+      currentOutlet = foundOutlet;
+
+      processedItems = items.map((item) => {
+        const prod = dbProds.find((p) => p.id === item.productId);
+        if (!prod) {
+          throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+        }
+        const available = targetOutletId === 'toko-1' ? prod.t1Stock : prod.t2Stock;
+        if (available < item.qty) {
+          throw new DomainError(
+            `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+            400
+          );
+        }
+        const unitPrice = prod.sellingPrice;
+        const subtotal = unitPrice * item.qty;
+        grossAmount += subtotal;
+        return {
+          productId: item.productId,
+          productName: prod.name,
+          qty: item.qty,
+          unitPrice,
+          subtotal,
+        };
+      });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal memvalidasi tagihan QRIS ke database' }, 500);
+    }
+  } else {
+    currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
+
+    for (const item of items) {
+      const prod = PRODUCTS.find((p) => p.id === item.productId);
+      if (!prod) {
+        return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
+      }
+      const inv = INVENTORY[item.productId];
+      const available = targetOutletId === 'toko-1' ? (inv?.t1Stock ?? 0) : (inv?.t2Stock ?? 0);
+
+      if (available < item.qty) {
+        return c.json(
+          {
+            success: false,
+            error: `Stok "${prod.name}" tidak mencukupi di ${currentOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+          },
+          400
+        );
+      }
+    }
+
+    processedItems = items.map((item) => {
+      const prod = PRODUCTS.find((p) => p.id === item.productId)!;
+      const unitPrice = prod.sellingPrice;
+      const subtotal = unitPrice * item.qty;
+      grossAmount += subtotal;
+
+      return {
+        productId: item.productId,
+        productName: prod.name,
+        qty: item.qty,
+        unitPrice,
+        subtotal,
+      };
+    });
+  }
 
   const orderId = generateId('TRX');
   const qrString = `00020101021226580016ID.CO.MIDTRANS.WWW01189360091800000000005204541153033605802ID5914POS MULTICABANG6007CIREBON62070703A016304${orderId.slice(-4)}`;
@@ -853,10 +921,20 @@ app.post('/pos/midtrans/charge', requireAuth, requireRoles('OWNER', 'CASHIER', '
     paymentType: 'qris',
     status: 'pending',
     qrString,
-    cashierName: cashierName || 'Kasir',
+    cashierName: cashierName || user.name || 'Kasir',
     createdAt: new Date().toISOString(),
   };
 
+  if (useDb()) {
+    try {
+      await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', {
+        ...tx,
+        outletName: currentOutlet.name,
+      });
+    } catch {
+      return c.json({ success: false, error: 'Gagal menyimpan tagihan QRIS ke database' }, 500);
+    }
+  }
   MIDTRANS_TRANSACTIONS[orderId] = tx;
 
   return c.json({
@@ -880,8 +958,20 @@ app.post('/pos/midtrans/webhook', async (c) => {
     return c.json({ success: false, error: 'order_id wajib disertakan' }, 400);
   }
 
-  // Idempotency Guard: prevent duplicate stock deductions
-  if (PROCESSED_WEBHOOK_IDS.has(orderId)) {
+  if (useDb()) {
+    try {
+      const existingSettled = await DbService.getKeyValue(`midtrans:${orderId}`);
+      if (existingSettled) {
+        return c.json({
+          success: true,
+          alreadyProcessed: true,
+          message: 'Notifikasi webhook telah diproses sebelumnya (Idempotency Active)',
+        });
+      }
+    } catch {
+      return c.json({ success: false, error: 'Gagal memverifikasi idempotency webhook di database' }, 500);
+    }
+  } else if (PROCESSED_WEBHOOK_IDS.has(orderId)) {
     return c.json({
       success: true,
       alreadyProcessed: true,
@@ -889,21 +979,31 @@ app.post('/pos/midtrans/webhook', async (c) => {
     });
   }
 
-  const tx = MIDTRANS_TRANSACTIONS[orderId];
+  let tx: (MidtransTx & { outletName?: string }) | undefined = MIDTRANS_TRANSACTIONS[orderId];
+  if (!tx && useDb()) {
+    try {
+      const persisted = await DbService.getKeyValue<MidtransTx & { outletName?: string }>(`midtrans-tx:${orderId}`);
+      tx = persisted?.payload;
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat transaksi QRIS dari database' }, 500);
+    }
+  }
   if (!tx) {
     return c.json({ success: false, error: 'Transaksi tidak ditemukan' }, 404);
   }
 
   if (transactionStatus === 'settlement' || transactionStatus === 'capture') {
     const targetOutletId = tx.outletId;
-    const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
     if (useDb()) {
       try {
+        const dbOutlets = await DbService.getOutlets();
+        if (!dbOutlets) return c.json({ success: false, error: 'Gagal memuat outlet dari database' }, 500);
+        const currentOutlet = dbOutlets.find((o) => o.id === targetOutletId);
         const result = await DbService.executePosCheckout({
           id: tx.orderId,
           outletId: tx.outletId,
-          outletName: currentOutlet.name,
+          outletName: tx.outletName || currentOutlet?.name || targetOutletId,
           totalAmount: tx.grossAmount,
           paymentMethod: 'QRIS_MIDTRANS',
           cashReceived: tx.grossAmount,
@@ -914,6 +1014,7 @@ app.post('/pos/midtrans/webhook', async (c) => {
         });
         PROCESSED_WEBHOOK_IDS.add(orderId);
         tx.status = 'settlement';
+        await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx);
         return c.json({
           success: true,
           status: 'SETTLED',
@@ -925,6 +1026,7 @@ app.post('/pos/midtrans/webhook', async (c) => {
         return c.json({ success: false, error: 'Gagal menyimpan settlement Midtrans ke database' }, 500);
       }
     }
+    const currentOutlet = OUTLETS.find((o) => o.id === targetOutletId) || OUTLETS[1];
 
     // In-memory atomic fallback when DB is disabled in tests
     for (const item of tx.items) {
@@ -960,16 +1062,27 @@ app.post('/pos/midtrans/webhook', async (c) => {
 
   if (transactionStatus === 'expire' || transactionStatus === 'cancel' || transactionStatus === 'deny') {
     tx.status = 'expire';
+    if (useDb()) {
+      await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx).catch(() => null);
+    }
     return c.json({ success: true, status: 'EXPIRED', message: 'Transaksi kedaluwarsa atau dibatalkan. Stok aman.' });
   }
 
   return c.json({ success: true, status: tx.status });
 });
 
-app.get('/pos/midtrans/status/:orderId', requireAuth, (c) => {
+app.get('/pos/midtrans/status/:orderId', requireAuth, async (c) => {
   const user = c.get('user') as SessionUser;
   const orderId = c.req.param('orderId') || '';
-  const tx = MIDTRANS_TRANSACTIONS[orderId];
+  let tx: MidtransTx | undefined = MIDTRANS_TRANSACTIONS[orderId];
+  if (!tx && useDb()) {
+    try {
+      const persisted = await DbService.getKeyValue<MidtransTx>(`midtrans-tx:${orderId}`);
+      tx = persisted?.payload;
+    } catch {
+      return c.json({ error: 'Gagal memuat status QRIS dari database' }, 500);
+    }
+  }
   if (!tx) return c.json({ error: 'Transaksi tidak ditemukan' }, 404);
   if (!canAccessOutlet(user, tx.outletId)) {
     return c.json({ error: 'Forbidden' }, 403);
@@ -1018,6 +1131,47 @@ app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', '
     ? body.items
     : [{ productId: body.productId!, qtyRequested: body.qtyRequested! }];
 
+  const fromOutletId = body.fromOutletId || 'toko-1';
+  const toOutletId = body.toOutletId || (fromOutletId === 'toko-1' ? 'toko-2' : 'toko-1');
+  if (!canAccessOutlet(user, fromOutletId) && !canAccessOutlet(user, toOutletId)) {
+    return c.json({ success: false, error: 'Forbidden: Anda tidak memiliki akses ke outlet mutasi ini' }, 403);
+  }
+  const type = body.type || (fromOutletId === 'toko-1' ? 'RESTOCK' : 'RETURN');
+
+  if (useDb()) {
+    try {
+      const dbProds = await DbService.getProductsWithInventory();
+      if (!dbProds) {
+        return c.json({ success: false, error: 'Gagal membaca katalog produk dari database' }, 500);
+      }
+      const resolvedItems = rawItems.map((item) => {
+        const prod = dbProds.find((p) => p.id === item.productId);
+        if (!prod) {
+          throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+        }
+        return {
+          productId: item.productId,
+          productName: prod.name,
+          qtyRequested: item.qtyRequested,
+        };
+      });
+
+      const newTransfer = await DbService.executeCreateTransfer({
+        id: generateId('MUT'),
+        fromOutletId,
+        toOutletId,
+        type,
+        courierName: body.courierName || null,
+        notes: body.notes || (type === 'RESTOCK' ? 'Permintaan stok tambahan' : 'Retur / Relokasi stok cabang'),
+        items: resolvedItems,
+      });
+      return c.json({ success: true, transfer: newTransfer });
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal membuat permintaan mutasi di database' }, 500);
+    }
+  }
+
   for (const item of rawItems) {
     if (!PRODUCTS.some((p) => p.id === item.productId)) {
       return c.json({ success: false, error: `Produk "${item.productId}" tidak dikenal` }, 400);
@@ -1034,34 +1188,6 @@ app.post('/transfers/request', requireAuth, requireRoles('OWNER', 'WAREHOUSE', '
       qtyReceived: 0,
     };
   });
-
-  const fromOutletId = body.fromOutletId || 'toko-1';
-  const toOutletId = body.toOutletId || (fromOutletId === 'toko-1' ? 'toko-2' : 'toko-1');
-  if (!canAccessOutlet(user, fromOutletId) && !canAccessOutlet(user, toOutletId)) {
-    return c.json({ success: false, error: 'Forbidden: Anda tidak memiliki akses ke outlet mutasi ini' }, 403);
-  }
-  const type = body.type || (fromOutletId === 'toko-1' ? 'RESTOCK' : 'RETURN');
-
-  if (useDb()) {
-    try {
-      const newTransfer = await DbService.executeCreateTransfer({
-        id: generateId('MUT'),
-        fromOutletId,
-        toOutletId,
-        type,
-        courierName: body.courierName || null,
-        notes: body.notes || (type === 'RESTOCK' ? 'Permintaan stok tambahan' : 'Retur / Relokasi stok cabang'),
-        items: items.map((it) => ({
-          productId: it.productId,
-          productName: it.productName,
-          qtyRequested: it.qtyRequested,
-        })),
-      });
-      return c.json({ success: true, transfer: newTransfer });
-    } catch {
-      return c.json({ success: false, error: 'Gagal membuat permintaan mutasi di database' }, 500);
-    }
-  }
 
   const newTransfer = {
     id: generateId('MUT'),
@@ -1342,20 +1468,46 @@ app.get('/online-orders/pending-count', requireAuth, async (c) => {
 
 app.get('/online-orders/:id/reorder', async (c) => {
   const id = c.req.param('id');
-  const order = useDb()
-    ? await DbService.getOnlineOrderById(id).catch(() => null)
-    : ONLINE_ORDERS.find((o) => o.id === id);
-  if (!order) {
-    return c.json({ success: false, error: 'Pesanan tidak ditemukan' }, 404);
+  let order: any;
+  let dbProducts: Awaited<ReturnType<typeof DbService.getProductsWithInventory>> = null;
+  let targetOutlet: { id: string; name: string } | undefined;
+
+  if (useDb()) {
+    try {
+      const [dbOrder, prods, outs] = await Promise.all([
+        DbService.getOnlineOrderById(id),
+        DbService.getProductsWithInventory(),
+        DbService.getOutlets(),
+      ]);
+      if (!prods || !outs) {
+        return c.json({ success: false, error: 'Gagal memuat data katalog/outlet dari database' }, 500);
+      }
+      if (!dbOrder) {
+        return c.json({ success: false, error: 'Pesanan tidak ditemukan' }, 404);
+      }
+      order = dbOrder;
+      dbProducts = prods;
+      targetOutlet = outs.find((o) => o.id === order.outletId) || outs[0];
+    } catch {
+      return c.json({ success: false, error: 'Gagal memvalidasi ulang pesanan dari database' }, 500);
+    }
+  } else {
+    order = ONLINE_ORDERS.find((o) => o.id === id);
+    if (!order) {
+      return c.json({ success: false, error: 'Pesanan tidak ditemukan' }, 404);
+    }
+    targetOutlet = OUTLETS.find((o) => o.id === order.outletId) || OUTLETS[0];
   }
 
-  const dbProducts = useDb() ? await DbService.getProductsWithInventory().catch(() => null) : null;
-  const targetOutlet = OUTLETS.find((o) => o.id === order.outletId) || OUTLETS[0];
+  if (!targetOutlet) {
+    return c.json({ success: false, error: 'Outlet pesanan tidak ditemukan' }, 404);
+  }
+  const resolvedOutlet = targetOutlet;
   const warnings: string[] = [];
 
   const validatedItems = (order.items || []).map((item: any) => {
     const dbProd = dbProducts?.find((p) => p.id === item.productId);
-    const prod = dbProd || PRODUCTS.find((p) => p.id === item.productId);
+    const prod = useDb() ? dbProd : PRODUCTS.find((p) => p.id === item.productId);
     const inv = INVENTORY[item.productId];
     const availableQty = dbProd
       ? order.outletId === 'toko-1'
@@ -1370,7 +1522,7 @@ app.get('/online-orders/:id/reorder', async (c) => {
     const adjustedQty = Math.min(item.qty, availableQty);
 
     if (outOfStock) {
-      warnings.push(`Stok "${item.productName}" sedang habis di ${targetOutlet.name}.`);
+      warnings.push(`Stok "${item.productName}" sedang habis di ${resolvedOutlet.name}.`);
     } else if (adjustedQty < item.qty) {
       warnings.push(`Stok "${item.productName}" hanya tersisa ${availableQty} (diminta ${item.qty}).`);
     }
@@ -1390,16 +1542,16 @@ app.get('/online-orders/:id/reorder', async (c) => {
       outOfStock,
       unit: prod?.unit || 'PCS',
       image: prod?.image || '',
-      outletId: targetOutlet.id,
-      outletName: targetOutlet.name,
+      outletId: resolvedOutlet.id,
+      outletName: resolvedOutlet.name,
     };
   });
 
   return c.json({
     success: true,
     orderId: order.id,
-    outletId: targetOutlet.id,
-    outletName: targetOutlet.name,
+    outletId: resolvedOutlet.id,
+    outletName: resolvedOutlet.name,
     items: validatedItems,
     warnings,
   });
@@ -1437,12 +1589,90 @@ app.post('/online-orders', async (c) => {
   }
   const body = parsed.data;
   const outletId = body.outletId || 'toko-1';
+  const rawItems = body.items;
+  const idempotencyKey =
+    c.req.header('idempotency-key')?.trim() ||
+    (typeof rawBody?.idempotencyKey === 'string' ? rawBody.idempotencyKey.trim() : '');
+
+  if (useDb()) {
+    try {
+      const [dbOutlets, dbProds] = await Promise.all([
+        DbService.getOutlets(),
+        DbService.getProductsWithInventory(),
+      ]);
+      if (!dbOutlets || !dbProds) {
+        return c.json({ success: false, error: 'Gagal memuat master outlet/produk dari database' }, 500);
+      }
+      const targetOutlet = dbOutlets.find((o) => o.id === outletId);
+      if (!targetOutlet) {
+        return c.json({ success: false, error: 'Outlet tidak valid' }, 400);
+      }
+
+      let subtotalAmount = 0;
+      const processedItems = rawItems.map((item) => {
+        const prod = dbProds.find((p) => p.id === item.productId);
+        if (!prod) {
+          throw new DomainError(`Produk "${item.productId}" tidak dikenal`, 400);
+        }
+        const available = outletId === 'toko-1' ? prod.t1Stock : prod.t2Stock;
+        if (available < item.qty) {
+          throw new DomainError(
+            `Stok "${prod.name}" tidak mencukupi di ${targetOutlet.name}. Tersedia: ${available}, Diminta: ${item.qty}`,
+            400
+          );
+        }
+        const unitPrice = prod.sellingPrice;
+        const itemSubtotal = unitPrice * item.qty;
+        subtotalAmount += itemSubtotal;
+        return {
+          productId: item.productId,
+          productName: prod.name,
+          qty: item.qty,
+          unitPrice,
+          subtotal: itemSubtotal,
+        };
+      });
+
+      const fulfillmentType = body.fulfillmentType || 'PICKUP';
+      if (fulfillmentType === 'DELIVERY' && subtotalAmount < 30000) {
+        return c.json(
+          {
+            success: false,
+            error: 'Layanan delivery memerlukan subtotal belanja minimal Rp30.000. Silakan tambah item atau pilih opsi Ambil di Toko (Pickup).',
+          },
+          400
+        );
+      }
+
+      const deliveryFee = fulfillmentType === 'DELIVERY' ? (subtotalAmount < 50000 ? 5000 : 0) : 0;
+      const totalAmount = subtotalAmount + deliveryFee;
+
+      const result = await DbService.executeCreateOnlineOrder({
+        id: generateId('ONL'),
+        outletId,
+        outletName: targetOutlet.name,
+        customerName: body.customerName || 'Pelanggan Online',
+        customerPhone: body.customerPhone || '-',
+        fulfillmentType,
+        deliveryAddress: body.deliveryAddress || null,
+        subtotal: subtotalAmount,
+        deliveryFee,
+        totalAmount,
+        notes: body.notes || '',
+        idempotencyKey: idempotencyKey ? `online:${idempotencyKey}` : undefined,
+        items: processedItems,
+      });
+      return c.json(result.response, result.statusCode as any);
+    } catch (err) {
+      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
+      return c.json({ success: false, error: 'Gagal menyimpan pesanan online ke database' }, 500);
+    }
+  }
+
   const targetOutlet = OUTLETS.find((o) => o.id === outletId);
   if (!targetOutlet) {
     return c.json({ success: false, error: 'Outlet tidak valid' }, 400);
   }
-
-  const rawItems = body.items;
 
   // Pre-validate product existence and stock availability at selected outlet
   for (const item of rawItems) {
@@ -1498,38 +1728,10 @@ app.post('/online-orders', async (c) => {
   const deliveryFee = fulfillmentType === 'DELIVERY' ? (subtotalAmount < 50000 ? 5000 : 0) : 0;
   const totalAmount = subtotalAmount + deliveryFee;
 
-  const idempotencyKey =
-    c.req.header('idempotency-key')?.trim() ||
-    (typeof rawBody?.idempotencyKey === 'string' ? rawBody.idempotencyKey.trim() : '');
-
   if (idempotencyKey && !useDb()) {
     const cached = IN_MEMORY_IDEMPOTENCY.get(`online:${idempotencyKey}`);
     if (cached) {
       return c.json(cached.response, cached.statusCode as any);
-    }
-  }
-
-  if (useDb()) {
-    try {
-      const result = await DbService.executeCreateOnlineOrder({
-        id: generateId('ONL'),
-        outletId,
-        outletName: targetOutlet.name,
-        customerName: body.customerName || 'Pelanggan Online',
-        customerPhone: body.customerPhone || '-',
-        fulfillmentType,
-        deliveryAddress: body.deliveryAddress || null,
-        subtotal: subtotalAmount,
-        deliveryFee,
-        totalAmount,
-        notes: body.notes || '',
-        idempotencyKey: idempotencyKey ? `online:${idempotencyKey}` : undefined,
-        items: processedItems,
-      });
-      return c.json(result.response, result.statusCode as any);
-    } catch (err) {
-      if (err instanceof DomainError) return c.json({ success: false, error: err.message }, err.statusCode as any);
-      return c.json({ success: false, error: 'Gagal menyimpan pesanan online ke database' }, 500);
     }
   }
 
@@ -1765,7 +1967,10 @@ async function buildReportFromSource(outletId: string) {
       DbService.getOnlineOrders('ALL'),
       DbService.getProductsWithInventory(),
     ]);
-    return buildFinancialReport(oRows, onlRows, pRows || PRODUCTS, outletId);
+    if (!pRows) {
+      throw new Error('Gagal memuat master produk dari database');
+    }
+    return buildFinancialReport(oRows, onlRows, pRows, outletId);
   }
   return buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId);
 }
