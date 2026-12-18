@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'bun:test';
 import app, { _testing } from '../src/server/app';
 import { loginAs, authHeaders } from './helpers/authHelper';
 
@@ -8,9 +8,13 @@ describe('Inventory Stock Opname & Audit Logging Test Suite (Proposal F-08 & F-0
     ownerCookie = await loginAs('owner@pos.id');
   });
   beforeEach(() => {
+    _testing.setUseDb(false);
     // Reset baseline stock for predictable assertions
     _testing.setStock('p-1', 85, 10);
     _testing.setStock('p-2', 120, 20);
+  });
+  afterEach(() => {
+    _testing.setUseDb(true);
   });
 
   it('should adjust physical stock with discrepancy calculation and audit log', async () => {

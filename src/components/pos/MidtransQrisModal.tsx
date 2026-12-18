@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
+import QRCode from 'qrcode';
 import { QrCode, X, CheckCircle2, ShieldCheck, RefreshCw, AlertCircle, Clock, Lock } from 'lucide-react';
 import { playBeep } from '@/lib/audio';
 
@@ -42,6 +43,31 @@ export function MidtransQrisModal({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [remainingSeconds, setRemainingSeconds] = useState<number>(900);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen || !orderId) {
+      setQrDataUrl(null);
+      return;
+    }
+    const payload = (qrString || orderId).trim();
+    let cancelled = false;
+    QRCode.toDataURL(payload, {
+      width: 200,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0a0a0a', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, orderId, qrString]);
 
   useEffect(() => {
     if (!isOpen || !orderId) return;
@@ -203,43 +229,35 @@ export function MidtransQrisModal({
             </div>
           </div>
 
-          {/* QR Code Frame */}
+          {/* Real Scannable QR Code Frame */}
           <div className="p-4 bg-white rounded-2xl border-2 border-dashed border-gray-300 dark:border-neutral-700 mx-auto w-fit space-y-2">
-            <div className={`size-44 bg-neutral-950 p-2 rounded-xl flex items-center justify-center relative overflow-hidden ${isExpired ? 'opacity-40 grayscale' : ''}`}>
-              <div className="size-full bg-white rounded-lg p-2 flex flex-col justify-between">
-                <div className="flex justify-between">
-                  <div className="size-8 border-4 border-black rounded-xs flex items-center justify-center">
-                    <div className="size-3 bg-black" />
-                  </div>
-                  <div className="size-8 border-4 border-black rounded-xs flex items-center justify-center">
-                    <div className="size-3 bg-black" />
-                  </div>
+            <div
+              className={`size-44 bg-white p-1.5 rounded-xl flex items-center justify-center relative overflow-hidden border border-gray-200 ${
+                isExpired ? 'opacity-40 grayscale' : ''
+              }`}
+            >
+              {qrDataUrl ? (
+                <img
+                  src={qrDataUrl}
+                  alt={`QRIS ${orderId}`}
+                  className="size-full object-contain rounded-lg"
+                />
+              ) : (
+                <div className="flex flex-col items-center gap-1.5 text-gray-500">
+                  <RefreshCw className="size-5 animate-spin" />
+                  <span className="text-[10px] font-semibold">Menyiapkan QR...</span>
                 </div>
-                <div className="flex flex-col items-center justify-center my-auto gap-1">
-                  <span className="px-1.5 py-0.5 bg-emerald-600 text-white text-[8px] font-black rounded-xs">
-                    QRIS DINAMIS
-                  </span>
-                  {qrString && (
-                    <span className="text-[7px] font-mono text-gray-500 max-w-28 truncate">
-                      {qrString}
-                    </span>
-                  )}
-                </div>
-                <div className="flex justify-between">
-                  <div className="size-8 border-4 border-black rounded-xs flex items-center justify-center">
-                    <div className="size-3 bg-black" />
-                  </div>
-                  <div className="size-6 grid grid-cols-2 gap-1 p-0.5">
-                    <div className="bg-black size-2" />
-                    <div className="bg-black size-2" />
-                  </div>
-                </div>
-              </div>
+              )}
             </div>
-            <div className="flex items-center justify-center gap-1 text-[10px] text-gray-500 font-semibold">
+            <div className="flex items-center justify-center gap-1 text-[10px] text-gray-600 font-semibold">
               <ShieldCheck className="size-3 text-emerald-600" />
               <span>NMID: ID102026111901</span>
             </div>
+            {qrString && (
+              <p className="text-[8px] font-mono text-gray-500 max-w-44 truncate mx-auto" title={qrString}>
+                {qrString}
+              </p>
+            )}
           </div>
 
           <p className="text-[11px] text-gray-500 dark:text-neutral-400 leading-snug">

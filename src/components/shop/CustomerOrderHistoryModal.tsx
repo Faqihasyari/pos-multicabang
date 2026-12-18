@@ -97,19 +97,17 @@ export function CustomerOrderHistoryModal({
         .then(async (res) => {
           if (res.ok) {
             const mine = await res.json();
-            if (Array.isArray(mine) && mine.length > 0) {
-              setOrders(mine);
-              setSearched(true);
-              return true;
-            }
+            setOrders(Array.isArray(mine) ? mine : []);
+            setSearched(true);
+            return true;
           }
           return false;
         })
-        .then((loadedMine) => {
-          if (!loadedMine) {
+        .then((isLoggedIn) => {
+          if (!isLoggedIn) {
             try {
               const savedPhone = localStorage.getItem('pos_last_customer_phone') || '';
-              if (savedPhone && !phoneQuery) {
+              if (savedPhone && savedPhone.replace(/\D/g, '').length >= 10 && !phoneQuery) {
                 setPhoneQuery(savedPhone);
                 fetchOrdersByPhone(savedPhone);
               }
@@ -130,8 +128,12 @@ export function CustomerOrderHistoryModal({
     setReorderSuccessMsg(null);
     try {
       const res = await fetch(`/api/online-orders/customer-lookup?phone=${encodeURIComponent(trimmed)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setOrders([]);
+        setFetchError(data?.error || `Gagal melacak pesanan (HTTP ${res.status})`);
+        return;
+      }
       setOrders(Array.isArray(data) ? data : []);
     } catch {
       setOrders([]);

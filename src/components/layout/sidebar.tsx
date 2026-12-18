@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { motion, AnimatePresence, type Variants } from "motion/react";
 import {
   Building2,
@@ -17,13 +17,11 @@ import {
   Search,
   X,
   MapPin,
-  ChevronsUpDown,
-  Check,
   LogOut,
   Crown,
   Users,
 } from "lucide-react";
-import { authStore, UserProfile, DEMO_ACCOUNTS, DemoAccount } from "@/lib/authStore";
+import { authStore, UserProfile } from "@/lib/authStore";
 import { OUTLET_CONFIG, outletStore } from "@/lib/outletStore";
 import { useOnlineOrderAlerts } from "@/lib/useOnlineOrderAlerts";
 
@@ -190,22 +188,22 @@ export function Sidebar({
   onCloseMobile?: () => void;
 }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const pathname = location.pathname;
   const currentOutletParam = (location.search as Record<string, string>)?.outlet;
   const [search, setSearch] = useState("");
-  const [isRoleSwitchOpen, setIsRoleSwitchOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (!mobileOpen && !isRoleSwitchOpen) return;
+    if (!mobileOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsRoleSwitchOpen(false);
         onCloseMobile?.();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [mobileOpen, isRoleSwitchOpen, onCloseMobile]);
+  }, [mobileOpen, onCloseMobile]);
 
   const config = getSidebarConfig(currentUser);
   const navStyles = getNavStyles(config.accent);
@@ -215,12 +213,16 @@ export function Sidebar({
       : "ALL";
   const { pendingCount } = useOnlineOrderAlerts(alertScope);
 
-  const handleSwitchUser = (acc: DemoAccount) => {
-    authStore.loginWithDemo(acc);
-    if (acc.user.outletId === "toko-1" || acc.user.outletId === "toko-2") {
-      outletStore.setOutlet(acc.user.outletId);
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await authStore.logout();
+      onCloseMobile?.();
+      navigate({ to: "/login", replace: true });
+    } finally {
+      setLoggingOut(false);
     }
-    onNotify?.(`Beralih akun: ${acc.label} (${acc.user.roleLabel})`);
   };
 
   const filterBySearch = (items: NavItem[]) => {
@@ -426,92 +428,42 @@ export function Sidebar({
         )}
       </motion.nav>
 
-      {/* User Account & Role Switcher Widget */}
-      <div className="relative z-40 border-t border-gray-100 p-3 dark:border-neutral-800 bg-white dark:bg-black">
+      {/* Authenticated Account Info & Clean Server Logout (R3: no passwordless role escalation) */}
+      <div className="relative z-40 border-t border-gray-100 p-3 dark:border-neutral-800 bg-white dark:bg-black space-y-2">
+        <div className="flex w-full items-center gap-2.5 rounded-xl p-2 border border-gray-200/60 dark:border-neutral-800 shadow-2xs">
+          {currentUser?.avatar ? (
+            <img
+              src={currentUser.avatar}
+              alt={currentUser.name}
+              className="size-8 rounded-full object-cover shrink-0 border border-gray-200 dark:border-neutral-700"
+            />
+          ) : (
+            <div
+              aria-hidden="true"
+              className="size-8 rounded-full shrink-0 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center text-xs font-bold border border-gray-200 dark:border-neutral-700"
+            >
+              {userInitials}
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-gray-900 dark:text-neutral-100 truncate">
+              {currentUser?.name || "Belum Masuk"}
+            </p>
+            <p className="text-[10px] text-gray-500 dark:text-neutral-400 truncate">
+              {currentUser?.roleLabel || "Sesi Tamu"}
+            </p>
+          </div>
+        </div>
+
         <button
           type="button"
-          onClick={() => setIsRoleSwitchOpen((v) => !v)}
-          className="flex w-full items-center justify-between rounded-xl p-2 hover:bg-white dark:hover:bg-neutral-800 transition-all text-left cursor-pointer border border-gray-200/60 dark:border-neutral-800 shadow-2xs"
+          disabled={loggingOut}
+          onClick={handleLogout}
+          className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200/80 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/50 transition-colors cursor-pointer disabled:opacity-50"
         >
-          <div className="flex items-center gap-2.5 min-w-0">
-            {currentUser?.avatar ? (
-              <img
-                src={currentUser.avatar}
-                alt={currentUser.name}
-                className="size-8 rounded-full object-cover shrink-0 border border-gray-200 dark:border-neutral-700"
-              />
-            ) : (
-              <div
-                aria-hidden="true"
-                className="size-8 rounded-full shrink-0 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center text-xs font-bold border border-gray-200 dark:border-neutral-700"
-              >
-                {userInitials}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-gray-900 dark:text-neutral-100 truncate">
-                {currentUser?.name || "Belum Masuk"}
-              </p>
-              <p className="text-[10px] text-gray-500 dark:text-neutral-400 truncate">
-                {currentUser?.roleLabel || "Sesi Tamu"}
-              </p>
-            </div>
-          </div>
-          <ChevronsUpDown size={14} className="text-gray-400 shrink-0" />
+          <LogOut size={13} />
+          <span>{loggingOut ? "Keluar..." : "Keluar Akun"}</span>
         </button>
-
-        {/* Role Switcher Popover */}
-        <AnimatePresence>
-          {isRoleSwitchOpen && (
-            <motion.div
-              initial={{ opacity: 0, y: 8, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 8, scale: 0.95 }}
-              className="absolute bottom-full left-3 right-3 mb-2 rounded-2xl bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 shadow-2xl p-2 z-50 space-y-1 isolate"
-            >
-              <div className="px-2 py-1 text-[10px] font-bold text-gray-500 dark:text-neutral-400 uppercase tracking-wider">
-                Ganti Hak Akses / Role:
-              </div>
-              {DEMO_ACCOUNTS.map((acc) => {
-                const isCurrent = currentUser?.email === acc.email;
-                return (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => {
-                      handleSwitchUser(acc);
-                      setIsRoleSwitchOpen(false);
-                    }}
-                    className={`flex w-full items-center justify-between p-2 rounded-xl text-left text-xs transition-colors cursor-pointer ${
-                      isCurrent
-                        ? "bg-gray-100 dark:bg-neutral-800 font-bold text-gray-900 dark:text-neutral-50"
-                        : "hover:bg-gray-50 dark:hover:bg-neutral-800/60 text-gray-600 dark:text-neutral-300"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 min-w-0">
-                      <img src={acc.user.avatar} className="size-6 rounded-full object-cover shrink-0" alt={acc.label} />
-                      <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold">{acc.label}</p>
-                        <p className="text-[10px] text-gray-400 truncate">{acc.user.roleLabel}</p>
-                      </div>
-                    </div>
-                    {isCurrent && <Check size={14} className="text-emerald-500 shrink-0" />}
-                  </button>
-                );
-              })}
-
-              <div className="pt-1 border-t border-gray-100 dark:border-neutral-800">
-                <Link
-                  to="/login"
-                  className="flex w-full items-center gap-2 p-2 rounded-xl text-xs text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
-                >
-                  <LogOut size={13} />
-                  <span>Keluar ke Halaman Login</span>
-                </Link>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
       </div>
     </div>
   );

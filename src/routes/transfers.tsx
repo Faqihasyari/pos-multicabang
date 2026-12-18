@@ -9,13 +9,13 @@ import {
   X,
   AlertTriangle,
   Truck,
-  RotateCcw,
-  Clock,
+  Ban,
   UserCheck,
-  Package,
 } from 'lucide-react';
 import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { authStore } from '@/lib/authStore';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 
 export const Route = createFileRoute('/transfers')({
   component: TransfersPage,
@@ -66,7 +66,20 @@ function TransfersPage() {
   // Dispatch Courier Modal State
   const [dispatchModalTransfer, setDispatchModalTransfer] = useState<TransferRecord | null>(null);
   const [courierNameInput, setCourierNameInput] = useState<string>('');
+  const [dispatchQtys, setDispatchQtys] = useState<Record<string, number>>({});
   const [isDispatching, setIsDispatching] = useState(false);
+
+  // Reject Modal State
+  const [rejectModalTransfer, setRejectModalTransfer] = useState<TransferRecord | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>('');
+  const [isRejecting, setIsRejecting] = useState(false);
+
+  // Receive / Partial Damaged Modal State
+  const [receiveModalTransfer, setReceiveModalTransfer] = useState<TransferRecord | null>(null);
+  const [receiveQtys, setReceiveQtys] = useState<Record<string, number>>({});
+  const [receiveNotes, setReceiveNotes] = useState<string>('');
+  const [isReceiving, setIsReceiving] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -103,11 +116,18 @@ function TransfersPage() {
   const handleOpenDispatchModal = (transfer: TransferRecord) => {
     setDispatchModalTransfer(transfer);
     setCourierNameInput('Kurir Internal Toko');
+    const initialQtys: Record<string, number> = {};
+    transfer.items.forEach((it) => {
+      initialQtys[it.productId] = it.qtyRequested;
+    });
+    setDispatchQtys(initialQtys);
+    setActionError(null);
   };
 
   const handleConfirmDispatch = async () => {
     if (!dispatchModalTransfer) return;
     setIsDispatching(true);
+    setActionError(null);
 
     try {
       const res = await fetch(`/api/transfers/${dispatchModalTransfer.id}/dispatch`, {
@@ -115,7 +135,11 @@ function TransfersPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           courierName: courierNameInput.trim() || 'Kurir Internal Toko',
-          dispatchedBy: 'Petugas Gudang Toko 1',
+          dispatchedBy: authStore.getUser()?.name || 'Petugas Gudang Toko 1',
+          items: dispatchModalTransfer.items.map((it) => ({
+            productId: it.productId,
+            qtyDispatched: Math.max(1, Number(dispatchQtys[it.productId] ?? it.qtyRequested)),
+          })),
         }),
       });
 
@@ -124,35 +148,91 @@ function TransfersPage() {
         setDispatchModalTransfer(null);
         loadData();
       } else {
-        alert(data.error || 'Gagal mengirim barang.');
+        setActionError(data.error || 'Gagal mengirim barang.');
       }
     } catch {
-      alert('Gagal menghubungi server.');
+      setActionError('Gagal menghubungi server.');
     } finally {
       setIsDispatching(false);
     }
   };
 
-  const handleReceive = async (transferId: string) => {
-    if (!confirm('Konfirmasi barang fisik telah sampai dan sesuai dengan jumlah kirim?')) return;
+  const handleOpenRejectModal = (transfer: TransferRecord) => {
+    setRejectModalTransfer(transfer);
+    setRejectReason('');
+    setActionError(null);
+  };
+
+  const handleConfirmReject = async () => {
+    if (!rejectModalTransfer) return;
+    if (!rejectReason.trim()) {
+      setActionError('Alasan penolakan mutasi wajib diisi.');
+      return;
+    }
+    setIsRejecting(true);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/transfers/${rejectModalTransfer.id}/reject`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason: rejectReason.trim() }),
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setRejectModalTransfer(null);
+        setRejectReason('');
+        loadData();
+      } else {
+        setActionError(data.error || 'Gagal menolak permintaan mutasi.');
+      }
+    } catch {
+      setActionError('Gagal menghubungi server.');
+    } finally {
+      setIsRejecting(false);
+    }
+  };
+
+  const handleOpenReceiveModal = (transfer: TransferRecord) => {
+    setReceiveModalTransfer(transfer);
+    const initialQtys: Record<string, number> = {};
+    transfer.items.forEach((it) => {
+      initialQtys[it.productId] = it.qtyDispatched || it.qtyRequested;
+    });
+    setReceiveQtys(initialQtys);
+    setReceiveNotes('');
+    setActionError(null);
+  };
+
+  const handleConfirmReceive = async () => {
+    if (!receiveModalTransfer) return;
+    setIsReceiving(true);
+    setActionError(null);
 
     try {
-      const res = await fetch(`/api/transfers/${transferId}/receive`, {
+      const res = await fetch(`/api/transfers/${receiveModalTransfer.id}/receive`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           receivedBy: authStore.getUser()?.name || 'Petugas Penerima Cabang',
+          notes: receiveNotes.trim() || undefined,
+          items: receiveModalTransfer.items.map((it) => ({
+            productId: it.productId,
+            qtyReceived: Math.max(0, Number(receiveQtys[it.productId] ?? it.qtyDispatched ?? it.qtyRequested)),
+          })),
         }),
       });
 
       const data = await res.json();
       if (res.ok && data.success) {
+        setReceiveModalTransfer(null);
         loadData();
       } else {
-        alert(data.error || 'Gagal memproses penerimaan.');
+        setActionError(data.error || 'Gagal memproses penerimaan.');
       }
     } catch {
-      alert('Gagal menghubungi server.');
+      setActionError('Gagal menghubungi server.');
+    } finally {
+      setIsReceiving(false);
     }
   };
 
@@ -267,6 +347,7 @@ function TransfersPage() {
             { label: 'Menunggu Pengiriman', value: 'REQUESTED' },
             { label: 'Dalam Perjalanan', value: 'DISPATCHED' },
             { label: 'Selesai Diterima', value: 'RECEIVED' },
+            { label: 'Ditolak / Dibatalkan', value: 'CANCELLED' },
           ].map((tab) => (
             <button
               key={tab.value}
@@ -361,12 +442,15 @@ function TransfersPage() {
                     )}
                   </div>
 
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border self-start ${
+                  <Badge
+                    variant="outline"
+                    className={`rounded-full text-[10px] font-semibold self-start ${
                       t.status === 'REQUESTED'
                         ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
                         : t.status === 'DISPATCHED'
                         ? 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/30'
+                        : t.status === 'CANCELLED'
+                        ? 'bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-500/30'
                         : 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                     }`}
                   >
@@ -374,8 +458,10 @@ function TransfersPage() {
                       ? 'Tahap 1: Menunggu Pengiriman'
                       : t.status === 'DISPATCHED'
                       ? 'Tahap 2: Dalam Pengiriman'
+                      : t.status === 'CANCELLED'
+                      ? 'Ditolak / Dibatalkan'
                       : 'Tahap 3: Selesai Diverifikasi'}
-                  </span>
+                  </Badge>
                 </div>
 
                 {/* Visual Timeline Tracking */}
@@ -490,6 +576,11 @@ function TransfersPage() {
                               Diterima: <strong className="font-bold">{item.qtyReceived}</strong>
                             </span>
                           )}
+                          {item.qtyDispatched > 0 && item.qtyReceived > 0 && item.qtyReceived < item.qtyDispatched && (
+                            <span className="text-rose-600 dark:text-rose-400">
+                              Rusak/Selisih: <strong className="font-bold">{item.qtyDispatched - item.qtyReceived}</strong>
+                            </span>
+                          )}
                         </div>
                       </div>
                     ))}
@@ -502,33 +593,53 @@ function TransfersPage() {
                     {t.status === 'REQUESTED' && `Menunggu pengemasan & kirim dari ${getOutletName(t.fromOutletId)}`}
                     {t.status === 'DISPATCHED' && `Barang sedang dibawa kurir menuju ${getOutletName(t.toOutletId)}`}
                     {t.status === 'RECEIVED' && `Stok resmi dibukukan di ${getOutletName(t.toOutletId)}`}
+                    {t.status === 'CANCELLED' && `Permintaan mutasi ditolak / dibatalkan (stok tidak berkurang)`}
                   </span>
 
-                  <div className="flex items-center gap-2 self-end sm:self-auto">
-                    {t.status === 'REQUESTED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDispatchModal(t)}
-                        className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
-                      >
-                        <Send className="size-3.5" />
-                        <span>Kirim Barang &amp; Input Kurir</span>
-                      </button>
-                    )}
+                  <div className="flex items-center gap-2 self-end sm:self-auto flex-wrap">
+                    {t.status === 'REQUESTED' &&
+                      (() => {
+                        const user = authStore.getUser();
+                        const canApproveSource = !user || user.outletId === 'ALL' || user.outletId === t.fromOutletId;
+                        return canApproveSource ? (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenRejectModal(t)}
+                              className="h-8 rounded-lg border-rose-300 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-xs font-semibold gap-1.5 cursor-pointer"
+                            >
+                              <Ban className="size-3.5" />
+                              <span>Tolak Mutasi</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => handleOpenDispatchModal(t)}
+                              className="h-8 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold gap-1.5 cursor-pointer"
+                            >
+                              <Send className="size-3.5" />
+                              <span>Kirim Barang &amp; Input Kurir</span>
+                            </Button>
+                          </>
+                        ) : null;
+                      })()}
 
                     {t.status === 'DISPATCHED' &&
                       (() => {
                         const user = authStore.getUser();
                         const canReceive = !user || user.outletId === 'ALL' || user.outletId === t.toOutletId;
                         return canReceive ? (
-                          <button
+                          <Button
                             type="button"
-                            onClick={() => handleReceive(t.id)}
-                            className="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                            size="sm"
+                            onClick={() => handleOpenReceiveModal(t)}
+                            className="h-8 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold gap-1.5 cursor-pointer"
                           >
                             <CheckCircle2 className="size-3.5" />
                             <span>Konfirmasi Terima Barang</span>
-                          </button>
+                          </Button>
                         ) : null;
                       })()}
                   </div>
@@ -583,6 +694,35 @@ function TransfersPage() {
                 />
               </div>
 
+              <div className="space-y-2">
+                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Jumlah Dikirim (bisa disesuaikan sesuai stok siap kirim):
+                </label>
+                {dispatchModalTransfer.items.map((it) => (
+                  <div key={it.productId} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 p-2">
+                    <div className="min-w-0">
+                      <span className="font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{it.productName}</span>
+                      <span className="text-[10px] text-zinc-500">Diminta: {it.qtyRequested}</span>
+                    </div>
+                    <input
+                      type="number"
+                      min={1}
+                      value={dispatchQtys[it.productId] ?? it.qtyRequested}
+                      onChange={(e) =>
+                        setDispatchQtys((prev) => ({ ...prev, [it.productId]: Number(e.target.value) }))
+                      }
+                      className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-right font-mono font-bold text-xs"
+                    />
+                  </div>
+                ))}
+              </div>
+
+              {actionError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                  {actionError}
+                </div>
+              )}
+
               <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
                 Stok pada outlet pengirim akan langsung dipotong setelah Anda menekan tombol di bawah.
               </p>
@@ -603,6 +743,168 @@ function TransfersPage() {
                 >
                   {isDispatching ? 'Memproses...' : 'Kirim Sekarang'}
                 </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reject Modal (Wajib Alasan) */}
+      {rejectModalTransfer && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Tolak Permintaan Mutasi">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
+                  <Ban className="size-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Tolak Permintaan Mutasi</h3>
+                  <p className="text-[11px] text-zinc-500 font-mono">ID: {rejectModalTransfer.id}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRejectModalTransfer(null)}
+                className="size-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              {actionError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                  {actionError}
+                </div>
+              )}
+              <div className="space-y-1">
+                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Alasan Penolakan (Wajib Diisi) *
+                </label>
+                <input
+                  type="text"
+                  value={rejectReason}
+                  onChange={(e) => setRejectReason(e.target.value)}
+                  placeholder="Contoh: Stok gudang pusat sedang kosong / salah cabang tujuan"
+                  className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                />
+              </div>
+              <p className="text-[11px] text-zinc-500">
+                Penolakan tidak memotong stok di cabang mana pun dan akan mencatat alasan pada riwayat mutasi.
+              </p>
+              <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                <Button type="button" variant="outline" size="sm" onClick={() => setRejectModalTransfer(null)}>
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  disabled={isRejecting}
+                  onClick={handleConfirmReject}
+                  className="cursor-pointer"
+                >
+                  {isRejecting ? 'Menolak...' : 'Konfirmasi Tolak Mutasi'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Receive Modal (Dengan Input Qty Diterima & Selisih Rusak) */}
+      {receiveModalTransfer && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Konfirmasi Terima Mutasi">
+          <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
+            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+              <div className="flex items-center gap-2">
+                <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+                  <CheckCircle2 className="size-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Konfirmasi Terima Barang</h3>
+                  <p className="text-[11px] text-zinc-500 font-mono">ID: {receiveModalTransfer.id}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiveModalTransfer(null)}
+                className="size-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 text-xs">
+              {actionError && (
+                <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-700 dark:text-rose-300 font-semibold">
+                  {actionError}
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Jumlah Fisik Diterima Baik (selisih otomatis dicatat sbg barang rusak):
+                </span>
+                {receiveModalTransfer.items.map((it) => {
+                  const shipped = it.qtyDispatched || it.qtyRequested;
+                  const received = receiveQtys[it.productId] ?? shipped;
+                  const damaged = Math.max(0, shipped - received);
+                  return (
+                    <div key={it.productId} className="rounded-xl border border-zinc-200 dark:border-zinc-700 p-2.5 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{it.productName}</span>
+                          <span className="text-[10px] text-zinc-500">Dikirim: {shipped}</span>
+                        </div>
+                        <input
+                          type="number"
+                          min={0}
+                          max={shipped}
+                          value={received}
+                          onChange={(e) =>
+                            setReceiveQtys((prev) => ({ ...prev, [it.productId]: Number(e.target.value) }))
+                          }
+                          className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-right font-mono font-bold text-xs"
+                        />
+                      </div>
+                      {damaged > 0 && (
+                        <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                          Selisih {damaged} unit akan dicatat sebagai Barang Rusak (DAMAGED_LOSS) &amp; tidak dikembalikan ke T1.
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  Catatan Penerimaan / Keterangan Selisih (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={receiveNotes}
+                  onChange={(e) => setReceiveNotes(e.target.value)}
+                  placeholder="Contoh: Diterima lengkap / 1 karung robek di pengiriman"
+                  className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+                <Button type="button" variant="outline" size="sm" onClick={() => setReceiveModalTransfer(null)}>
+                  Batal
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={isReceiving}
+                  onClick={handleConfirmReceive}
+                  className="bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer"
+                >
+                  {isReceiving ? 'Menyimpan...' : 'Simpan Penerimaan'}
+                </Button>
               </div>
             </div>
           </div>

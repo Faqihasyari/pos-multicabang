@@ -139,18 +139,47 @@ function PosPage() {
         : `${Date.now()}-${Math.random()}`;
   }, [cart]);
 
-  const loadProducts = () => {
-    if (!currentUser) return;
-    fetch(`/api/products?outletId=${activeOutlet}&q=${encodeURIComponent(search)}`)
-      .then((res) => res.json())
-      .then((data) => setProducts(Array.isArray(data) ? data : []))
-      .catch(() => {});
-  };
+  const loadProducts = useCallback(
+    (signal?: AbortSignal) => {
+      if (!currentUser) return;
+      fetch(`/api/products?outletId=${activeOutlet}&q=${encodeURIComponent(search)}`, { signal })
+        .then((res) => res.json())
+        .then((data) => {
+          if (!signal?.aborted) {
+            setProducts(Array.isArray(data) ? data : []);
+          }
+        })
+        .catch((err) => {
+          if (err?.name !== 'AbortError') {
+            // Keep existing catalog silently on transient failure
+          }
+        });
+    },
+    [activeOutlet, search, currentUser]
+  );
 
   useEffect(() => {
     if (!sessionChecked || !currentUser) return;
-    loadProducts();
-  }, [search, activeOutlet, sessionChecked, currentUser]);
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      loadProducts(controller.signal);
+    }, search ? 150 : 0);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [loadProducts, sessionChecked, currentUser, search]);
+
+  const normalizedSearch = search.trim().toLowerCase();
+  const visibleProducts = normalizedSearch
+    ? products.filter(
+        (p) =>
+          p.name?.toLowerCase().includes(normalizedSearch) ||
+          p.sku?.toLowerCase().includes(normalizedSearch) ||
+          p.barcode?.toLowerCase().includes(normalizedSearch) ||
+          p.category?.toLowerCase().includes(normalizedSearch)
+      )
+    : products;
 
   const addToCart = useCallback((prod: any) => {
     const available = prod.stock ?? 0;
@@ -610,7 +639,7 @@ function PosPage() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {products.map((p) => {
+            {visibleProducts.map((p) => {
               const isOutOfStock = p.stock <= 0;
               const otherBranchStock = activeOutlet === 'toko-2' ? p.t1Stock : p.t2Stock;
               const imgUrl = p.image || FALLBACK_PRODUCT_IMAGES[p.id];

@@ -133,7 +133,7 @@ app.use(
   cors({
     origin: (origin) => resolveCorsOrigin(origin) ?? '',
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Requested-With'],
     credentials: true,
   })
 );
@@ -2287,8 +2287,11 @@ const maskCustomerName = (name: string): string => {
 app.get('/online-orders/customer-lookup', async (c) => {
   const phone = c.req.query('phone')?.trim() || '';
   const queryNorm = normalizePhone(phone);
-  if (queryNorm.length < 6) {
-    return c.json({ success: false, error: 'Masukkan minimal 6 digit nomor WhatsApp/telepon' }, 400);
+  if (queryNorm.length < 10) {
+    return c.json(
+      { success: false, error: 'Masukkan nomor WhatsApp lengkap (minimal 10 digit) untuk melacak pesanan' },
+      400
+    );
   }
 
   const source = useDb() ? await DbService.getOnlineOrders('ALL').catch(() => null) : ONLINE_ORDERS;
@@ -2299,7 +2302,7 @@ app.get('/online-orders/customer-lookup', async (c) => {
   const results = source
     .filter((o) => {
       const orderNorm = normalizePhone(o.customerPhone || '');
-      return orderNorm.length >= 6 && (orderNorm.includes(queryNorm) || queryNorm.includes(orderNorm));
+      return orderNorm.length >= 10 && orderNorm === queryNorm;
     })
     .map((o) => ({
       id: o.id,

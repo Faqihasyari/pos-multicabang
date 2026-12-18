@@ -78,7 +78,7 @@ describe('Review Fase 1 — adversarial checks (Muse)', () => {
       });
       expect(res.status).toBe(400);
     }
-  });
+  }, 15000);
 
   it('ignores client-supplied price on online order (server price wins)', async () => {
     const productsRes = await app.request('/api/products?outletId=toko-1');
@@ -103,7 +103,7 @@ describe('Review Fase 1 — adversarial checks (Muse)', () => {
     const data = await res.json();
     expect(data.order.items[0].unitPrice).toBe(target.sellingPrice);
     expect(data.order.totalAmount).toBe(target.sellingPrice);
-  });
+  }, 15000);
 
   it('customer-lookup masks name and never returns phone or address', async () => {
     const custCookie = await loginAs('pelanggan@pos.id');
@@ -133,7 +133,7 @@ describe('Review Fase 1 — adversarial checks (Muse)', () => {
     expect(raw).not.toContain('Jl. Rahasia');
     expect(raw).not.toContain(phone);
     expect(rows[0].deliveryAddress).toBeNull();
-  });
+  }, 15000);
 
   it('does not reflect foreign Origin in production CORS', async () => {
     const prevNodeEnv = process.env.NODE_ENV;

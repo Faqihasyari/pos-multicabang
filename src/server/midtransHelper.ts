@@ -81,9 +81,25 @@ export function verifyMidtransWebhook(params: {
   return { ok: true };
 }
 
+function computeCrc16Ccitt(payload: string): string {
+  let crc = 0xffff;
+  for (let i = 0; i < payload.length; i++) {
+    crc ^= payload.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++) {
+      crc = (crc & 0x8000) !== 0 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, '0');
+}
+
 export function buildSimulatedQrString(orderId: string): string {
-  const suffix = orderId.replace(/[^A-Z0-9]/gi, '').slice(-6).padStart(6, '0');
-  return `00020101021226580016ID.CO.MIDTRANS.WWW01189360091800000000005204541153033605802ID5914POS MULTICABANG6007CIREBON62070703A016304${suffix}`;
+  const ref = orderId.replace(/[^A-Z0-9]/gi, '').slice(-10).padStart(10, '0');
+  const basePayload =
+    `000201010212` +
+    `26600016ID.CO.MIDTRANS.WWW01189360091800000000000214${ref}` +
+    `5204541153033605802ID5914POS MULTICABANG6007CIREBON` +
+    `62140110${ref}6304`;
+  return `${basePayload}${computeCrc16Ccitt(basePayload)}`;
 }
 
 export async function chargeMidtransQrisGateway(params: {
