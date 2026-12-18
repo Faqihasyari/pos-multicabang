@@ -1,7 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 export function getMidtransServerKey(): string {
-  return (process.env.MIDTRANS_SERVER_KEY || '').trim();
+  if ((process.env.MIDTRANS_MODE || '').trim().toLowerCase() === 'simulation') {
+    return '';
+  }
+  const raw = (process.env.MIDTRANS_SERVER_KEY || '').trim();
+  if (!raw || /xxxx|placeholder|your[-_]|changeme|example/i.test(raw)) {
+    return '';
+  }
+  return raw;
 }
 
 export function isMidtransLiveMode(): boolean {

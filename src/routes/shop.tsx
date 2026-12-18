@@ -402,11 +402,11 @@ export function PublicShopPage() {
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-gray-200/80 dark:border-neutral-800 shadow-2xs">
         <div className="max-w-5xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <img src="/brand-logo.svg" alt="POS Logo" className="size-8 sm:size-9 rounded-xl shadow-xs shrink-0 object-contain" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-xs sm:text-sm leading-tight text-gray-900 dark:text-neutral-50 tracking-tight truncate">
+                <h1 className="font-extrabold text-xs sm:text-sm leading-tight text-gray-900 dark:text-neutral-50 tracking-tight whitespace-nowrap">
                   <span className="sm:hidden">Sembako</span>
                   <span className="hidden sm:inline">Pasar Sembako Online</span>
                 </h1>

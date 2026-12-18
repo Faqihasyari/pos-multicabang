@@ -374,4 +374,20 @@ describe('Tiket 09 — QRIS Dinamis Simulasi & Webhook Idempotent', () => {
     const pullable = (await pullableRes.json()) as any[];
     expect(pullable.some((o) => o.id === onlineOrder.id)).toBe(false);
   });
+
+  it('falls back cleanly to simulation mode when MIDTRANS_SERVER_KEY contains placeholder values like SB-Mid-server-xxxxxxxxxxxxxxxx', async () => {
+    process.env.MIDTRANS_SERVER_KEY = 'SB-Mid-server-xxxxxxxxxxxxxxxx';
+    const chargeRes = await app.request('/api/pos/midtrans/charge', {
+      method: 'POST',
+      headers: authHeaders(kasirCookie, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        outletId: 'toko-1',
+        items: [{ productId: 'p-1', qty: 1 }],
+      }),
+    });
+    expect(chargeRes.status).toBe(200);
+    const charge = (await chargeRes.json()) as any;
+    expect(charge.mode).toBe('simulation');
+    expect(charge.simulationSignature).toBeTruthy();
+  });
 });

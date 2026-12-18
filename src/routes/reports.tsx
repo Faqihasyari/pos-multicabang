@@ -349,7 +349,7 @@ function ReportsPage() {
             <button
               type="button"
               onClick={loadAuditLogs}
-              className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-gray-700 dark:text-neutral-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw size={12} />
               <span>Muat Ulang Log</span>
@@ -398,12 +398,12 @@ function ReportsPage() {
                   {log.reason && <p className="text-gray-700 dark:text-neutral-300">Catatan: {log.reason}</p>}
                   {(log.oldValue !== undefined || log.newValue !== undefined) && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 font-mono text-[10px]">
-                      <div className="rounded-lg bg-gray-50 dark:bg-neutral-800/60 p-2 overflow-x-auto">
-                        <span className="text-gray-400 block mb-0.5">Nilai Lama</span>
+                      <div className="rounded-lg bg-gray-50 dark:bg-neutral-800/80 p-2 overflow-x-auto text-gray-800 dark:text-neutral-200">
+                        <span className="text-gray-500 dark:text-neutral-400 block mb-0.5">Nilai Lama</span>
                         {JSON.stringify(log.oldValue ?? "-")}
                       </div>
-                      <div className="rounded-lg bg-emerald-50/50 dark:bg-emerald-950/20 p-2 overflow-x-auto">
-                        <span className="text-emerald-600 block mb-0.5">Nilai Baru</span>
+                      <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 p-2 overflow-x-auto text-gray-800 dark:text-neutral-100">
+                        <span className="text-emerald-700 dark:text-emerald-400 block mb-0.5">Nilai Baru</span>
                         {JSON.stringify(log.newValue ?? "-")}
                       </div>
                     </div>
