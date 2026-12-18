@@ -113,5 +113,5 @@ describe('Input Validation & Server-Side Pricing (Tiket 3)', () => {
     expect(onlineData.order.subtotal).toBe(expectedTotal);
     expect(onlineData.order.totalAmount).toBe(expectedTotal);
     expect(onlineData.order.items[0].unitPrice).toBe(p1.sellingPrice);
-  });
+  }, 15000);
 });

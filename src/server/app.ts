@@ -56,7 +56,12 @@ import {
   INITIAL_ORDERS,
   INITIAL_SALES_TREND,
 } from './seedData.js';
-import { buildFinancialReport, buildSalesTrend7Days } from './reportsHelper.js';
+import {
+  buildFinancialReport,
+  buildFinancialReportCsv,
+  buildSalesTrend7Days,
+  type FinancialReportFilters,
+} from './reportsHelper.js';
 import { isSwaggerEnabled, buildOpenApiSpec, renderSwaggerHtml } from './openapi.js';
 import {
   chargeMidtransQrisGateway,
@@ -3014,7 +3019,7 @@ app.get('/analytics/dashboard', requireAuth, requireStaff, async (c) => {
 });
 
 // 8. Financial Report & Profit/Loss Analysis (Single source of truth)
-async function buildReportFromSource(outletId: string) {
+async function buildReportFromSource(filters: FinancialReportFilters) {
   if (useDb()) {
     const [oRows, onlRows, pRows] = await Promise.all([
       DbService.getOrders('ALL'),
@@ -3024,20 +3029,36 @@ async function buildReportFromSource(outletId: string) {
     if (!pRows) {
       throw new Error('Gagal memuat master produk dari database');
     }
-    return buildFinancialReport(oRows, onlRows, pRows, outletId);
+    return buildFinancialReport(oRows, onlRows, pRows, filters);
   }
-  return buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, outletId);
+  return buildFinancialReport(ORDERS, ONLINE_ORDERS, PRODUCTS, filters);
+}
+
+function extractReportFilters(c: any, user: SessionUser): { ok: true; filters: FinancialReportFilters } | { ok: false } {
+  const requestedOutlet = c.req.query('outletId');
+  const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
+  if (!canAccessOutlet(user, outletId)) {
+    return { ok: false };
+  }
+  return {
+    ok: true,
+    filters: {
+      outletId,
+      startDate: c.req.query('startDate') || undefined,
+      endDate: c.req.query('endDate') || undefined,
+      paymentMethod: c.req.query('paymentMethod') || undefined,
+    },
+  };
 }
 
 app.get('/reports/financial', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
-  const requestedOutlet = c.req.query('outletId');
-  const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
-  if (!canAccessOutlet(user, outletId)) {
+  const parsed = extractReportFilters(c, user);
+  if (!parsed.ok) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
   }
   try {
-    return c.json(await buildReportFromSource(outletId));
+    return c.json(await buildReportFromSource(parsed.filters));
   } catch {
     return c.json({ success: false, error: 'Gagal memuat laporan keuangan dari database' }, 500);
   }
@@ -3045,17 +3066,37 @@ app.get('/reports/financial', requireAuth, requireStaff, async (c) => {
 
 app.get('/analytics/financial-report', requireAuth, requireStaff, async (c) => {
   const user = c.get('user') as SessionUser;
-  const requestedOutlet = c.req.query('outletId');
-  const outletId = requestedOutlet || (user.role === 'OWNER' || user.outletId === 'ALL' ? 'ALL' : user.outletId);
-  if (!canAccessOutlet(user, outletId)) {
+  const parsed = extractReportFilters(c, user);
+  if (!parsed.ok) {
     return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
   }
   try {
-    return c.json(await buildReportFromSource(outletId));
+    return c.json(await buildReportFromSource(parsed.filters));
   } catch {
     return c.json({ success: false, error: 'Gagal memuat laporan keuangan dari database' }, 500);
   }
 });
+
+async function handleFinancialCsvExport(c: any) {
+  const user = c.get('user') as SessionUser;
+  const parsed = extractReportFilters(c, user);
+  if (!parsed.ok) {
+    return c.json({ success: false, error: 'Forbidden: Tidak memiliki akses ke laporan outlet ini' }, 403);
+  }
+  try {
+    const report = await buildReportFromSource(parsed.filters);
+    const csv = buildFinancialReportCsv(report);
+    const outletSlug = (parsed.filters.outletId || 'ALL').toLowerCase();
+    c.header('Content-Type', 'text/csv; charset=utf-8');
+    c.header('Content-Disposition', `attachment; filename="laporan-keuangan-${outletSlug}.csv"`);
+    return c.body(csv);
+  } catch {
+    return c.json({ success: false, error: 'Gagal mengekspor laporan keuangan' }, 500);
+  }
+}
+
+app.get('/reports/financial/export', requireAuth, requireStaff, handleFinancialCsvExport);
+app.get('/analytics/financial-report/export', requireAuth, requireStaff, handleFinancialCsvExport);
 
 // 9. Admin RBAC Management: Roles, Users & Outlets (Tiket 04)
 function resolveRoleOutletBinding(
@@ -3542,14 +3583,23 @@ app.patch('/admin/products/:id', requireAuth, requireRoles('OWNER'), async (c) =
 });
 
 app.get('/admin/audit-logs', requireAuth, requireRoles('OWNER'), async (c) => {
+  const actionFilter = c.req.query('action')?.trim();
+  const limitRaw = Number(c.req.query('limit') || 200);
+  const limit = Number.isFinite(limitRaw) && limitRaw > 0 ? Math.min(limitRaw, 500) : 200;
+
+  let logs: any[];
   if (useDb()) {
     try {
-      return c.json(await DbService.getAuditLogs());
+      logs = await DbService.getAuditLogs();
     } catch {
       return c.json({ success: false, error: 'Gagal memuat audit log dari database' }, 500);
     }
+  } else {
+    logs = AUDIT_LOGS;
   }
-  return c.json(AUDIT_LOGS);
+
+  const filtered = actionFilter && actionFilter !== 'ALL' ? logs.filter((l) => l.action === actionFilter) : logs;
+  return c.json(filtered.slice(0, limit));
 });
 
 // Helper testing state accessors
