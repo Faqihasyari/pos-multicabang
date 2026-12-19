@@ -1877,11 +1877,29 @@ app.post('/pos/midtrans/cancel/:orderId', requireAuth, requireRoles('OWNER', 'CA
 
   await cancelMidtransGateway(orderId);
   tx.status = 'cancel';
+  const cancelledAt = new Date().toISOString();
+  (tx as any).cancelledAt = cancelledAt;
+  (tx as any).cancelledBy = user.name || user.email;
   MIDTRANS_TRANSACTIONS[orderId] = tx;
+
+  const auditEntry = {
+    id: `AUD-${randomUUID()}`,
+    actorId: user.id,
+    actorName: user.name || user.email,
+    action: 'MIDTRANS_QRIS_CANCEL',
+    entityType: 'midtrans_tx',
+    entityId: orderId,
+    oldValue: { status: 'pending', grossAmount: tx.grossAmount, outletId: tx.outletId },
+    newValue: { status: 'cancel', cancelledAt },
+    reason: 'Tagihan QRIS dibatalkan di server oleh kasir',
+    createdAt: cancelledAt,
+  };
+  AUDIT_LOGS.unshift(auditEntry);
 
   if (useDb()) {
     try {
       await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx);
+      await DbService.recordAuditLog(auditEntry).catch(() => null);
     } catch {
       return c.json({ success: false, error: 'Gagal menyimpan pembatalan QRIS ke database' }, 500);
     }
@@ -1891,6 +1909,7 @@ app.post('/pos/midtrans/cancel/:orderId', requireAuth, requireRoles('OWNER', 'CA
     success: true,
     orderId,
     status: tx.status,
+    cancelledAt,
     message: 'Tagihan QRIS dibatalkan di server. Kasir dapat mengganti ke pembayaran tunai.',
   });
 });

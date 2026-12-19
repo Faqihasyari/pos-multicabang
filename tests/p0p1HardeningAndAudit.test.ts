@@ -5,11 +5,13 @@ import { resetAllRateLimits } from '../src/server/rateLimit';
 import { authHeaders, loginAs } from './helpers/authHelper';
 
 describe('P0/P1 Security Hardening, QRIS Cancel & RBAC Regression Suite', () => {
+  let ownerCookie = '';
   let kasir1Cookie = '';
   let kasir2Cookie = '';
 
   beforeAll(async () => {
     resetAllRateLimits();
+    ownerCookie = await loginAs('owner@pos.id');
     kasir1Cookie = await loginAs('kasir1@pos.id');
     kasir2Cookie = await loginAs('kasir2@pos.id');
   });
@@ -123,6 +125,24 @@ describe('P0/P1 Security Hardening, QRIS Cancel & RBAC Regression Suite', () => 
     expect(cancelBody.success).toBe(true);
     expect(cancelBody.status).toBe('cancel');
 
+    // Idempotent double-cancel: cancelling a second time still returns 200 & cancel without error
+    const cancelTwiceRes = await app.request(`/api/pos/midtrans/cancel/${chargeData.orderId}`, {
+      method: 'POST',
+      headers: authHeaders(kasir1Cookie),
+    });
+    expect(cancelTwiceRes.status).toBe(200);
+    const cancelTwiceBody = (await cancelTwiceRes.json()) as { success: boolean; status: string };
+    expect(cancelTwiceBody.success).toBe(true);
+    expect(cancelTwiceBody.status).toBe('cancel');
+
+    // Audit log records MIDTRANS_QRIS_CANCEL on server
+    const auditRes = await app.request('/api/admin/audit-logs?action=MIDTRANS_QRIS_CANCEL', {
+      headers: authHeaders(ownerCookie),
+    });
+    expect(auditRes.status).toBe(200);
+    const audits = (await auditRes.json()) as Array<{ entityId: string; action: string }>;
+    expect(audits.some((a) => a.entityId === chargeData.orderId && a.action === 'MIDTRANS_QRIS_CANCEL')).toBe(true);
+
     // Status endpoint reflects cancel
     const statusRes = await app.request(`/api/pos/midtrans/status/${chargeData.orderId}`, {
       headers: authHeaders(kasir1Cookie),
@@ -158,6 +178,51 @@ describe('P0/P1 Security Hardening, QRIS Cancel & RBAC Regression Suite', () => 
       }),
     });
     expect(cashRes.status).toBe(200);
+  });
+
+  it('P0.3b: cancelling an already-settled QRIS transaction returns 409 and preserves settlement', async () => {
+    const chargeRes = await app.request('/api/pos/midtrans/charge', {
+      method: 'POST',
+      headers: authHeaders(kasir1Cookie, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        outletId: 'toko-1',
+        items: [{ productId: 'p-1', qty: 1 }],
+        cashierName: 'Kasir Toko 1',
+      }),
+    });
+    expect(chargeRes.status).toBe(200);
+    const charge = (await chargeRes.json()) as {
+      orderId: string;
+      grossAmount: number;
+      simulationSignature: string;
+    };
+
+    const settleRes = await app.request('/api/pos/midtrans/webhook', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        order_id: charge.orderId,
+        status_code: '200',
+        transaction_status: 'settlement',
+        payment_type: 'qris',
+        gross_amount: `${charge.grossAmount}.00`,
+        signature_key: charge.simulationSignature,
+      }),
+    });
+    expect(settleRes.status).toBe(200);
+
+    const cancelSettledRes = await app.request(`/api/pos/midtrans/cancel/${charge.orderId}`, {
+      method: 'POST',
+      headers: authHeaders(kasir1Cookie),
+    });
+    expect(cancelSettledRes.status).toBe(409);
+
+    const statusRes = await app.request(`/api/pos/midtrans/status/${charge.orderId}`, {
+      headers: authHeaders(kasir1Cookie),
+    });
+    expect(statusRes.status).toBe(200);
+    const statusData = (await statusRes.json()) as { status: string };
+    expect(statusData.status).toBe('settlement');
   });
 
   it('P0.2: CASHIER role receives 403 on transfer reject & dispatch endpoints', async () => {
