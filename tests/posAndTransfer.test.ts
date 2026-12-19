@@ -1,10 +1,12 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'bun:test';
+import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'bun:test';
 import app, { _testing } from '../src/server/app';
+import { resetAllRateLimits } from '../src/server/rateLimit';
 import { loginAs, authHeaders } from './helpers/authHelper';
 
 describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
   let ownerCookie = '';
   beforeAll(async () => {
+    resetAllRateLimits();
     ownerCookie = await loginAs('owner@pos.id');
   });
   const req = (path: string, init?: RequestInit) =>
@@ -13,10 +15,16 @@ describe('POS & Multi-Outlet Inventory Engineering Test Suite', () => {
       headers: authHeaders(ownerCookie, (init?.headers as Record<string, string>) || {}),
     });
   beforeEach(() => {
+    _testing.setUseDb(false);
+    resetAllRateLimits();
     // Reset baseline stock for predictable test assertions
     _testing.setStock('p-1', 85, 4);  // Beras Pandan Wangi (minAlert: 6 -> Toko 2 Low!)
     _testing.setStock('p-2', 120, 3); // Minyak Goreng (minAlert: 10 -> Toko 2 Low!)
     _testing.setStock('p-3', 95, 18); // Gula Pasir (minAlert: 10 -> Safe)
+  });
+
+  afterEach(() => {
+    _testing.setUseDb(true);
   });
 
   describe('Group 1: Outlets & Catalog Isolation', () => {

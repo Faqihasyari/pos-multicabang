@@ -72,11 +72,30 @@ export const SESSION_COOKIE_NAME = 'pos_session';
 const SESSION_TTL_SECONDS = 60 * 60 * 12; // 12 hours
 const LEGACY_PASSWORD_SALT = 'pos-multicabang-umc-2026';
 
-// Ephemeral fallback only if SESSION_SECRET is unset (never a hardcoded predictable string)
+// Ephemeral fallback only for local dev/test when NODE_ENV !== 'production'
 const EPHEMERAL_SECRET = randomBytes(32).toString('hex');
+
+export function assertProductionSessionSecret(): void {
+  if (process.env.NODE_ENV === 'production') {
+    const configured = process.env.SESSION_SECRET?.trim();
+    if (!configured || configured.length < 32) {
+      throw new Error(
+        'FATAL: SESSION_SECRET wajib diset minimal 32 karakter saat NODE_ENV=production.'
+      );
+    }
+  }
+}
 
 function getSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
+  if (process.env.NODE_ENV === 'production') {
+    if (!configured || configured.length < 32) {
+      throw new Error(
+        'FATAL: SESSION_SECRET wajib diset minimal 32 karakter saat NODE_ENV=production.'
+      );
+    }
+    return configured;
+  }
   if (configured && configured.length >= 16) return configured;
   return EPHEMERAL_SECRET;
 }
@@ -202,7 +221,7 @@ export function setSessionCookie(c: Context, token: string) {
     httpOnly: true,
     path: '/',
     maxAge: SESSION_TTL_SECONDS,
-    sameSite: isHttps ? 'None' : 'Lax',
+    sameSite: 'Lax',
     secure: isHttps,
   });
 }
@@ -214,7 +233,7 @@ export function clearSessionCookie(c: Context) {
 
   deleteCookie(c, SESSION_COOKIE_NAME, {
     path: '/',
-    sameSite: isHttps ? 'None' : 'Lax',
+    sameSite: 'Lax',
     secure: isHttps,
   });
 }

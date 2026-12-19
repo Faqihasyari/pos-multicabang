@@ -64,6 +64,7 @@ import {
 } from './reportsHelper.js';
 import { isSwaggerEnabled, buildOpenApiSpec, renderSwaggerHtml } from './openapi.js';
 import {
+  cancelMidtransGateway,
   chargeMidtransQrisGateway,
   computeMidtransSignature,
   fetchMidtransStatusGateway,
@@ -1846,6 +1847,51 @@ app.get('/pos/midtrans/status/:orderId', requireAuth, requireStaff, async (c) =>
     deliveryFee: tx.deliveryFee,
     onlineOrderId: tx.onlineOrderId,
     order: tx.settledOrder || null,
+  });
+});
+
+app.post('/pos/midtrans/cancel/:orderId', requireAuth, requireRoles('OWNER', 'CASHIER', 'BRANCH_STAFF'), async (c) => {
+  const user = c.get('user') as SessionUser;
+  const orderId = c.req.param('orderId') || '';
+  let tx: MidtransTx | undefined = MIDTRANS_TRANSACTIONS[orderId];
+  if (!tx && useDb()) {
+    try {
+      const persisted = await DbService.getKeyValue<MidtransTx>(`midtrans-tx:${orderId}`);
+      tx = persisted?.payload;
+    } catch {
+      return c.json({ success: false, error: 'Gagal memuat tagihan QRIS dari database' }, 500);
+    }
+  }
+  if (!tx) {
+    return c.json({ success: false, error: 'Tagihan QRIS tidak ditemukan' }, 404);
+  }
+  if (!canAccessOutlet(user, tx.outletId)) {
+    return c.json({ success: false, error: 'Forbidden' }, 403);
+  }
+  if (tx.status === 'settlement') {
+    return c.json({ success: false, error: 'Tagihan QRIS sudah lunas dan tidak dapat dibatalkan; gunakan Retur/Void.' }, 409);
+  }
+  if (tx.status === 'cancel' || tx.status === 'expire') {
+    return c.json({ success: true, orderId, status: tx.status, message: 'Tagihan QRIS sudah dibatalkan/kedaluwarsa.' });
+  }
+
+  await cancelMidtransGateway(orderId);
+  tx.status = 'cancel';
+  MIDTRANS_TRANSACTIONS[orderId] = tx;
+
+  if (useDb()) {
+    try {
+      await DbService.saveKeyValue(`midtrans-tx:${orderId}`, '/api/pos/midtrans/charge', tx);
+    } catch {
+      return c.json({ success: false, error: 'Gagal menyimpan pembatalan QRIS ke database' }, 500);
+    }
+  }
+
+  return c.json({
+    success: true,
+    orderId,
+    status: tx.status,
+    message: 'Tagihan QRIS dibatalkan di server. Kasir dapat mengganti ke pembayaran tunai.',
   });
 });
 

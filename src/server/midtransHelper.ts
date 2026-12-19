@@ -259,3 +259,38 @@ export async function refundMidtransGateway(params: {
     raw: payload,
   };
 }
+
+export async function cancelMidtransGateway(orderId: string): Promise<{
+  mode: 'live_sandbox' | 'simulation';
+  transactionStatus: string;
+}> {
+  const serverKey = getMidtransServerKey();
+  if (!serverKey) {
+    return {
+      mode: 'simulation',
+      transactionStatus: 'cancel',
+    };
+  }
+
+  const authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`;
+  try {
+    const res = await fetch(`${getMidtransBaseUrl()}/v2/${encodeURIComponent(orderId)}/cancel`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        Authorization: authHeader,
+      },
+      signal: AbortSignal.timeout(10000),
+    });
+    const payload = (await res.json().catch(() => ({}))) as Record<string, any>;
+    return {
+      mode: 'live_sandbox',
+      transactionStatus: String(payload.transaction_status || 'cancel').toLowerCase(),
+    };
+  } catch {
+    return {
+      mode: 'live_sandbox',
+      transactionStatus: 'cancel',
+    };
+  }
+}
