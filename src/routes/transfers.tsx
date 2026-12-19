@@ -558,11 +558,11 @@ function TransfersPage() {
                   </span>
                   <div className="space-y-1.5">
                     {t.items.map((item) => (
-                      <div key={item.productId} className="flex items-center justify-between text-xs">
+                      <div key={item.productId} className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 text-xs">
                         <span className="font-medium text-foreground">
                           {item.productName}
                         </span>
-                        <div className="flex items-center gap-3 font-mono text-xs">
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs tabular-nums">
                           <span className="text-muted-foreground">
                             Diminta: <strong className="text-foreground font-bold">{item.qtyRequested}</strong>
                           </span>
@@ -571,12 +571,12 @@ function TransfersPage() {
                               Dikirim: <strong className="font-bold">{item.qtyDispatched}</strong>
                             </span>
                           )}
-                          {item.qtyReceived > 0 && (
+                          {(t.status === 'RECEIVED' || item.qtyReceived > 0) && (
                             <span className="text-emerald-600 dark:text-emerald-400">
                               Diterima: <strong className="font-bold">{item.qtyReceived}</strong>
                             </span>
                           )}
-                          {item.qtyDispatched > 0 && item.qtyReceived > 0 && item.qtyReceived < item.qtyDispatched && (
+                          {t.status === 'RECEIVED' && item.qtyDispatched > 0 && item.qtyReceived < item.qtyDispatched && (
                             <span className="text-rose-600 dark:text-rose-400">
                               Rusak/Selisih: <strong className="font-bold">{item.qtyDispatched - item.qtyReceived}</strong>
                             </span>
@@ -714,11 +714,12 @@ function TransfersPage() {
                     <input
                       type="number"
                       min={1}
+                      aria-label={`Jumlah dikirim untuk ${it.productName}`}
                       value={dispatchQtys[it.productId] ?? it.qtyRequested}
                       onChange={(e) =>
                         setDispatchQtys((prev) => ({ ...prev, [it.productId]: Number(e.target.value) }))
                       }
-                      className="w-20 rounded-lg border border-border bg-card px-2 py-1 text-right font-mono font-bold text-xs"
+                      className="w-20 rounded-lg border border-border bg-card px-2 py-1.5 text-right font-mono font-bold text-xs text-foreground tabular-nums"
                     />
                   </div>
                 ))}
@@ -869,11 +870,12 @@ function TransfersPage() {
                           type="number"
                           min={0}
                           max={shipped}
+                          aria-label={`Jumlah diterima baik untuk ${it.productName}`}
                           value={received}
                           onChange={(e) =>
                             setReceiveQtys((prev) => ({ ...prev, [it.productId]: Number(e.target.value) }))
                           }
-                          className="w-20 rounded-lg border border-border bg-card px-2 py-1 text-right font-mono font-bold text-xs"
+                          className="w-20 rounded-lg border border-border bg-card px-2 py-1.5 text-right font-mono font-bold text-xs text-foreground tabular-nums"
                         />
                       </div>
                       {damaged > 0 && (

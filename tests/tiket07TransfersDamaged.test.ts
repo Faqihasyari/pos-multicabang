@@ -118,4 +118,56 @@ describe('Tiket 07: Mutasi T1 ke T2, Penyesuaian Kirim, Tolak & Selisih Barang R
     expect(_testing.getInventory()['p-1'].t1Stock).toBe(85);
     expect(_testing.getInventory()['p-1'].t2Stock).toBe(4);
   });
+
+  it('rejects qtyReceived exceeding qtyDispatched (400) and supports 0 qtyReceived (100% damaged loss)', async () => {
+    const reqRes = await app.request('/api/transfers/request', {
+      method: 'POST',
+      headers: authHeaders(staf2Cookie, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        fromOutletId: 'toko-1',
+        toOutletId: 'toko-2',
+        items: [{ productId: 'p-1', qtyRequested: 5 }],
+      }),
+    });
+    expect(reqRes.status).toBe(200);
+    const { transfer } = await reqRes.json();
+
+    const dispRes = await app.request(`/api/transfers/${transfer.id}/dispatch`, {
+      method: 'POST',
+      headers: authHeaders(gudangCookie, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        courierName: 'Kurir Malam',
+        items: [{ productId: 'p-1', qtyDispatched: 5 }],
+      }),
+    });
+    expect(dispRes.status).toBe(200);
+    expect(_testing.getInventory()['p-1'].t1Stock).toBe(80); // 85 - 5
+
+    // Over-receiving (6 > 5 dispatched) must fail 400
+    const overRes = await app.request(`/api/transfers/${transfer.id}/receive`, {
+      method: 'POST',
+      headers: authHeaders(staf2Cookie, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        items: [{ productId: 'p-1', qtyReceived: 6 }],
+      }),
+    });
+    expect(overRes.status).toBe(400);
+
+    // Total loss (0 good received, all 5 damaged)
+    const zeroRecvRes = await app.request(`/api/transfers/${transfer.id}/receive`, {
+      method: 'POST',
+      headers: authHeaders(staf2Cookie, { 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        notes: 'Semua 5 karung terkena banjir di perjalanan',
+        items: [{ productId: 'p-1', qtyReceived: 0 }],
+      }),
+    });
+    expect(zeroRecvRes.status).toBe(200);
+    const zeroData = await zeroRecvRes.json();
+    expect(zeroData.transfer.status).toBe('RECEIVED');
+    expect(zeroData.transfer.items[0].qtyReceived).toBe(0);
+    expect(zeroData.transfer.items[0].qtyDamaged).toBe(5);
+    expect(_testing.getInventory()['p-1'].t2Stock).toBe(4); // untouched
+    expect(_testing.getInventory()['p-1'].t1Stock).toBe(80); // NOT returned to T1
+  });
 });
