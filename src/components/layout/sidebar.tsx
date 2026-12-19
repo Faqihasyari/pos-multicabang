@@ -303,7 +303,7 @@ export function Sidebar({
     .join("");
 
   const sidebarBody = (
-    <div className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
+    <div className="flex h-full w-64 max-w-full shrink-0 flex-col border-r border-border bg-card">
       {/* Brand Header & Active Branch Identity */}
       <div className="p-3.5 border-b border-border">
         <div className="flex min-w-0 items-center justify-between gap-2.5 rounded-xl px-1.5 py-1">
@@ -489,7 +489,7 @@ export function Sidebar({
               animate={{ x: 0 }}
               exit={{ x: -260 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="relative z-10 flex h-full"
+              className="relative z-10 flex h-full max-w-[85vw]"
             >
               {sidebarBody}
             </motion.aside>

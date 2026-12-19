@@ -659,7 +659,7 @@ function TransfersPage() {
       {/* Dispatch Modal (Input Courier Name) */}
       {dispatchModalTransfer && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Input Kurir Pengiriman">
-          <div className="bg-card rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-border space-y-4">
+          <div className="bg-card rounded-2xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-5 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -760,7 +760,7 @@ function TransfersPage() {
       {/* Reject Modal (Wajib Alasan) */}
       {rejectModalTransfer && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Tolak Permintaan Mutasi">
-          <div className="bg-card rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-border space-y-4">
+          <div className="bg-card rounded-2xl max-w-sm w-full max-h-[90dvh] overflow-y-auto p-5 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
@@ -825,7 +825,7 @@ function TransfersPage() {
       {/* Receive Modal (Dengan Input Qty Diterima & Selisih Rusak) */}
       {receiveModalTransfer && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Konfirmasi Terima Mutasi">
-          <div className="bg-card rounded-2xl max-w-md w-full p-5 shadow-2xl border border-border space-y-4">
+          <div className="bg-card rounded-2xl max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
@@ -925,7 +925,7 @@ function TransfersPage() {
       {/* Modal Buat Permintaan Mutasi Stok Dua Arah */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Buat Permintaan Mutasi Stok">
-          <div className="bg-card rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-border space-y-4">
+          <div className="bg-card rounded-2xl max-w-lg w-full max-h-[90dvh] overflow-y-auto p-5 shadow-2xl border border-border space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-muted text-foreground flex items-center justify-center">
@@ -956,7 +956,7 @@ function TransfersPage() {
 
             <form onSubmit={handleCreateRequest} className="space-y-3.5 text-xs">
               {/* Pilihan Arah Mutasi */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <label className="font-semibold text-foreground block">Cabang Asal (Pengirim) *</label>
                   <select
@@ -995,7 +995,7 @@ function TransfersPage() {
               {/* Tipe Mutasi */}
               <div className="space-y-1">
                 <label className="font-semibold text-foreground block">Tipe Mutasi *</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
                     { id: 'RESTOCK', label: 'Restock Pasokan' },
                     { id: 'RETURN', label: 'Retur Cacat/Exp' },

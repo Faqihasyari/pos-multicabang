@@ -893,7 +893,7 @@ export function PublicShopPage() {
                   {cart.map((item) => (
                     <div
                       key={item.productId}
-                      className="p-2.5 bg-muted rounded-2xl border border-border flex items-center justify-between gap-2.5"
+                      className="p-2.5 bg-muted rounded-2xl border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <img
@@ -927,7 +927,7 @@ export function PublicShopPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0 self-end sm:self-auto">
                         <button
                           type="button"
                           aria-label={`Kurangi jumlah ${item.name}`}
@@ -995,7 +995,7 @@ export function PublicShopPage() {
                         Maksimal Radius 5 km
                       </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => setFulfillmentType('PICKUP')}
@@ -1132,7 +1132,7 @@ export function PublicShopPage() {
                     <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                       Metode Pembayaran:
                     </label>
-                    <div className="grid grid-cols-3 gap-1.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                       <button
                         type="button"
                         onClick={() => setPaymentMethod('QRIS')}
@@ -1230,7 +1230,7 @@ export function PublicShopPage() {
                   type="submit"
                   form="checkout-form"
                   disabled={isSubmitting || cart.length === 0 || isDeliveryUnderMin}
-                  className="w-full py-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-11 py-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {isSubmitting ? (
                     <span>Memproses Pesanan...</span>
