@@ -438,7 +438,7 @@ export function PublicShopPage() {
               type="button"
               onClick={() => setIsHistoryOpen(true)}
               aria-label="Lacak status dan riwayat pesanan saya"
-              className="min-h-9 px-2.5 py-1.5 rounded-xl border border-border bg-card text-foreground hover:bg-muted text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="min-h-10 px-3 py-1.5 rounded-xl border border-border bg-card text-foreground hover:bg-muted text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title="Lacak Status & Riwayat Pesanan Saya"
             >
               <ClipboardList className="size-3.5" aria-hidden="true" />
@@ -450,7 +450,7 @@ export function PublicShopPage() {
               type="button"
               onClick={() => setIsCartOpen(true)}
               aria-label="Buka keranjang belanja"
-              className="relative min-h-9 min-w-9 p-2 rounded-xl border border-border bg-card text-foreground hover:bg-muted cursor-pointer shadow-2xs transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="relative min-h-10 min-w-10 p-2 rounded-xl border border-border bg-card text-foreground hover:bg-muted cursor-pointer shadow-2xs transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               title="Buka Keranjang"
             >
               <ShoppingBag className="size-4" aria-hidden="true" />
@@ -509,7 +509,7 @@ export function PublicShopPage() {
               placeholder="Cari sembako murah (beras, minyak, gula, tepung, telur, mi)..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-card border border-border rounded-2xl pl-10 pr-10 py-2.5 text-xs text-foreground placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-gray-900/10 dark:focus:ring-neutral-100/10 focus:border-gray-900 dark:focus:border-border font-medium shadow-2xs transition-all"
+              className="w-full bg-card border border-border rounded-2xl pl-10 pr-10 py-2.5 text-xs text-foreground placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-medium shadow-2xs transition-all"
             />
             {searchQuery && (
               <button
@@ -532,7 +532,7 @@ export function PublicShopPage() {
             <button
               type="button"
               onClick={() => setSelectedStoreFilter('ALL')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
+              className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selectedStoreFilter === 'ALL'
                   ? 'bg-primary text-primary-foreground shadow-2xs'
                   : 'bg-card text-muted-foreground border border-border hover:bg-muted'
@@ -543,7 +543,7 @@ export function PublicShopPage() {
             <button
               type="button"
               onClick={() => setSelectedStoreFilter('toko-1')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selectedStoreFilter === 'toko-1'
                   ? 'bg-emerald-600 text-white shadow-2xs'
                   : 'bg-card text-muted-foreground border border-border hover:bg-muted'
@@ -555,7 +555,7 @@ export function PublicShopPage() {
             <button
               type="button"
               onClick={() => setSelectedStoreFilter('toko-2')}
-              className={`px-3 py-1 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                 selectedStoreFilter === 'toko-2'
                   ? 'bg-blue-600 text-white shadow-2xs'
                   : 'bg-card text-muted-foreground border border-border hover:bg-muted'
@@ -579,7 +579,7 @@ export function PublicShopPage() {
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0 ${
+                    className={`min-h-10 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
                       isActive
                         ? 'bg-primary text-primary-foreground shadow-2xs'
                         : 'bg-card text-muted-foreground border border-border hover:bg-muted'
@@ -590,7 +590,7 @@ export function PublicShopPage() {
                     <span
                       className={`text-xs px-1.5 py-0.2 rounded-md font-mono ${
                         isActive
-                          ? 'bg-card/20 text-white bg-card dark:text-foreground'
+                          ? 'bg-primary-foreground/20 text-primary-foreground'
                           : 'bg-muted text-muted-foreground'
                       }`}
                     >
@@ -762,7 +762,7 @@ export function PublicShopPage() {
                             type="button"
                             aria-label={`Kurangi jumlah ${p.name}`}
                             onClick={() => handleUpdateCartQty(p.id, -1)}
-                            className="size-9 rounded-lg bg-card border border-border flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer shadow-2xs"
+                            className="size-10 rounded-lg bg-card border border-border flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <Minus className="size-3.5" aria-hidden="true" />
                           </button>
@@ -774,7 +774,7 @@ export function PublicShopPage() {
                             aria-label={`Tambah jumlah ${p.name}`}
                             disabled={inCartQty >= p.stock}
                             onClick={() => handleUpdateCartQty(p.id, 1)}
-                            className="size-9 rounded-lg bg-card border border-border flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer shadow-2xs disabled:opacity-40"
+                            className="size-10 rounded-lg bg-card border border-border flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer shadow-2xs disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <Plus className="size-3.5" aria-hidden="true" />
                           </button>
@@ -859,9 +859,10 @@ export function PublicShopPage() {
                 <button
                   type="button"
                   onClick={() => setIsCartOpen(false)}
-                  className="size-8 rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                  aria-label="Tutup keranjang belanja"
+                  className="size-10 rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X className="size-4" />
+                  <X className="size-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -926,31 +927,34 @@ export function PublicShopPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
+                          aria-label={`Kurangi jumlah ${item.name}`}
                           onClick={() => handleUpdateCartQty(item.productId, -1)}
-                          className="size-6 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer"
+                          className="size-10 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Minus className="size-3" />
+                          <Minus className="size-3.5" aria-hidden="true" />
                         </button>
-                        <span className="font-mono font-bold text-xs w-5 text-center text-foreground">
+                        <span className="font-mono font-bold text-xs w-6 text-center text-foreground tabular-nums">
                           {item.qty}
                         </span>
                         <button
                           type="button"
+                          aria-label={`Tambah jumlah ${item.name}`}
                           disabled={item.qty >= item.maxStock}
                           onClick={() => handleUpdateCartQty(item.productId, 1)}
-                          className="size-6 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer disabled:opacity-40"
+                          className="size-10 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Plus className="size-3" />
+                          <Plus className="size-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
+                          aria-label={`Hapus ${item.name} dari keranjang`}
                           onClick={() => cartStore.removeItem(item.productId)}
-                          className="size-6 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer ml-1"
+                          className="size-10 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Trash2 className="size-3" />
+                          <Trash2 className="size-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -1056,7 +1060,7 @@ export function PublicShopPage() {
                           placeholder="Ibu Siti / Bpk Budi"
                           value={customerName}
                           onChange={(e) => setCustomerName(e.target.value)}
-                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -1073,7 +1077,7 @@ export function PublicShopPage() {
                           placeholder="08123456789"
                           value={customerPhone}
                           onChange={(e) => setCustomerPhone(e.target.value)}
-                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -1105,7 +1109,7 @@ export function PublicShopPage() {
                           placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan..."
                           value={deliveryAddress}
                           onChange={(e) => setDeliveryAddress(e.target.value)}
-                          className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                       <div className="space-y-1">
@@ -1180,7 +1184,7 @@ export function PublicShopPage() {
                       placeholder="Contoh: Beras minta karung yang baru, telur jangan pecah..."
                       value={orderNotes}
                       onChange={(e) => setOrderNotes(e.target.value)}
-                      className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                      className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
                 </form>

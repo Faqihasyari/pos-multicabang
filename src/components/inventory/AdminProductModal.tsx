@@ -297,10 +297,11 @@ export function AdminProductModal({
               />
               <button
                 type="button"
+                aria-label={`Hapus konversi satuan ${u.unitName || idx + 1}`}
                 onClick={() => setUnits((prev) => prev.filter((_, i) => i !== idx))}
-                className="col-span-1 text-red-500 hover:text-red-700 cursor-pointer flex justify-center"
+                className="col-span-1 size-8 text-red-600 dark:text-red-400 hover:text-red-700 cursor-pointer flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
               >
-                <Trash2 className="size-3.5" />
+                <Trash2 className="size-3.5" aria-hidden="true" />
               </button>
             </div>
           ))}

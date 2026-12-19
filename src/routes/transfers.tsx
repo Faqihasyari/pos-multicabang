@@ -696,7 +696,7 @@ function TransfersPage() {
                   value={courierNameInput}
                   onChange={(e) => setCourierNameInput(e.target.value)}
                   placeholder="Contoh: Budi (Kurir Internal) atau GrabExpress"
-                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   required
                 />
               </div>
@@ -774,9 +774,10 @@ function TransfersPage() {
               <button
                 type="button"
                 onClick={() => setRejectModalTransfer(null)}
-                className="size-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground cursor-pointer"
+                aria-label="Tutup modal tolak mutasi"
+                className="size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -838,9 +839,10 @@ function TransfersPage() {
               <button
                 type="button"
                 onClick={() => setReceiveModalTransfer(null)}
-                className="size-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground cursor-pointer"
+                aria-label="Tutup modal konfirmasi terima barang"
+                className="size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -938,9 +940,10 @@ function TransfersPage() {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="size-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                aria-label="Tutup formulir mutasi stok"
+                className="size-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
 
@@ -964,7 +967,7 @@ function TransfersPage() {
                       setToOutletId(newFrom === 'toko-1' ? 'toko-2' : 'toko-1');
                       setTransferType(newFrom === 'toko-1' ? 'RESTOCK' : 'RETURN');
                     }}
-                    className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                    className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="toko-1">Toko 1 (Pusat &amp; Gudang)</option>
                     <option value="toko-2">Toko 2 (Cabang Satelit)</option>
@@ -981,7 +984,7 @@ function TransfersPage() {
                       setFromOutletId(newTo === 'toko-1' ? 'toko-2' : 'toko-1');
                       setTransferType(newTo === 'toko-2' ? 'RESTOCK' : 'RETURN');
                     }}
-                    className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                    className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="toko-2">Toko 2 (Cabang Satelit)</option>
                     <option value="toko-1">Toko 1 (Pusat &amp; Gudang)</option>
@@ -1019,7 +1022,7 @@ function TransfersPage() {
                 <select
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   required
                 >
                   <option value="">-- Pilih Barang dari Master Katalog --</option>
@@ -1060,7 +1063,7 @@ function TransfersPage() {
                   min="1"
                   value={requestQty}
                   onChange={(e) => setRequestQty(Number(e.target.value))}
-                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs font-mono font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs font-mono font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   required
                 />
               </div>
@@ -1072,7 +1075,7 @@ function TransfersPage() {
                   placeholder="Contoh: Retur kemasan penyok / Restock akhir pekan"
                   value={requestNotes}
                   onChange={(e) => setRequestNotes(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 

@@ -973,7 +973,7 @@ export default function LiveTrackingModule({
                     <select
                       value={newDriver}
                       onChange={(e) => setNewDriver(e.target.value)}
-                      className="mt-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground outline-none shadow-2xs focus:ring-1 focus:ring-gray-900"
+                      className="mt-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <option value="Bpk. Ahmad Subarjo (Pickup Carry)">
                         Bpk. Ahmad Subarjo — Pickup Carry (Plat E 4821 YZ)
@@ -993,7 +993,7 @@ export default function LiveTrackingModule({
                       value={newNotes}
                       onChange={(e) => setNewNotes(e.target.value)}
                       placeholder="Contoh: Pasokan darurat sembako untuk Toko 2..."
-                      className="mt-1.5 w-full rounded-lg border border-border bg-card p-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none shadow-2xs focus:ring-1 focus:ring-gray-900"
+                      className="mt-1.5 w-full rounded-lg border border-border bg-card p-2.5 text-xs text-foreground placeholder:text-muted-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
                 </div>

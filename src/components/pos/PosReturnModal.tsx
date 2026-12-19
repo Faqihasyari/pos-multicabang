@@ -206,7 +206,7 @@ export function PosReturnModal({
                   placeholder="Cari nomor struk (TRX-...) atau nama barang..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
               <DatePicker
@@ -357,7 +357,7 @@ export function PosReturnModal({
                             placeholder="Tulis alasan pembatalan / retur (wajib diisi)..."
                             value={voidReason}
                             onChange={(e) => setVoidReason(e.target.value)}
-                            className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                            className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           />
                           <div className="flex items-center gap-2 justify-end">
                             <button

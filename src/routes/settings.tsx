@@ -266,8 +266,8 @@ function SettingsPage() {
               <CheckCircle2 size={14} />
               {notice}
             </span>
-            <button type="button" onClick={() => setNotice(null)} className="cursor-pointer opacity-70 hover:opacity-100">
-              <X size={14} />
+            <button type="button" onClick={() => setNotice(null)} aria-label="Tutup pemberitahuan" className="cursor-pointer opacity-70 hover:opacity-100 size-7 flex items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <X size={14} aria-hidden="true" />
             </button>
           </div>
         )}
@@ -439,8 +439,8 @@ function SettingsPage() {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-foreground">Tambah Pengguna Baru</h3>
-              <button type="button" onClick={() => setShowCreateUser(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
-                <X size={16} />
+              <button type="button" onClick={() => setShowCreateUser(false)} aria-label="Tutup modal tambah pengguna" className="size-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
             <div className="space-y-3 text-xs">
@@ -541,8 +541,8 @@ function SettingsPage() {
               <h3 className="text-sm font-bold text-foreground">
                 Ubah Gerai: {editingOutlet.name}
               </h3>
-              <button type="button" onClick={() => setEditingOutlet(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
-                <X size={16} />
+              <button type="button" onClick={() => setEditingOutlet(null)} aria-label="Tutup modal ubah gerai" className="size-9 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
             <div className="space-y-3 text-xs">

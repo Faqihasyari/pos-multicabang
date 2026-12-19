@@ -253,7 +253,7 @@ export function StockOpnameModal({
                 <select
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100"
+                  className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   {products.map((item) => (
                     <option key={item.product.id} value={item.product.id}>
@@ -309,7 +309,7 @@ export function StockOpnameModal({
                   placeholder={`Contoh: ${systemStock}`}
                   value={actualStock}
                   onChange={(e) => setActualStock(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500"
+                  className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-mono font-bold text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-amber-500"
                 />
               </div>
 
@@ -324,7 +324,7 @@ export function StockOpnameModal({
                   placeholder="Contoh: 1 Sak bocor saat dipindahkan, selisih hitung fisik bulanan..."
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-zinc-900 dark:focus:ring-zinc-100"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
 

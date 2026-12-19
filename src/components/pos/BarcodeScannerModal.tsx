@@ -144,7 +144,7 @@ export function BarcodeScannerModal({
                   if (e.key === 'Enter') handleProcessCode(manualCode);
                 }}
                 placeholder="Contoh: 89912345601 atau BRG-001"
-                className="flex-1 p-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                className="flex-1 p-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-emerald-600"
               />
               <button
                 type="button"

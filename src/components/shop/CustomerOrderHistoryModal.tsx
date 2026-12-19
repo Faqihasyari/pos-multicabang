@@ -274,7 +274,7 @@ export function CustomerOrderHistoryModal({
                   placeholder="Masukkan nomor WhatsApp Anda (cth: 0812...)"
                   value={phoneQuery}
                   onChange={(e) => setPhoneQuery(e.target.value)}
-                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </div>
               <button

@@ -144,9 +144,10 @@ KEMBALI  : Rp ${order.cashChange.toLocaleString('id-ID')}
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
+              aria-label="Tutup preview struk"
+              className="size-9 flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X className="size-4" />
+              <X className="size-4" aria-hidden="true" />
             </button>
           </div>
         </div>

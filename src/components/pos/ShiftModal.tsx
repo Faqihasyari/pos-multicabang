@@ -231,7 +231,7 @@ export function ShiftModal({
                     value={initialCash || ''}
                     onChange={(e) => setInitialCash(Number(e.target.value))}
                     placeholder="200000"
-                    className="w-full pl-9 pr-3 py-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    className="w-full pl-9 pr-3 py-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-blue-600"
                   />
                 </div>
                 <div className="flex gap-1.5 pt-1">
@@ -326,7 +326,7 @@ export function ShiftModal({
                     type="number"
                     value={actualCash || ''}
                     onChange={(e) => setActualCash(Number(e.target.value))}
-                    className="w-full pl-9 pr-3 py-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-600"
+                    className="w-full pl-9 pr-3 py-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-blue-600"
                   />
                 </div>
               </div>

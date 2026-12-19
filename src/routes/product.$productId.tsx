@@ -521,21 +521,23 @@ export function ProductDetailPage() {
                     <button
                       type="button"
                       disabled={buyQty <= 1}
+                      aria-label="Kurangi jumlah pembelian"
                       onClick={() => setBuyQty((prev) => Math.max(1, prev - 1))}
-                      className="size-7 rounded-lg bg-muted flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-40"
+                      className="size-10 rounded-lg bg-muted flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Minus className="size-3.5" />
+                      <Minus className="size-3.5" aria-hidden="true" />
                     </button>
-                    <span className="font-mono font-extrabold text-sm w-8 text-center text-foreground">
+                    <span className="font-mono font-extrabold text-sm w-8 text-center text-foreground tabular-nums">
                       {buyQty}
                     </span>
                     <button
                       type="button"
                       disabled={buyQty >= activeStock}
+                      aria-label="Tambah jumlah pembelian"
                       onClick={() => setBuyQty((prev) => Math.min(activeStock, prev + 1))}
-                      className="size-7 rounded-lg bg-muted flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-40"
+                      className="size-10 rounded-lg bg-muted flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
-                      <Plus className="size-3.5" />
+                      <Plus className="size-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -698,9 +700,10 @@ export function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => setIsCartOpen(false)}
-                  className="size-8 rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
+                  aria-label="Tutup keranjang belanja"
+                  className="size-10 rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <X className="size-4" />
+                  <X className="size-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -756,31 +759,34 @@ export function ProductDetailPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex items-center gap-1 shrink-0">
                         <button
                           type="button"
+                          aria-label={`Kurangi jumlah ${item.name}`}
                           onClick={() => cartStore.updateQty(item.productId, -1)}
-                          className="size-6 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer"
+                          className="size-10 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Minus className="size-3" />
+                          <Minus className="size-3.5" aria-hidden="true" />
                         </button>
-                        <span className="font-mono font-bold text-xs w-5 text-center text-foreground">
+                        <span className="font-mono font-bold text-xs w-6 text-center text-foreground tabular-nums">
                           {item.qty}
                         </span>
                         <button
                           type="button"
+                          aria-label={`Tambah jumlah ${item.name}`}
                           disabled={item.qty >= item.maxStock}
                           onClick={() => cartStore.updateQty(item.productId, 1)}
-                          className="size-6 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer disabled:opacity-40"
+                          className="size-10 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Plus className="size-3" />
+                          <Plus className="size-3.5" aria-hidden="true" />
                         </button>
                         <button
                           type="button"
+                          aria-label={`Hapus ${item.name} dari keranjang`}
                           onClick={() => cartStore.removeItem(item.productId)}
-                          className="size-6 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer ml-1"
+                          className="size-10 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <Trash2 className="size-3" />
+                          <Trash2 className="size-3.5" aria-hidden="true" />
                         </button>
                       </div>
                     </div>
@@ -836,7 +842,7 @@ export function ProductDetailPage() {
                           placeholder="Ibu Siti / Bpk Budi"
                           value={customerName}
                           onChange={(e) => setCustomerName(e.target.value)}
-                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -853,7 +859,7 @@ export function ProductDetailPage() {
                           placeholder="08123456789"
                           value={customerPhone}
                           onChange={(e) => setCustomerPhone(e.target.value)}
-                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         />
                       </div>
                     </div>
@@ -871,7 +877,7 @@ export function ProductDetailPage() {
                         placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, patokan lokasi..."
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
-                        className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                        className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       />
                     </div>
                   )}
@@ -933,7 +939,7 @@ export function ProductDetailPage() {
                       placeholder="Contoh: Beras minta karung yang baru, jangan dibanting..."
                       value={orderNotes}
                       onChange={(e) => setOrderNotes(e.target.value)}
-                      className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                      className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     />
                   </div>
                 </form>

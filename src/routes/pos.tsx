@@ -840,27 +840,30 @@ function PosPage() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
+                        aria-label={`Kurangi jumlah ${item.name}`}
                         onClick={() => updateQty(item.productId, item.allowDecimal ? -0.25 : -1)}
-                        className="size-6 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-muted cursor-pointer font-bold text-foreground"
+                        className="size-10 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-muted cursor-pointer font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Minus className="size-3" />
+                        <Minus className="size-3.5" aria-hidden="true" />
                       </button>
-                      <span className="font-mono font-bold text-xs min-w-8 text-center text-foreground">
+                      <span className="font-mono font-bold text-xs min-w-8 text-center text-foreground tabular-nums">
                         {item.qty}
                       </span>
                       <button
                         type="button"
+                        aria-label={`Tambah jumlah ${item.name}`}
                         onClick={() => updateQty(item.productId, item.allowDecimal ? 0.25 : 1)}
-                        className="size-6 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-muted cursor-pointer font-bold text-foreground"
+                        className="size-10 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-muted cursor-pointer font-bold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Plus className="size-3" />
+                        <Plus className="size-3.5" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
+                        aria-label={`Hapus ${item.name} dari keranjang`}
                         onClick={() => removeFromCart(item.productId)}
-                        className="size-6 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer ml-1"
+                        className="size-10 rounded-lg text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center cursor-pointer ml-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Trash2 className="size-3" />
+                        <Trash2 className="size-3.5" aria-hidden="true" />
                       </button>
                     </div>
                   </div>
