@@ -128,7 +128,7 @@ export function LeafletPinPicker({ latitude, longitude, onChange }: LeafletPinPi
   };
 
   return (
-    <div className="space-y-2 rounded-xl border border-zinc-200 dark:border-zinc-700 p-2.5 bg-zinc-50/70 dark:bg-zinc-900/50">
+    <div className="space-y-2 rounded-xl border border-border p-2.5 bg-muted">
       <div className="flex flex-wrap gap-1.5">
         <div className="flex flex-1 min-w-[180px] gap-1">
           <input
@@ -136,13 +136,13 @@ export function LeafletPinPicker({ latitude, longitude, onChange }: LeafletPinPi
             value={addressQuery}
             onChange={(e) => setAddressQuery(e.target.value)}
             placeholder="Cari jalan / daerah di Cirebon..."
-            className="flex-1 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2.5 py-1.5 text-[11px] outline-none"
+            className="flex-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           />
           <button
             type="button"
             onClick={handleGeocodeSearch}
             disabled={searching}
-            className="inline-flex items-center gap-1 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center gap-1 rounded-lg bg-primary text-primary-foreground px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
           >
             {searching ? <Loader2 className="size-3 animate-spin" /> : <Search className="size-3" />}
             Cari
@@ -152,21 +152,21 @@ export function LeafletPinPicker({ latitude, longitude, onChange }: LeafletPinPi
           type="button"
           onClick={handleUseGps}
           disabled={locating}
-          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 text-xs font-semibold cursor-pointer disabled:opacity-50"
         >
           {locating ? <Loader2 className="size-3 animate-spin" /> : <Navigation className="size-3" />}
           GPS Saya
         </button>
       </div>
 
-      {geoError && <p className="text-[11px] text-rose-600 dark:text-rose-400">{geoError}</p>}
+      {geoError && <p className="text-xs text-rose-600 dark:text-rose-400">{geoError}</p>}
 
       <div
         ref={mapContainerRef}
-        className="w-full h-40 rounded-lg border border-zinc-200 dark:border-zinc-700 overflow-hidden z-0"
+        className="w-full h-40 rounded-lg border border-border overflow-hidden z-0"
       />
 
-      <div className="flex items-center justify-between text-[10px] text-zinc-500 font-mono">
+      <div className="flex items-center justify-between text-xs text-muted-foreground font-mono">
         <span className="inline-flex items-center gap-1">
           <MapPin className="size-3 text-emerald-600" />
           Klik / geser pin pada peta Leaflet

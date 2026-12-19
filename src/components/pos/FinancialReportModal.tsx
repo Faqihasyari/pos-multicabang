@@ -94,18 +94,18 @@ export function FinancialReportModal({
         }
       `}</style>
 
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-2xl w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col max-h-[90vh]">
+      <div className="bg-card rounded-3xl max-w-2xl w-full shadow-2xl border border-border overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header */}
-        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/60 dark:bg-zinc-800/40">
+        <div className="p-4 border-b border-border flex items-center justify-between bg-muted">
           <div className="flex items-center gap-2">
             <span className="p-2 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400">
               <BarChart3 className="size-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold text-foreground">
                 Laporan Keuangan &amp; Laba Rugi
               </h3>
-              <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted-foreground">
                 Analisis omzet, HPP, laba kotor, dan margin produk
               </p>
             </div>
@@ -113,14 +113,14 @@ export function FinancialReportModal({
 
           <div className="flex items-center gap-1.5">
             {/* Scope Selector */}
-            <div className="flex bg-zinc-200/80 dark:bg-zinc-800 p-0.5 rounded-lg text-[10px] font-bold">
+            <div className="flex bg-muted p-0.5 rounded-lg text-xs font-bold">
               <button
                 type="button"
                 onClick={() => setOutletId('ALL')}
                 className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
                   outletId === 'ALL'
-                    ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                    ? 'bg-card bg-muted text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground dark:text-muted-foreground'
                 }`}
               >
                 Gabungan
@@ -130,8 +130,8 @@ export function FinancialReportModal({
                 onClick={() => setOutletId('toko-1')}
                 className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
                   outletId === 'toko-1'
-                    ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                    ? 'bg-card bg-muted text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground dark:text-muted-foreground'
                 }`}
               >
                 Toko 1
@@ -141,8 +141,8 @@ export function FinancialReportModal({
                 onClick={() => setOutletId('toko-2')}
                 className={`px-2 py-1 rounded-md transition-all cursor-pointer ${
                   outletId === 'toko-2'
-                    ? 'bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-2xs'
-                    : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400'
+                    ? 'bg-card bg-muted text-foreground shadow-2xs'
+                    : 'text-muted-foreground hover:text-foreground dark:text-muted-foreground'
                 }`}
               >
                 Toko 2
@@ -153,7 +153,7 @@ export function FinancialReportModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup laporan keuangan"
-              className="p-1.5 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="p-1.5 text-muted-foreground hover:text-foreground dark:text-muted-foreground rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -163,31 +163,31 @@ export function FinancialReportModal({
         {/* Content Area */}
         <div id="financial-report-print" className="p-5 overflow-y-auto overscroll-contain space-y-4">
           {loading || !report ? (
-            <div className="py-12 text-center text-xs text-zinc-400">Memuat data keuangan...</div>
+            <div className="py-12 text-center text-xs text-muted-foreground">Memuat data keuangan...</div>
           ) : (
             <>
               {/* KPI Grid */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl border border-zinc-200/80 dark:border-zinc-800">
-                  <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
+                <div className="p-3 bg-muted rounded-2xl border border-border">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                     Omzet Penjualan
                   </span>
-                  <p className="font-mono font-bold text-sm text-zinc-900 dark:text-zinc-100 mt-0.5">
+                  <p className="font-mono font-bold text-sm text-foreground mt-0.5">
                     {formatRupiah(report.grossRevenue)}
                   </p>
                 </div>
 
-                <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 rounded-2xl border border-zinc-200/80 dark:border-zinc-800">
-                  <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider block">
+                <div className="p-3 bg-muted rounded-2xl border border-border">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                     Total HPP (Modal)
                   </span>
-                  <p className="font-mono font-bold text-sm text-zinc-700 dark:text-zinc-300 mt-0.5">
+                  <p className="font-mono font-bold text-sm text-foreground mt-0.5">
                     {formatRupiah(report.totalCost)}
                   </p>
                 </div>
 
                 <div className="p-3 bg-emerald-500/10 rounded-2xl border border-emerald-500/20">
-                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider block">
                     Laba Kotor
                   </span>
                   <p className="font-mono font-bold text-sm text-emerald-700 dark:text-emerald-300 mt-0.5">
@@ -196,7 +196,7 @@ export function FinancialReportModal({
                 </div>
 
                 <div className="p-3 bg-blue-500/10 rounded-2xl border border-blue-500/20">
-                  <span className="text-[10px] font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
+                  <span className="text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider block">
                     Margin Keuntungan
                   </span>
                   <p className="font-mono font-bold text-sm text-blue-700 dark:text-blue-300 mt-0.5">
@@ -208,18 +208,18 @@ export function FinancialReportModal({
               {/* Top Products Table */}
               <div className="space-y-2 pt-2">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                  <h4 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <TrendingUp className="size-3.5 text-emerald-600" />
                     <span>Top 5 Produk Paling Menguntungkan</span>
                   </h4>
-                  <span className="text-[10px] text-zinc-400 font-mono">
+                  <span className="text-xs text-muted-foreground font-mono">
                     {report.totalItemsSold} Unit Terjual
                   </span>
                 </div>
 
-                <div className="bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl overflow-hidden shadow-2xs">
+                <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-2xs">
                   <table className="w-full text-left text-xs">
-                    <thead className="bg-zinc-50 dark:bg-zinc-800/60 border-b border-zinc-200/80 dark:border-zinc-800 text-[10px] text-zinc-400 font-bold uppercase tracking-wider">
+                    <thead className="bg-muted border-b border-border text-xs text-muted-foreground font-bold uppercase tracking-wider">
                       <tr>
                         <th className="p-2.5 px-3">Nama Produk</th>
                         <th className="p-2.5 text-center">Terjual</th>
@@ -230,8 +230,8 @@ export function FinancialReportModal({
                     </thead>
                     <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
                       {report.topProducts.map((p: any, idx: number) => (
-                        <tr key={idx} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-800/40">
-                          <td className="p-2.5 px-3 font-medium text-zinc-900 dark:text-zinc-100 truncate max-w-[180px]">
+                        <tr key={idx} className="hover:bg-muted/40">
+                          <td className="p-2.5 px-3 font-medium text-foreground truncate max-w-[180px]">
                             {p.name}
                           </td>
                           <td className="p-2.5 text-center font-mono">{p.qty}</td>
@@ -241,7 +241,7 @@ export function FinancialReportModal({
                           <td className="p-2.5 text-right font-mono font-bold text-emerald-600 dark:text-emerald-400">
                             {formatRupiah(p.profit)}
                           </td>
-                          <td className="p-2.5 text-right pr-3 font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                          <td className="p-2.5 text-right pr-3 font-mono text-xs font-bold text-blue-600 dark:text-blue-400">
                             {p.margin}%
                           </td>
                         </tr>
@@ -255,12 +255,12 @@ export function FinancialReportModal({
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 border-t border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900 flex gap-2">
+        <div className="p-4 border-t border-border bg-card flex gap-2">
           <button
             type="button"
             onClick={handleDownloadCsv}
             disabled={!report}
-            className="flex-1 py-2.5 px-3 rounded-xl border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer disabled:opacity-50"
+            className="flex-1 py-2.5 px-3 rounded-xl border border-border text-foreground font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-muted cursor-pointer disabled:opacity-50"
           >
             <Download className="size-3.5" />
             <span>Download CSV (Excel)</span>
@@ -270,7 +270,7 @@ export function FinancialReportModal({
             type="button"
             onClick={handlePrint}
             disabled={!report}
-            className="flex-1 py-2.5 px-3 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
+            className="flex-1 py-2.5 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50"
           >
             <Printer className="size-3.5" />
             <span>Cetak Laporan (PDF)</span>

@@ -431,10 +431,10 @@ function PosPage() {
 
   if (!sessionChecked || !currentUser) {
     return (
-      <div style={font} className="min-h-dvh bg-gray-50 dark:bg-black font-sans flex items-center justify-center p-6">
+      <div style={font} className="min-h-dvh bg-muted dark:bg-black font-sans flex items-center justify-center p-6">
         <div className="flex flex-col items-center gap-3 text-center">
-          <div className="size-10 rounded-2xl bg-zinc-200 dark:bg-zinc-800 motion-safe:animate-pulse" />
-          <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+          <div className="size-10 rounded-2xl bg-muted motion-safe:animate-pulse" />
+          <p className="text-xs font-semibold text-muted-foreground">
             {sessionChecked ? 'Mengalihkan ke halaman login...' : 'Memverifikasi sesi kasir POS...'}
           </p>
         </div>
@@ -443,26 +443,26 @@ function PosPage() {
   }
 
   return (
-    <div style={font} className="min-h-screen bg-gray-50 dark:bg-black font-sans p-4 sm:p-6 space-y-4">
+    <div style={font} className="min-h-screen bg-muted dark:bg-black font-sans p-4 sm:p-6 space-y-4">
       {/* Top Header Bar matching BagUI */}
-      <div className="flex items-center justify-between bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl p-4 shadow-xs">
+      <div className="flex items-center justify-between bg-card border border-border rounded-2xl p-4 shadow-xs">
         <div className="flex items-center gap-3">
           <Link
             to="/dashboard"
-            className="p-2 rounded-xl border border-gray-200 dark:border-neutral-700 hover:bg-gray-100 dark:hover:bg-neutral-800 text-gray-700 dark:text-neutral-300 transition-colors cursor-pointer"
+            className="p-2 rounded-xl border border-border hover:bg-muted text-foreground transition-colors cursor-pointer"
             title="Kembali ke Dashboard BagUI"
           >
             <ArrowLeft className="size-4" />
           </Link>
           <img src="/brand-logo.svg" alt="POS Logo" className="size-9 rounded-xl shadow-2xs shrink-0" />
           <div>
-            <h1 className="font-extrabold text-base text-gray-900 dark:text-neutral-50 tracking-tight flex items-center gap-2">
+            <h1 className="font-extrabold text-base text-foreground tracking-tight flex items-center gap-2">
               <span>Terminal Kasir POS</span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 Live POS
               </span>
             </h1>
-            <p className="text-xs text-gray-500 dark:text-neutral-400">
+            <p className="text-xs text-muted-foreground">
               Transaksi kasir langsung, cetak struk thermal 58mm/80mm &amp; scan barcode
             </p>
           </div>
@@ -476,14 +476,14 @@ function PosPage() {
             className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all ${
               pendingOnlineCount > 0
                 ? 'bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-400 hover:bg-rose-500/20'
-                : 'bg-white dark:bg-neutral-800 border-gray-200 dark:border-neutral-700 text-gray-600 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-700'
+                : 'bg-card border-border text-muted-foreground hover:bg-muted'
             }`}
             title="Lihat antrean pesanan online masuk di cabang ini"
           >
             <Bell className={`size-3.5 ${pendingOnlineCount > 0 ? 'animate-bounce' : ''}`} />
             <span className="hidden md:inline">Pesanan Online</span>
             {pendingOnlineCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-mono font-bold">
+              <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-xs font-mono font-bold">
                 {pendingOnlineCount}
               </span>
             )}
@@ -493,7 +493,7 @@ function PosPage() {
           <button
             type="button"
             onClick={() => setIsReturnModalOpen(true)}
-            className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-700 text-gray-700 dark:text-neutral-200 text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+            className="px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
             title="Riwayat transaksi POS, cetak ulang struk & retur barang"
           >
             <RotateCcw className="size-3.5" />
@@ -507,7 +507,7 @@ function PosPage() {
             className={`px-3 py-1.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
               currentShift
                 ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300'
-                : 'bg-gray-100 dark:bg-neutral-800 border-gray-300 dark:border-neutral-700 text-gray-700 dark:text-neutral-300'
+                : 'bg-muted border-border text-foreground'
             }`}
           >
             <Wallet className="size-3.5" />
@@ -517,7 +517,7 @@ function PosPage() {
 
           <Link
             to="/dashboard"
-            className="px-3 py-1.5 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-50 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 font-bold text-xs flex items-center gap-1.5 shadow-2xs"
+            className="px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs flex items-center gap-1.5 shadow-2xs"
           >
             <LayoutDashboard className="size-3.5" />
             <span className="hidden sm:inline">Dashboard</span>
@@ -543,11 +543,11 @@ function PosPage() {
           </div>
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-sm font-bold text-gray-900 dark:text-neutral-100">
+              <span className="text-sm font-bold text-foreground">
                 {currentOutletInfo.name}
               </span>
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full font-bold ${
+                className={`text-xs font-mono px-2 py-0.5 rounded-full font-bold ${
                   activeOutlet === 'toko-1'
                     ? 'bg-blue-600 text-white'
                     : 'bg-emerald-600 text-white'
@@ -556,12 +556,12 @@ function PosPage() {
                 {activeOutlet === 'toko-1' ? 'Stok Fisik Gudang Pusat' : 'Stok Fisik Rak Cabang'}
               </span>
             </div>
-            <div className="flex items-center gap-2 text-[11px] text-gray-600 dark:text-neutral-400 mt-0.5">
+            <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5">
               <span>{currentOutletInfo.address}</span>
               {currentUser && (
                 <>
                   <span>&bull;</span>
-                  <span className="font-semibold text-gray-800 dark:text-neutral-200">
+                  <span className="font-semibold text-foreground">
                     Kasir: {currentUser.name}
                   </span>
                 </>
@@ -580,7 +580,7 @@ function PosPage() {
                 className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
                   activeOutlet === 'toko-1'
                     ? 'bg-blue-600 text-white'
-                    : 'bg-white dark:bg-neutral-800 text-gray-600 dark:text-neutral-400 border border-gray-200 dark:border-neutral-700'
+                    : 'bg-card text-muted-foreground border border-border'
                 }`}
               >
                 Toko 1 (Gudang)
@@ -591,14 +591,14 @@ function PosPage() {
                 className={`px-3 py-1 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
                   activeOutlet === 'toko-2'
                     ? 'bg-emerald-600 text-white'
-                    : 'bg-white dark:bg-neutral-800 text-gray-600 dark:text-neutral-400 border border-gray-200 dark:border-neutral-700'
+                    : 'bg-card text-muted-foreground border border-border'
                 }`}
               >
                 Toko 2 (Cabang)
               </button>
             </>
           ) : (
-            <span className="px-3 py-1 rounded-xl text-[11px] font-bold bg-white/80 dark:bg-neutral-900/80 border border-gray-200 dark:border-neutral-700 text-gray-700 dark:text-neutral-300">
+            <span className="px-3 py-1 rounded-xl text-xs font-bold bg-card/80 border border-border text-foreground">
               Cabang Terkunci: {activeOutlet === 'toko-1' ? 'Toko 1' : 'Toko 2'}
             </span>
           )}
@@ -617,20 +617,20 @@ function PosPage() {
         <div className="lg:col-span-7 space-y-3">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="size-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 placeholder={`Cari stok barang di ${currentOutletInfo.shortName} (beras, minyak, kecap)...`}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="w-full bg-white dark:bg-neutral-900 border border-gray-200/80 dark:border-neutral-800 rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs text-gray-900 dark:text-neutral-100 placeholder:text-gray-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 font-medium shadow-2xs"
+                className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 font-medium shadow-2xs"
               />
             </div>
 
             <button
               type="button"
               onClick={() => setIsScannerModalOpen(true)}
-              className="px-3.5 py-2.5 bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0"
+              className="px-3.5 py-2.5 bg-primary text-primary-foreground hover:bg-primary/90 rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer shrink-0"
               title="Pindai barcode via kamera atau scanner gun USB"
             >
               <Camera className="size-4" />
@@ -648,15 +648,15 @@ function PosPage() {
                 <div
                   key={p.id}
                   onClick={() => !isOutOfStock && addToCart(p)}
-                  className={`group p-2.5 bg-white dark:bg-neutral-900 border border-gray-200/80 dark:border-neutral-800 rounded-2xl flex flex-col justify-between transition-all select-none ${
+                  className={`group p-2.5 bg-card border border-border rounded-2xl flex flex-col justify-between transition-all select-none ${
                     isOutOfStock
-                      ? 'opacity-50 cursor-not-allowed bg-gray-50/50 dark:bg-neutral-950/40'
-                      : 'hover:border-gray-400 dark:hover:border-neutral-600 hover:shadow-sm cursor-pointer active:scale-[0.98]'
+                      ? 'opacity-50 cursor-not-allowed bg-background'
+                      : 'hover:border-foreground/30 hover:shadow-sm cursor-pointer active:scale-[0.98]'
                   }`}
                 >
                   <div>
                     {/* Product Image Thumbnail */}
-                    <div className="relative aspect-4/3 w-full rounded-xl overflow-hidden bg-gray-100 dark:bg-neutral-800/80 mb-2">
+                    <div className="relative aspect-4/3 w-full rounded-xl overflow-hidden bg-muted mb-2">
                       {imgUrl ? (
                         <img
                           src={imgUrl}
@@ -670,38 +670,38 @@ function PosPage() {
                           }}
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-gray-300 dark:text-neutral-600">
+                        <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                           <Package className="size-6" />
                         </div>
                       )}
                       {p.category && (
-                        <span className="absolute bottom-1.5 left-1.5 text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-black/60 text-white backdrop-blur-xs">
+                        <span className="absolute bottom-1.5 left-1.5 text-xs font-semibold px-1.5 py-0.5 rounded-md bg-black/60 text-white backdrop-blur-xs">
                           {p.category}
                         </span>
                       )}
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-mono text-gray-400 dark:text-neutral-500 font-semibold">{p.sku}</span>
-                        <span className="text-gray-400 dark:text-neutral-500">{p.unit}</span>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-mono text-muted-foreground font-semibold">{p.sku}</span>
+                        <span className="text-muted-foreground">{p.unit}</span>
                       </div>
-                      <h3 className="font-bold text-xs text-gray-900 dark:text-neutral-100 line-clamp-2 leading-tight">
+                      <h3 className="font-bold text-xs text-foreground line-clamp-2 leading-tight">
                         {p.name}
                       </h3>
                     </div>
                   </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-gray-100 dark:border-neutral-800/80 space-y-1.5">
+                  <div className="mt-2.5 pt-2 border-t border-border space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] text-gray-400">Harga:</span>
-                      <span className="font-mono font-bold text-xs text-gray-900 dark:text-neutral-100">
+                      <span className="text-xs text-muted-foreground">Harga:</span>
+                      <span className="font-mono font-bold text-xs text-foreground">
                         Rp {p.sellingPrice.toLocaleString('id-ID')}
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="text-gray-400">Stok Cabang:</span>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-muted-foreground">Stok Cabang:</span>
                       <span
                         className={`font-mono font-bold px-1.5 py-0.5 rounded-md ${
                           isOutOfStock
@@ -716,7 +716,7 @@ function PosPage() {
                     </div>
 
                     {isOutOfStock && (
-                      <p className="text-[9px] text-gray-400 pt-0.5 italic">
+                      <p className="text-xs text-muted-foreground pt-0.5 italic">
                         Stok di {activeOutlet === 'toko-2' ? 'Toko 1 (Gudang)' : 'Toko 2 (Cabang)'}: {otherBranchStock} {p.unit}
                       </p>
                     )}
@@ -729,11 +729,11 @@ function PosPage() {
 
         {/* Right: Cart & Checkout Panel */}
         <div className="lg:col-span-5 space-y-3">
-          <div className="p-4 bg-white dark:bg-neutral-900 border border-gray-200/80 dark:border-neutral-800 rounded-2xl shadow-xs space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-gray-100 dark:border-neutral-800">
+          <div className="p-4 bg-card border border-border rounded-2xl shadow-xs space-y-3">
+            <div className="flex items-center justify-between pb-2 border-b border-border">
               <div className="flex items-center gap-2">
                 <ShoppingBag className="size-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="font-bold text-xs text-gray-900 dark:text-neutral-100">
+                <h3 className="font-bold text-xs text-foreground">
                   Keranjang Kasir ({cart.length} Item)
                 </h3>
               </div>
@@ -741,7 +741,7 @@ function PosPage() {
                 <button
                   type="button"
                   onClick={openPullModal}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[11px] font-bold hover:bg-emerald-500/20 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold hover:bg-emerald-500/20 cursor-pointer"
                 >
                   Tarik Pesanan #SMB
                 </button>
@@ -752,7 +752,7 @@ function PosPage() {
                       setCart([]);
                       setPulledOnlineOrder(null);
                     }}
-                    className="text-[11px] text-rose-600 dark:text-rose-400 hover:underline cursor-pointer flex items-center gap-1 font-semibold"
+                    className="text-xs text-rose-600 dark:text-rose-400 hover:underline cursor-pointer flex items-center gap-1 font-semibold"
                   >
                     <Trash2 className="size-3" />
                     <span>Reset</span>
@@ -762,7 +762,7 @@ function PosPage() {
             </div>
 
             {pulledOnlineOrder && (
-              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-[11px] flex items-center justify-between">
+              <div className="rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 px-3 py-2 text-xs flex items-center justify-between">
                 <span>
                   Terhubung ke <strong className="font-mono">{pulledOnlineOrder.orderNumber}</strong> ({pulledOnlineOrder.customerName})
                 </span>
@@ -779,15 +779,15 @@ function PosPage() {
             {/* Cart Items List */}
             <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
               {cart.length === 0 ? (
-                <div className="py-8 text-center text-xs text-gray-400 dark:text-neutral-500 space-y-1">
+                <div className="py-8 text-center text-xs text-muted-foreground space-y-1">
                   <p>Keranjang masih kosong.</p>
-                  <p className="text-[10px]">Klik produk di sebelah kiri atau scan barcode.</p>
+                  <p className="text-xs">Klik produk di sebelah kiri atau scan barcode.</p>
                 </div>
               ) : (
                 cart.map((item) => (
                   <div
                     key={item.productId}
-                    className="flex items-center justify-between text-xs p-2 rounded-xl bg-gray-50 dark:bg-neutral-800/40 border border-gray-100 dark:border-neutral-800"
+                    className="flex items-center justify-between text-xs p-2 rounded-xl bg-muted border border-border"
                   >
                     <div className="flex items-center gap-2.5 min-w-0 pr-2">
                       {item.image ? (
@@ -795,16 +795,16 @@ function PosPage() {
                           src={item.image}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          className="size-9 rounded-lg object-cover shrink-0 border border-gray-200 dark:border-neutral-700"
+                          className="size-9 rounded-lg object-cover shrink-0 border border-border"
                         />
                       ) : (
-                        <div className="size-9 rounded-lg bg-gray-200 dark:bg-neutral-700 flex items-center justify-center shrink-0">
-                          <Package className="size-4 text-gray-400" />
+                        <div className="size-9 rounded-lg bg-muted flex items-center justify-center shrink-0">
+                          <Package className="size-4 text-muted-foreground" />
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="font-bold text-gray-900 dark:text-neutral-100 truncate">{item.name}</p>
-                        <p className="font-mono text-[11px] text-gray-500 dark:text-neutral-400">
+                        <p className="font-bold text-foreground truncate">{item.name}</p>
+                        <p className="font-mono text-xs text-muted-foreground">
                           Rp {item.price.toLocaleString('id-ID')} &times; {item.qty} {item.unitName || ''}
                         </p>
                         {item.units && item.units.length > 0 && (
@@ -825,7 +825,7 @@ function PosPage() {
                                 )
                               );
                             }}
-                            className="mt-1 rounded-md border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 px-1.5 py-0.5 text-[10px] font-mono"
+                            className="mt-1 rounded-md border border-border bg-card px-1.5 py-0.5 text-xs font-mono"
                           >
                             {item.units.map((u) => (
                               <option key={u.unitName} value={u.unitName}>
@@ -841,17 +841,17 @@ function PosPage() {
                       <button
                         type="button"
                         onClick={() => updateQty(item.productId, item.allowDecimal ? -0.25 : -1)}
-                        className="size-6 rounded-lg bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 flex items-center justify-center hover:bg-gray-100 cursor-pointer font-bold text-gray-700 dark:text-neutral-300"
+                        className="size-6 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-muted cursor-pointer font-bold text-foreground"
                       >
                         <Minus className="size-3" />
                       </button>
-                      <span className="font-mono font-bold text-xs min-w-8 text-center text-gray-900 dark:text-neutral-100">
+                      <span className="font-mono font-bold text-xs min-w-8 text-center text-foreground">
                         {item.qty}
                       </span>
                       <button
                         type="button"
                         onClick={() => updateQty(item.productId, item.allowDecimal ? 0.25 : 1)}
-                        className="size-6 rounded-lg bg-white dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 flex items-center justify-center hover:bg-gray-100 cursor-pointer font-bold text-gray-700 dark:text-neutral-300"
+                        className="size-6 rounded-lg bg-card border border-border flex items-center justify-center hover:bg-muted cursor-pointer font-bold text-foreground"
                       >
                         <Plus className="size-3" />
                       </button>
@@ -869,18 +869,18 @@ function PosPage() {
             </div>
 
             {/* Total Calculation */}
-            <div className="pt-2 border-t border-gray-100 dark:border-neutral-800 space-y-1 text-xs">
-              <div className="flex justify-between font-bold text-gray-600 dark:text-neutral-400">
+            <div className="pt-2 border-t border-border space-y-1 text-xs">
+              <div className="flex justify-between font-bold text-muted-foreground">
                 <span>Subtotal:</span>
                 <span className="font-mono">Rp {itemsSubtotal.toLocaleString('id-ID')}</span>
               </div>
               {pulledDeliveryFee > 0 && (
-                <div className="flex justify-between font-semibold text-gray-600 dark:text-neutral-400">
+                <div className="flex justify-between font-semibold text-muted-foreground">
                   <span>Ongkos Kirim Pesanan Online:</span>
                   <span className="font-mono">Rp {pulledDeliveryFee.toLocaleString('id-ID')}</span>
                 </div>
               )}
-              <div className="flex justify-between font-extrabold text-sm text-gray-900 dark:text-neutral-100 pt-1">
+              <div className="flex justify-between font-extrabold text-sm text-foreground pt-1">
                 <span>Total Bayar:</span>
                 <span className="font-mono text-emerald-600 dark:text-emerald-400">
                   Rp {totalAmount.toLocaleString('id-ID')}
@@ -890,17 +890,17 @@ function PosPage() {
 
             {/* Payment Method Switcher */}
             <div className="space-y-1.5 pt-1">
-              <label className="text-[11px] font-bold text-gray-500 dark:text-neutral-400 block">
+              <label className="text-xs font-bold text-muted-foreground block">
                 Metode Pembayaran Kasir
               </label>
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPosPaymentMethod('CASH')}
-                  className={`p-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`min-h-10 p-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     posPaymentMethod === 'CASH'
-                      ? 'bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 border-gray-900 dark:border-neutral-100 shadow-2xs'
-                      : 'bg-white dark:bg-neutral-800 text-gray-700 dark:text-neutral-300 border-gray-200 dark:border-neutral-700'
+                      ? 'bg-primary text-primary-foreground border-primary shadow-2xs'
+                      : 'bg-card text-foreground border-border'
                   }`}
                 >
                   <Wallet className="size-3.5" />
@@ -909,10 +909,10 @@ function PosPage() {
                 <button
                   type="button"
                   onClick={() => setPosPaymentMethod('QRIS')}
-                  className={`p-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                  className={`min-h-10 p-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     posPaymentMethod === 'QRIS'
                       ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
-                      : 'bg-white dark:bg-neutral-800 text-gray-700 dark:text-neutral-300 border-gray-200 dark:border-neutral-700'
+                      : 'bg-card text-foreground border-border'
                   }`}
                 >
                   <QrCode className="size-3.5" />
@@ -929,7 +929,7 @@ function PosPage() {
                     <button
                       type="button"
                       onClick={() => handleQuickCash(totalAmount)}
-                      className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 text-[10px] font-bold text-gray-700 dark:text-neutral-300 cursor-pointer"
+                      className="px-2 py-0.5 rounded-md bg-muted hover:bg-muted text-xs font-bold text-foreground cursor-pointer"
                     >
                       Uang Pas
                     </button>
@@ -938,7 +938,7 @@ function PosPage() {
                         key={amt}
                         type="button"
                         onClick={() => handleQuickCash(amt)}
-                        className="px-2 py-0.5 rounded-md bg-gray-100 dark:bg-neutral-800 hover:bg-gray-200 text-[10px] font-mono font-bold text-gray-700 dark:text-neutral-300 cursor-pointer"
+                        className="px-2 py-0.5 rounded-md bg-muted hover:bg-muted text-xs font-mono font-bold text-foreground cursor-pointer"
                       >
                         {(amt / 1000)}k
                       </button>
@@ -947,7 +947,7 @@ function PosPage() {
                 )}
 
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-gray-500 dark:text-neutral-400 block">
+                  <label className="text-xs font-bold text-muted-foreground block">
                     Uang Tunai Diterima (Rp)
                   </label>
                   <input
@@ -955,12 +955,12 @@ function PosPage() {
                     value={cashReceived || ''}
                     onChange={(e) => setCashReceived(Number(e.target.value))}
                     placeholder={`Contoh: ${totalAmount}`}
-                    className="w-full bg-gray-50 dark:bg-neutral-800 border border-gray-200 dark:border-neutral-700 rounded-xl p-2.5 text-base sm:text-xs text-gray-900 dark:text-neutral-100 font-mono font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                    className="w-full bg-muted border border-border rounded-xl p-2.5 text-base sm:text-xs text-foreground font-mono font-bold tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                   />
                 </div>
 
                 {cashReceived > 0 && (
-                  <div className="flex justify-between text-xs font-bold p-2.5 rounded-xl bg-gray-50 dark:bg-neutral-800/50 border border-gray-100 dark:border-neutral-800 text-gray-700 dark:text-neutral-300">
+                  <div className="flex justify-between text-xs font-bold p-2.5 rounded-xl bg-muted border border-border text-foreground">
                     <span>Kembalian:</span>
                     <span className="tabular-nums font-black font-mono text-emerald-600 dark:text-emerald-400">
                       Rp {change.toLocaleString('id-ID')}
@@ -974,7 +974,7 @@ function PosPage() {
                   <QrCode className="size-3.5" />
                   <span>Midtrans Sandbox Gateway</span>
                 </div>
-                <p className="text-[10px] opacity-90">
+                <p className="text-xs opacity-90">
                   QR dinamis akan dibuat otomatis. Stok baru terpotong saat webhook resmi settlement diterima.
                 </p>
               </div>
@@ -984,7 +984,7 @@ function PosPage() {
               type="button"
               disabled={cart.length === 0 || isSubmitting}
               onClick={handleCheckout}
-              className="w-full py-3 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-50 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 font-extrabold text-xs shadow-xs disabled:opacity-40 transition-colors cursor-pointer enabled:active:scale-[0.96]"
+              className="w-full min-h-11 py-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-extrabold text-xs shadow-xs disabled:opacity-40 transition-colors cursor-pointer enabled:active:scale-[0.96]"
             >
               {isSubmitting
                 ? 'Memproses Transaksi...'
@@ -1002,23 +1002,23 @@ function PosPage() {
                   <Receipt className="size-4 text-emerald-600 dark:text-emerald-400" />
                   <span>Struk Digital Kasir</span>
                 </div>
-                <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400 font-bold">
+                <span className="font-mono text-xs text-emerald-700 dark:text-emerald-400 font-bold">
                   {lastOrder.id}
                 </span>
               </div>
 
-              <div className="text-[11px] text-emerald-800 dark:text-emerald-300 space-y-0.5">
+              <div className="text-xs text-emerald-800 dark:text-emerald-300 space-y-0.5">
                 <p className="font-bold">{lastOrder.outletName}</p>
-                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono">
+                <p className="text-xs text-emerald-600 dark:text-emerald-400 font-mono">
                   {new Date(lastOrder.createdAt).toLocaleString('id-ID')}
                 </p>
               </div>
 
-              <div className="space-y-1 py-1 text-[11px]">
+              <div className="space-y-1 py-1 text-xs">
                 {lastOrder.items.map((it: any) => (
                   <div key={it.productId} className="flex justify-between">
-                    <span className="text-gray-800 dark:text-neutral-200 font-medium">{it.productName} x{it.qty}</span>
-                    <span className="font-mono font-bold text-gray-900 dark:text-neutral-100">
+                    <span className="text-foreground font-medium">{it.productName} x{it.qty}</span>
+                    <span className="font-mono font-bold text-foreground">
                       Rp {it.subtotal.toLocaleString('id-ID')}
                     </span>
                   </div>
@@ -1030,7 +1030,7 @@ function PosPage() {
                 <span className="font-mono">Rp {lastOrder.totalAmount.toLocaleString('id-ID')}</span>
               </div>
 
-              <div className="flex justify-between text-[11px] text-emerald-800 dark:text-emerald-300 font-mono">
+              <div className="flex justify-between text-xs text-emerald-800 dark:text-emerald-300 font-mono">
                 <span>
                   {lastOrder.paymentMethod === 'CASH' ? 'Tunai' : 'QRIS Midtrans'}: Rp{' '}
                   {(lastOrder.cashReceived ?? lastOrder.totalAmount).toLocaleString('id-ID')}
@@ -1048,7 +1048,7 @@ function PosPage() {
                       cashierName: currentUser?.name || 'Kasir',
                     });
                   }}
-                  className="flex-1 py-2 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-50 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98"
+                  className="flex-1 py-2 px-3 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs active:scale-98"
                 >
                   <Printer className="size-3.5" />
                   <span>Cetak Struk Thermal</span>
@@ -1119,7 +1119,10 @@ function PosPage() {
           setMidtransModalData(null);
           loadProducts();
         }}
-        onClose={() => setMidtransModalData(null)}
+        onClose={() => {
+          setMidtransModalData(null);
+          setPosPaymentMethod('CASH');
+        }}
       />
 
       {/* POS Transaction History & Void / Return Modal (F-13) */}
@@ -1143,24 +1146,24 @@ function PosPage() {
       {/* Pull Online Order Modal (#SMB) */}
       {isPullModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-xl">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold text-foreground">
                 Tarik Pesanan Online ({OUTLET_CONFIG[activeOutlet].shortName})
               </h3>
               <button
                 type="button"
                 onClick={() => setIsPullModalOpen(false)}
-                className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 cursor-pointer"
+                className="text-xs font-semibold text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 Tutup
               </button>
             </div>
             <div className="max-h-72 overflow-y-auto space-y-2 text-xs">
               {pullLoading ? (
-                <p className="py-6 text-center text-zinc-500">Memuat daftar pesanan...</p>
+                <p className="py-6 text-center text-muted-foreground">Memuat daftar pesanan...</p>
               ) : pullableOrders.length === 0 ? (
-                <p className="py-6 text-center text-zinc-500">
+                <p className="py-6 text-center text-muted-foreground">
                   Tidak ada pesanan online aktif yang menunggu pelunasan di gerai ini.
                 </p>
               ) : (
@@ -1169,7 +1172,7 @@ function PosPage() {
                     key={ord.id}
                     type="button"
                     onClick={() => handleSelectPullOrder(ord)}
-                    className="w-full text-left rounded-xl border border-zinc-200 dark:border-zinc-800 p-3 hover:border-emerald-500 transition-colors cursor-pointer space-y-1"
+                    className="w-full text-left rounded-xl border border-border p-3 hover:border-emerald-500 transition-colors cursor-pointer space-y-1"
                   >
                     <div className="flex items-center justify-between">
                       <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
@@ -1179,10 +1182,10 @@ function PosPage() {
                         Rp {Number(ord.totalAmount).toLocaleString('id-ID')}
                       </span>
                     </div>
-                    <p className="font-semibold text-zinc-800 dark:text-zinc-200">
+                    <p className="font-semibold text-foreground">
                       {ord.customerName} &bull; {ord.fulfillmentType}
                     </p>
-                    <p className="text-[11px] text-zinc-500">
+                    <p className="text-xs text-muted-foreground">
                       {(ord.items || []).map((i: any) => `${i.productName} x${i.qty}`).join(', ')}
                     </p>
                   </button>

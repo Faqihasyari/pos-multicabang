@@ -170,19 +170,19 @@ export function PosReturnModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2 }}
-            className="relative z-10 w-full max-w-2xl max-h-[85vh] bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-w-2xl max-h-[85vh] bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-neutral-800 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 flex items-center justify-center">
+                <div className="size-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
                   <Receipt className="size-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-neutral-50">
+                  <h2 className="text-sm font-bold text-foreground">
                     Riwayat Transaksi &amp; Retur POS
                   </h2>
-                  <p className="text-[11px] text-gray-500 dark:text-neutral-400">
+                  <p className="text-xs text-muted-foreground">
                     Cetak ulang struk atau batalkan/retur transaksi dengan pengembalian stok atomik
                   </p>
                 </div>
@@ -190,22 +190,23 @@ export function PosReturnModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-neutral-800 hover:text-gray-700 dark:hover:text-neutral-200 cursor-pointer"
+                aria-label="Tutup modal retur POS"
+                className="size-8 rounded-xl flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
 
             {/* Search & Calendar Date Filter */}
-            <div className="px-5 py-3 bg-gray-50/70 dark:bg-neutral-800/40 border-b border-gray-100 dark:border-neutral-800 flex flex-wrap items-center gap-2">
+            <div className="px-5 py-3 bg-muted border-b border-border flex flex-wrap items-center gap-2">
               <div className="relative flex-1 min-w-[200px]">
-                <Search className="size-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   placeholder="Cari nomor struk (TRX-...) atau nama barang..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl pl-8 pr-3 py-2 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                 />
               </div>
               <DatePicker
@@ -236,9 +237,9 @@ export function PosReturnModal({
               )}
 
               {loading ? (
-                <div className="py-10 text-center text-xs text-gray-400">Memuat riwayat transaksi POS...</div>
+                <div className="py-10 text-center text-xs text-muted-foreground">Memuat riwayat transaksi POS...</div>
               ) : filtered.length === 0 ? (
-                <div className="py-10 text-center text-xs text-gray-400">
+                <div className="py-10 text-center text-xs text-muted-foreground">
                   Belum ada transaksi POS tercatat di cabang ini.
                 </div>
               ) : (
@@ -252,30 +253,30 @@ export function PosReturnModal({
                       className={`p-3.5 rounded-2xl border space-y-2.5 transition-all ${
                         isVoided
                           ? 'bg-rose-50/40 dark:bg-rose-950/15 border-rose-200/70 dark:border-rose-900/50'
-                          : 'bg-white dark:bg-neutral-900 border-gray-200/80 dark:border-neutral-800'
+                          : 'bg-card border-border'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-extrabold text-gray-900 dark:text-neutral-50">
+                            <span className="font-mono text-xs font-extrabold text-foreground">
                               {order.id}
                             </span>
                             {isVoided ? (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 inline-flex items-center gap-1">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 inline-flex items-center gap-1">
                                 <Ban className="size-2.5" />
                                 DIRETUR / VOID
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30">
                                 SELESAI
                               </span>
                             )}
-                            <Badge variant="secondary" className="rounded-full text-[10px] font-mono font-bold">
+                            <Badge variant="secondary" className="rounded-full text-xs font-mono font-bold">
                               {order.paymentMethod}
                             </Badge>
                           </div>
-                          <p className="text-[11px] text-gray-400 dark:text-neutral-500 mt-0.5">
+                          <p className="text-xs text-muted-foreground mt-0.5">
                             {new Date(order.createdAt).toLocaleString('id-ID', {
                               day: '2-digit',
                               month: 'short',
@@ -290,7 +291,7 @@ export function PosReturnModal({
                           className={`font-mono text-sm font-extrabold ${
                             isVoided
                               ? 'line-through text-rose-600 dark:text-rose-400'
-                              : 'text-gray-900 dark:text-neutral-50'
+                              : 'text-foreground'
                           }`}
                         >
                           {formatRupiah(order.totalAmount)}
@@ -298,13 +299,13 @@ export function PosReturnModal({
                       </div>
 
                       {/* Items */}
-                      <div className="bg-gray-50 dark:bg-neutral-800/60 rounded-xl p-2.5 space-y-1">
+                      <div className="bg-muted rounded-xl p-2.5 space-y-1">
                         {order.items.map((it, idx) => (
-                          <div key={idx} className="flex items-center justify-between text-[11px]">
-                            <span className="text-gray-700 dark:text-neutral-300">
+                          <div key={idx} className="flex items-center justify-between text-xs">
+                            <span className="text-foreground">
                               {it.qty}x {it.productName}
                             </span>
-                            <span className="font-mono font-semibold text-gray-900 dark:text-neutral-100">
+                            <span className="font-mono font-semibold text-foreground">
                               {formatRupiah(it.subtotal)}
                             </span>
                           </div>
@@ -313,18 +314,18 @@ export function PosReturnModal({
 
                       {/* Void Audit Box */}
                       {isVoided ? (
-                        <div className="p-2.5 rounded-xl bg-rose-100/60 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/50 text-[11px] text-rose-800 dark:text-rose-300 space-y-0.5">
+                        <div className="p-2.5 rounded-xl bg-rose-100/60 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-800/50 text-xs text-rose-800 dark:text-rose-300 space-y-0.5">
                           <div className="font-bold flex items-center gap-1.5">
                             <ShieldAlert className="size-3.5" />
                             <span>Jejak Audit Retur / Void</span>
                           </div>
                           <p>Alasan: {order.voidReason}</p>
                           {order.refundKey && (
-                            <p className="font-mono text-[10px]">
+                            <p className="font-mono text-xs">
                               Refund Key Gateway: {order.refundKey}
                             </p>
                           )}
-                          <p className="text-[10px] opacity-80">
+                          <p className="text-xs opacity-80">
                             Diproses oleh {order.voidedBy} pada{' '}
                             {order.voidedAt ? new Date(order.voidedAt).toLocaleString('id-ID') : '-'}
                           </p>
@@ -341,10 +342,10 @@ export function PosReturnModal({
                                 key={r}
                                 type="button"
                                 onClick={() => setVoidReason(r)}
-                                className={`px-2.5 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                                className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors cursor-pointer ${
                                   voidReason === r
-                                    ? 'bg-gray-900 text-white dark:bg-neutral-100 dark:text-neutral-900 border-gray-900'
-                                    : 'bg-white dark:bg-neutral-900 text-gray-600 dark:text-neutral-300 border-gray-200 dark:border-neutral-700 hover:bg-gray-50'
+                                    ? 'bg-primary text-primary-foreground border-gray-900'
+                                    : 'bg-card text-muted-foreground border-border hover:bg-muted'
                                 }`}
                               >
                                 {r}
@@ -356,7 +357,7 @@ export function PosReturnModal({
                             placeholder="Tulis alasan pembatalan / retur (wajib diisi)..."
                             value={voidReason}
                             onChange={(e) => setVoidReason(e.target.value)}
-                            className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-neutral-50 focus:outline-none focus:ring-1 focus:ring-rose-500"
+                            className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                           />
                           <div className="flex items-center gap-2 justify-end">
                             <button
@@ -365,7 +366,7 @@ export function PosReturnModal({
                                 setSelectedVoidId(null);
                                 setVoidReason('');
                               }}
-                              className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-neutral-700 text-xs font-semibold text-gray-600 dark:text-neutral-300 cursor-pointer"
+                              className="px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-muted-foreground cursor-pointer"
                             >
                               Batal
                             </button>
@@ -391,7 +392,7 @@ export function PosReturnModal({
                           <button
                             type="button"
                             onClick={() => onPrintReceipt(order)}
-                            className="flex-1 py-1.5 px-3 rounded-xl border border-gray-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-700 text-gray-700 dark:text-neutral-200 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="flex-1 py-1.5 px-3 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Printer className="size-3.5" />
                             <span>Cetak Ulang Struk</span>
@@ -403,7 +404,7 @@ export function PosReturnModal({
                               setVoidReason('');
                               setFeedback(null);
                             }}
-                            className="flex-1 py-1.5 px-3 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="flex-1 py-1.5 px-3 rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/30 hover:bg-rose-100 dark:hover:bg-rose-950/50 text-rose-700 dark:text-rose-400 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <RotateCcw className="size-3.5" />
                             <span>Void / Retur Barang</span>

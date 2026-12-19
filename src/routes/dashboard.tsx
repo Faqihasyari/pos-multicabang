@@ -76,10 +76,10 @@ function DashboardPage() {
         <div className="p-6 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-24 rounded-2xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+              <div key={i} className="h-24 rounded-2xl bg-muted motion-safe:animate-pulse" />
             ))}
           </div>
-          <div className="h-64 rounded-2xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+          <div className="h-64 rounded-2xl bg-muted motion-safe:animate-pulse" />
         </div>
       ) : (
         <StoreDashboardView

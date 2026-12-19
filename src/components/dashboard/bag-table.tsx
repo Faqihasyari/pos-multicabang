@@ -52,7 +52,7 @@ function StatusBadge({ status }: { status: string }) {
       ? "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20"
       : isRed
         ? "bg-red-500/10 text-red-700 dark:text-red-400 border-red-500/20"
-        : "bg-gray-100 text-gray-700 dark:bg-neutral-800 dark:text-neutral-300 border-gray-200 dark:border-neutral-700";
+        : "bg-muted text-foreground bg-card text-foreground border-border";
 
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold border ${colorClass}`}>
@@ -69,9 +69,11 @@ function StatusBadge({ status }: { status: string }) {
 function Checkbox({
   checked,
   onChange,
+  ariaLabel = "Pilih baris",
 }: {
   checked: boolean;
   onChange: () => void;
+  ariaLabel?: string;
 }) {
   return (
     <button
@@ -80,17 +82,18 @@ function Checkbox({
         e.stopPropagation();
         onChange();
       }}
+      aria-label={ariaLabel}
       aria-pressed={checked}
-      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border transition-colors duration-150 cursor-pointer ${
+      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
         checked
-          ? "border-gray-900 bg-gray-900 dark:border-neutral-100 dark:bg-neutral-100"
-          : "border-gray-300 bg-white hover:border-gray-400 dark:border-neutral-600 dark:bg-neutral-900 dark:hover:border-neutral-500"
+          ? "border-primary bg-primary"
+          : "border-border bg-card hover:border-foreground/40"
       }`}
     >
       {checked && (
         <Check
           size={11}
-          className="text-white dark:text-neutral-900"
+          className="text-white dark:text-foreground"
           strokeWidth={3}
         />
       )}
@@ -184,10 +187,10 @@ export function BagTable({
   return (
     <div className="space-y-4">
       {/* Toolbar: Search & Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 pt-3">
         <div className="flex items-center gap-2.5 flex-1 max-w-sm">
           <div className="relative w-full">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <input
               value={search}
               onChange={(e) => {
@@ -196,14 +199,14 @@ export function BagTable({
               }}
               placeholder={searchPlaceholder}
               aria-label={searchPlaceholder}
-              className="w-full rounded-xl bg-gray-100 py-1.5 pl-8 pr-8 text-base sm:text-xs text-gray-800 placeholder:text-gray-500 dark:bg-neutral-800/80 dark:text-neutral-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="w-full rounded-xl bg-muted py-1.5 pl-8 pr-8 text-base sm:text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             />
             {search && (
               <button
                 type="button"
                 onClick={() => setSearch("")}
                 aria-label="Hapus pencarian"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-neutral-400 cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground dark:text-muted-foreground cursor-pointer"
               >
                 <X size={12} aria-hidden="true" />
               </button>
@@ -218,7 +221,7 @@ export function BagTable({
                 setStatusFilter(e.target.value);
                 setPage(1);
               }}
-              className="rounded-xl border border-gray-200 bg-white px-3 py-1.5 text-base sm:text-xs font-semibold text-gray-700 whitespace-nowrap shrink-0 min-w-[135px] dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="rounded-xl border border-border bg-card px-3 py-1.5 text-base sm:text-xs font-semibold text-foreground whitespace-nowrap shrink-0 min-w-[135px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               {statusOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -229,21 +232,100 @@ export function BagTable({
           )}
         </div>
 
-        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-neutral-400">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <span>Total: <strong>{filteredRows.length}</strong> data</span>
         </div>
       </div>
 
-      {/* Main Table */}
-      <div className="px-6">
-        <div className="overflow-hidden overflow-x-auto rounded-2xl border border-gray-100 bg-white shadow-2xs dark:border-neutral-800 dark:bg-neutral-900">
-          <table className="w-full min-w-[760px] border-collapse text-left">
+      {/* Main Table + Mobile Cards */}
+      <div className="px-4 sm:px-6">
+        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-2xs">
+          {/* Mobile Card Stack (< 768px) — prevents horizontal overflow on 360px screens */}
+          <div className="md:hidden divide-y divide-border">
+            {pagedRows.length === 0 ? (
+              <div className="py-10 px-4 text-center text-sm text-muted-foreground">
+                Tidak ada data yang cocok dengan pencarian atau filter Anda.
+              </div>
+            ) : (
+              pagedRows.map((r) => {
+                const isSelected = selected.has(r.id);
+                const firstCol = columns[0];
+                const titleVal = firstCol ? r.cells[firstCol.key] : r.id;
+                return (
+                  <div
+                    key={r.id}
+                    onClick={() => toggleSelect(r.id)}
+                    className={`p-3.5 space-y-2.5 transition-colors cursor-pointer ${
+                      isSelected ? "bg-muted/80 border-l-4 border-l-primary" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Checkbox
+                          checked={isSelected}
+                          onChange={() => toggleSelect(r.id)}
+                          ariaLabel={`Pilih ${String(titleVal ?? r.id)}`}
+                        />
+                        <span className="font-bold text-sm text-foreground truncate">
+                          {titleVal ?? "—"}
+                        </span>
+                      </div>
+                      {r.status && <StatusBadge status={r.status} />}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                      {columns.slice(1).map((c) => {
+                        if (c.key === "status" && r.status) return null;
+                        if (c.key === "action" || c.key === "tindakan" || c.label === "Tindakan") {
+                          const actionText = String(r.cells[c.key] ?? "");
+                          return (
+                            <div key={c.key} className="col-span-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onActionClick?.(actionText, r);
+                                }}
+                                className="w-full min-h-10 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-muted hover:bg-muted/80 text-foreground border border-border cursor-pointer"
+                              >
+                                <span>{actionText}</span>
+                                <ArrowUpRight size={13} aria-hidden="true" />
+                              </button>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div key={c.key} className="min-w-0">
+                            <span className="block text-xs text-muted-foreground truncate">
+                              {c.label}
+                            </span>
+                            <span
+                              className={`block text-sm font-medium text-foreground truncate ${
+                                c.numeric ? "font-mono tabular-nums" : ""
+                              }`}
+                            >
+                              {r.cells[c.key] ?? "—"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Desktop Table (>= 768px) */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full min-w-[760px] border-collapse text-left">
             <thead>
-              <tr className="border-b border-gray-100 bg-gray-50/70 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:border-neutral-800 dark:bg-neutral-900/60 dark:text-neutral-500">
+              <tr className="border-b border-border bg-muted text-xs font-bold uppercase tracking-wider text-muted-foreground dark:text-muted-foreground">
                 <th className="w-10 py-3 pl-4">
                   <Checkbox
                     checked={pagedRows.length > 0 && selected.size === pagedRows.length}
                     onChange={toggleAll}
+                    ariaLabel="Pilih semua baris di halaman ini"
                   />
                 </th>
                 {columns.map((c) => (
@@ -251,7 +333,7 @@ export function BagTable({
                     <button
                       type="button"
                       onClick={() => handleSort(c.key)}
-                      className="flex items-center gap-1 hover:text-gray-700 dark:hover:text-neutral-300 transition-colors cursor-pointer"
+                      className="flex items-center gap-1 hover:text-foreground transition-colors cursor-pointer"
                     >
                       <span>{c.label}</span>
                       {sortKey === c.key ? (
@@ -270,7 +352,7 @@ export function BagTable({
                 <tr>
                   <td
                     colSpan={columns.length + 1}
-                    className="py-12 text-center text-xs text-gray-400 dark:text-neutral-500"
+                    className="py-12 text-center text-xs text-muted-foreground"
                   >
                     Tidak ada data yang cocok dengan pencarian atau filter Anda.
                   </td>
@@ -284,16 +366,17 @@ export function BagTable({
                       key={r.id}
                       variants={fadeUp}
                       onClick={() => toggleSelect(r.id)}
-                      className={`border-b border-gray-50 text-xs transition-colors duration-150 dark:border-neutral-800/60 cursor-pointer ${
+                      className={`border-b border-gray-50 text-xs transition-colors duration-150 border-border cursor-pointer ${
                         isSelected
-                          ? "bg-gray-50/90 dark:bg-neutral-800/60 border-l-4 border-l-gray-900 dark:border-l-neutral-100"
-                          : "hover:bg-gray-50/50 dark:hover:bg-neutral-800/40"
+                          ? "bg-muted border-l-4 border-l-gray-900 dark:border-l-neutral-100"
+                          : "hover:bg-muted/40"
                       }`}
                     >
                       <td className="py-3 pl-4">
                         <Checkbox
                           checked={isSelected}
                           onChange={() => toggleSelect(r.id)}
+                          ariaLabel={`Pilih ${String(r.cells[columns[0]?.key] ?? r.id)}`}
                         />
                       </td>
 
@@ -316,12 +399,12 @@ export function BagTable({
                                   e.stopPropagation();
                                   onActionClick?.(actionText, r);
                                 }}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 hover:bg-gray-200 dark:bg-neutral-800 dark:hover:bg-neutral-700 text-gray-800 dark:text-neutral-200 border border-gray-200 dark:border-neutral-700 hover:border-gray-300 dark:hover:border-neutral-600 transition-all shadow-2xs group cursor-pointer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-muted hover:bg-muted text-foreground border border-border hover:border-border dark:hover:border-neutral-600 transition-all shadow-2xs group cursor-pointer"
                               >
                                 <span>{actionText}</span>
                                 <ArrowUpRight
                                   size={13}
-                                  className="text-gray-400 group-hover:text-gray-700 dark:group-hover:text-neutral-100 transition-colors"
+                                  className="text-muted-foreground group-hover:text-foreground transition-colors"
                                 />
                               </button>
                             </td>
@@ -332,10 +415,12 @@ export function BagTable({
                         return (
                           <td
                             key={c.key}
-                            className={`py-3 pr-4 ${
+                            className={`py-3 pr-4 text-sm ${
+                              c.numeric ? "font-mono tabular-nums " : ""
+                            }${
                               i === 0
-                                ? "font-bold text-gray-900 dark:text-neutral-100"
-                                : "text-gray-600 dark:text-neutral-400"
+                                ? "font-bold text-foreground"
+                                : "text-muted-foreground"
                             }`}
                           >
                             {val ?? "—"}
@@ -348,9 +433,10 @@ export function BagTable({
               )}
             </motion.tbody>
           </table>
+          </div>
 
           {/* Pagination Controls */}
-          <div className="flex items-center justify-between border-t border-gray-100 px-4 py-3 dark:border-neutral-800 text-xs text-gray-500">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-3 text-xs text-muted-foreground">
             <span>
               Menampilkan {(page - 1) * pageSize + 1}–
               {Math.min(page * pageSize, filteredRows.length)} dari {filteredRows.length} data
@@ -361,18 +447,18 @@ export function BagTable({
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="flex size-7 items-center justify-center rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-neutral-800 dark:bg-neutral-900 cursor-pointer"
+                className="flex size-7 items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft size={14} />
               </button>
-              <span className="px-2 font-bold text-gray-800 dark:text-neutral-200">
+              <span className="px-2 font-bold text-foreground">
                 Halaman {page} / {totalPages}
               </span>
               <button
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="flex size-7 items-center justify-center rounded-lg border border-gray-200 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed dark:border-neutral-800 dark:bg-neutral-900 cursor-pointer"
+                className="flex size-7 items-center justify-center rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronRight size={14} />
               </button>
@@ -389,21 +475,21 @@ export function BagTable({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-full border border-gray-200 bg-white px-4 py-2 shadow-xl dark:border-neutral-700 dark:bg-neutral-900"
+            className="fixed bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-3 rounded-full border border-border bg-card px-4 py-2 shadow-xl"
           >
-            <span className="text-xs font-semibold text-gray-800 dark:text-neutral-200">
+            <span className="text-xs font-semibold text-foreground">
               {selected.size} Selected
             </span>
-            <span className="h-3.5 w-px bg-gray-200 dark:bg-neutral-700" />
+            <span className="h-3.5 w-px bg-muted" />
             <button
               type="button"
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-neutral-100 cursor-pointer"
+              className="text-xs font-medium text-muted-foreground hover:text-foreground dark:text-muted-foreground cursor-pointer"
             >
               Apply Code
             </button>
             <button
               type="button"
-              className="text-xs font-medium text-gray-600 hover:text-gray-900 dark:text-neutral-400 dark:hover:text-neutral-100 cursor-pointer"
+              className="text-xs font-medium text-muted-foreground hover:text-foreground dark:text-muted-foreground cursor-pointer"
             >
               Edit Info
             </button>
@@ -418,7 +504,7 @@ export function BagTable({
             <button
               type="button"
               aria-label="Opsi lainnya"
-              className="flex h-5 w-5 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+              className="flex h-5 w-5 items-center justify-center rounded-md text-muted-foreground hover:bg-muted dark:text-muted-foreground"
             >
               <MoreHorizontal size={13} aria-hidden="true" />
             </button>
@@ -426,7 +512,7 @@ export function BagTable({
               type="button"
               onClick={() => setSelected(new Set())}
               aria-label="Batalkan pilihan"
-              className="flex h-5 w-5 items-center justify-center rounded-full text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 cursor-pointer"
+              className="flex h-5 w-5 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground cursor-pointer"
             >
               <X size={13} aria-hidden="true" />
             </button>

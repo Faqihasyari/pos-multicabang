@@ -133,7 +133,7 @@ export function getSidebarConfig(user: UserProfile | null) {
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="px-3 pb-1.5 pt-4 text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+    <p className="px-3 pb-1.5 pt-4 text-xs font-bold uppercase tracking-wider text-muted-foreground">
       {children}
     </p>
   );
@@ -147,8 +147,8 @@ function getNavStyles(accent: "blue" | "emerald" | "purple") {
       activeIcon: "text-blue-600 dark:text-blue-400",
       activeBar: "bg-blue-600 dark:bg-blue-400",
       hoverClass:
-        "text-gray-600 hover:bg-blue-50/60 hover:text-blue-800 dark:text-neutral-400 dark:hover:bg-blue-950/30 dark:hover:text-blue-200",
-      hoverIcon: "text-gray-400 group-hover:text-blue-600 dark:text-neutral-500 dark:group-hover:text-blue-400",
+        "text-muted-foreground hover:bg-blue-50/60 hover:text-blue-800 dark:text-muted-foreground dark:hover:bg-blue-950/30 dark:hover:text-blue-200",
+      hoverIcon: "text-muted-foreground group-hover:text-blue-600 dark:text-muted-foreground dark:group-hover:text-blue-400",
       badgeColor: "bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-500/30",
     };
   }
@@ -159,8 +159,8 @@ function getNavStyles(accent: "blue" | "emerald" | "purple") {
       activeIcon: "text-emerald-600 dark:text-emerald-400",
       activeBar: "bg-emerald-500 dark:bg-emerald-400",
       hoverClass:
-        "text-gray-600 hover:bg-emerald-50/60 hover:text-emerald-800 dark:text-neutral-400 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-200",
-      hoverIcon: "text-gray-400 group-hover:text-emerald-600 dark:text-neutral-500 dark:group-hover:text-emerald-400",
+        "text-muted-foreground hover:bg-emerald-50/60 hover:text-emerald-800 dark:text-muted-foreground dark:hover:bg-emerald-950/30 dark:hover:text-emerald-200",
+      hoverIcon: "text-muted-foreground group-hover:text-emerald-600 dark:text-muted-foreground dark:group-hover:text-emerald-400",
       badgeColor: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30",
     };
   }
@@ -170,8 +170,8 @@ function getNavStyles(accent: "blue" | "emerald" | "purple") {
     activeIcon: "text-purple-600 dark:text-purple-400",
     activeBar: "bg-purple-600 dark:bg-purple-400",
     hoverClass:
-      "text-gray-600 hover:bg-purple-50/60 hover:text-purple-800 dark:text-neutral-400 dark:hover:bg-purple-950/30 dark:hover:text-purple-200",
-    hoverIcon: "text-gray-400 group-hover:text-purple-600 dark:text-neutral-500 dark:group-hover:text-purple-400",
+      "text-muted-foreground hover:bg-purple-50/60 hover:text-purple-800 dark:text-muted-foreground dark:hover:bg-purple-950/30 dark:hover:text-purple-200",
+    hoverIcon: "text-muted-foreground group-hover:text-purple-600 dark:text-muted-foreground dark:group-hover:text-purple-400",
     badgeColor: "bg-purple-500/15 text-purple-700 dark:text-purple-300 border border-purple-500/30",
   };
 }
@@ -280,11 +280,11 @@ export function Sidebar({
           {item.label}
         </span>
         {item.path === "/online-orders" && pendingCount > 0 ? (
-          <span className="rounded-full px-2 py-0.2 text-[9px] font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 motion-safe:animate-pulse shrink-0">
+          <span className="rounded-full px-2 py-0.2 text-xs font-bold bg-rose-500/15 text-rose-700 dark:text-rose-400 border border-rose-500/30 motion-safe:animate-pulse shrink-0">
             {pendingCount} Baru
           </span>
         ) : item.badge ? (
-          <span className={`rounded-full px-2 py-0.2 text-[9px] font-bold ${navStyles.badgeColor} shrink-0`}>
+          <span className={`rounded-full px-2 py-0.2 text-xs font-bold ${navStyles.badgeColor} shrink-0`}>
             {item.badge}
           </span>
         ) : null}
@@ -303,19 +303,19 @@ export function Sidebar({
     .join("");
 
   const sidebarBody = (
-    <div className="flex h-full w-64 shrink-0 flex-col border-r border-gray-100 bg-white dark:border-neutral-800 dark:bg-black">
+    <div className="flex h-full w-64 shrink-0 flex-col border-r border-border bg-card">
       {/* Brand Header & Active Branch Identity */}
-      <div className="p-3.5 border-b border-gray-100 dark:border-neutral-800">
+      <div className="p-3.5 border-b border-border">
         <div className="flex min-w-0 items-center justify-between gap-2.5 rounded-xl px-1.5 py-1">
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-zinc-900 shadow-xs overflow-hidden border border-gray-800">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary shadow-xs overflow-hidden border border-border">
               <img src="/brand-logo.svg" alt="POS Sembako Logo" className="h-full w-full object-contain" />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold text-gray-900 dark:text-neutral-50">
+              <p className="truncate text-sm font-bold text-foreground">
                 POS Sembako
               </p>
-              <p className="truncate text-[11px] text-gray-500 dark:text-neutral-400">
+              <p className="truncate text-xs text-muted-foreground">
                 {config.roleTitle}
               </p>
             </div>
@@ -325,7 +325,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label="Tutup menu navigasi"
-              className="lg:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="lg:hidden flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -333,16 +333,16 @@ export function Sidebar({
         </div>
 
         {/* Dedicated Store Identity Card */}
-        <div className="mt-2.5 rounded-xl border border-gray-200/80 bg-gray-50/70 p-2.5 dark:border-neutral-800 dark:bg-neutral-900/60 shadow-2xs">
-          <span className={`inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${config.storeBadgeColor}`}>
+        <div className="mt-2.5 rounded-xl border border-border bg-muted p-2.5 shadow-2xs">
+          <span className={`inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-md ${config.storeBadgeColor}`}>
             <config.storeIcon size={11} className="shrink-0" />
             {config.storeTag}
           </span>
-          <p className="mt-1 text-xs font-bold text-gray-900 dark:text-neutral-100 truncate">
+          <p className="mt-1 text-xs font-bold text-foreground truncate">
             {config.storeName}
           </p>
-          <p className="text-[10px] text-gray-500 dark:text-neutral-400 truncate flex items-center gap-1 mt-0.5">
-            <MapPin size={10} className="shrink-0 text-gray-400" />
+          <p className="text-xs text-muted-foreground truncate flex items-center gap-1 mt-0.5">
+            <MapPin size={10} className="shrink-0 text-muted-foreground" />
             {config.storeAddress}
           </p>
         </div>
@@ -353,21 +353,21 @@ export function Sidebar({
         <div className="relative">
           <Search
             size={14}
-            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-neutral-500"
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
           />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari menu..."
             aria-label="Cari menu navigasi"
-            className="w-full rounded-lg bg-gray-100 py-1.5 pl-8 pr-7 text-base sm:text-xs text-gray-800 placeholder:text-gray-500 dark:bg-neutral-800/60 dark:text-neutral-200 dark:placeholder:text-neutral-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            className="w-full rounded-lg bg-muted py-1.5 pl-8 pr-7 text-base sm:text-xs text-foreground placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch("")}
               aria-label="Hapus pencarian"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:text-neutral-500 dark:hover:text-neutral-300 cursor-pointer"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-muted-foreground hover:text-foreground cursor-pointer"
             >
               <X size={12} />
             </button>
@@ -422,34 +422,34 @@ export function Sidebar({
                   Buka Toko Online (/shop)
                 </span>
               </div>
-              <ArrowUpRight size={13} className="text-gray-400 group-hover:text-gray-700 dark:group-hover:text-neutral-200 shrink-0" />
+              <ArrowUpRight size={13} className="text-muted-foreground group-hover:text-foreground shrink-0" />
             </Link>
           </>
         )}
       </motion.nav>
 
       {/* Authenticated Account Info & Clean Server Logout (R3: no passwordless role escalation) */}
-      <div className="relative z-40 border-t border-gray-100 p-3 dark:border-neutral-800 bg-white dark:bg-black space-y-2">
-        <div className="flex w-full items-center gap-2.5 rounded-xl p-2 border border-gray-200/60 dark:border-neutral-800 shadow-2xs">
+      <div className="relative z-40 border-t border-border p-3 bg-card space-y-2">
+        <div className="flex w-full items-center gap-2.5 rounded-xl p-2 border border-border shadow-2xs">
           {currentUser?.avatar ? (
             <img
               src={currentUser.avatar}
               alt={currentUser.name}
-              className="size-8 rounded-full object-cover shrink-0 border border-gray-200 dark:border-neutral-700"
+              className="size-8 rounded-full object-cover shrink-0 border border-border"
             />
           ) : (
             <div
               aria-hidden="true"
-              className="size-8 rounded-full shrink-0 bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center text-xs font-bold border border-gray-200 dark:border-neutral-700"
+              className="size-8 rounded-full shrink-0 bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold border border-border"
             >
               {userInitials}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-bold text-gray-900 dark:text-neutral-100 truncate">
+            <p className="text-xs font-bold text-foreground truncate">
               {currentUser?.name || "Belum Masuk"}
             </p>
-            <p className="text-[10px] text-gray-500 dark:text-neutral-400 truncate">
+            <p className="text-xs text-muted-foreground truncate">
               {currentUser?.roleLabel || "Sesi Tamu"}
             </p>
           </div>

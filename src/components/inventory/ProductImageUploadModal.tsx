@@ -89,18 +89,18 @@ export function ProductImageUploadModal({
           initial={{ opacity: 0, scale: 0.96, y: 12 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.96, y: 12 }}
-          className="relative z-10 w-full max-w-md bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl shadow-2xl overflow-hidden"
+          className="relative z-10 w-full max-w-md bg-card border border-border rounded-2xl shadow-2xl overflow-hidden"
         >
-          <div className="px-5 py-4 border-b border-gray-100 dark:border-neutral-800 flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-border flex items-center justify-between">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="size-9 rounded-xl bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 flex items-center justify-center shrink-0">
+              <div className="size-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center shrink-0">
                 <ImageIcon className="size-4" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-sm font-bold text-gray-900 dark:text-neutral-50 truncate">
+                <h2 className="text-sm font-bold text-foreground truncate">
                   Upload Foto Produk (S3)
                 </h2>
-                <p className="text-[11px] text-gray-500 dark:text-neutral-400 truncate">
+                <p className="text-xs text-muted-foreground truncate">
                   {product.sku} &bull; {product.name}
                 </p>
               </div>
@@ -109,7 +109,7 @@ export function ProductImageUploadModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup dialog upload foto"
-              className="p-1.5 rounded-xl text-gray-500 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="p-1.5 rounded-xl text-muted-foreground hover:bg-muted dark:text-muted-foreground cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -120,7 +120,7 @@ export function ProductImageUploadModal({
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
-              className="w-full border-2 border-dashed border-gray-200 dark:border-neutral-700 hover:border-gray-400 dark:hover:border-neutral-500 rounded-2xl p-4 text-center cursor-pointer transition-colors bg-gray-50/50 dark:bg-neutral-800/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+              className="w-full border-2 border-dashed border-border hover:border-gray-400 dark:hover:border-neutral-500 rounded-2xl p-4 text-center cursor-pointer transition-colors bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
               {previewUrl || product.image ? (
                 <img
@@ -130,13 +130,13 @@ export function ProductImageUploadModal({
                 />
               ) : (
                 <div className="py-8 space-y-2">
-                  <Upload className="size-7 text-gray-400 mx-auto" />
-                  <p className="text-xs font-semibold text-gray-600 dark:text-neutral-300">
+                  <Upload className="size-7 text-muted-foreground mx-auto" />
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Klik untuk memilih foto produk
                   </p>
                 </div>
               )}
-              <p className="text-[11px] text-gray-400 dark:text-neutral-500 mt-2">
+              <p className="text-xs text-muted-foreground mt-2">
                 Format: JPG, PNG, WebP, GIF (Maks. 5 MB)
               </p>
               <input
@@ -166,7 +166,7 @@ export function ProductImageUploadModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2 rounded-xl border border-gray-200 dark:border-neutral-700 text-xs font-semibold text-gray-700 dark:text-neutral-300 cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-foreground cursor-pointer"
               >
                 Tutup
               </button>
@@ -174,7 +174,7 @@ export function ProductImageUploadModal({
                 type="button"
                 disabled={uploading || !selectedFile}
                 onClick={handleUpload}
-                className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Upload className="size-3.5" />
                 <span>{uploading ? 'Mengunggah...' : 'Unggah ke S3'}</span>

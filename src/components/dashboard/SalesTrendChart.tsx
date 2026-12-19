@@ -44,7 +44,7 @@ export function SalesTrendChart({
   return (
     <section
       aria-label={title}
-      className="mx-6 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
+      className="mx-6 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
     >
       <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div className="flex items-center gap-2.5 min-w-0">
@@ -52,23 +52,23 @@ export function SalesTrendChart({
             <TrendingUp className="size-4" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 truncate">
+            <h2 className="text-sm font-bold text-foreground truncate">
               {title}
             </h2>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
+            <p className="text-xs text-muted-foreground truncate">
               {subtitle}
             </p>
           </div>
         </div>
 
-        <div className="inline-flex rounded-xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-0.5 text-[11px] font-semibold">
+        <div className="inline-flex rounded-xl border border-border bg-background p-0.5 text-xs font-semibold">
           <button
             type="button"
             onClick={() => setBreakdown("outlet")}
             className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
               breakdown === "outlet"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                ? "bg-card text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground dark:text-muted-foreground"
             }`}
           >
             Toko 1 vs Toko 2
@@ -78,8 +78,8 @@ export function SalesTrendChart({
             onClick={() => setBreakdown("channel")}
             className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
               breakdown === "channel"
-                ? "bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs"
-                : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                ? "bg-card text-foreground shadow-2xs"
+                : "text-muted-foreground hover:text-foreground dark:text-muted-foreground"
             }`}
           >
             POS Offline vs Online
@@ -88,7 +88,7 @@ export function SalesTrendChart({
       </div>
 
       {loading || !data ? (
-        <div className="h-56 w-full rounded-xl bg-zinc-100/80 dark:bg-zinc-800/50 motion-safe:animate-pulse flex items-center justify-center text-xs text-zinc-500 dark:text-zinc-400">
+        <div className="h-56 w-full rounded-xl bg-muted motion-safe:animate-pulse flex items-center justify-center text-xs text-muted-foreground">
           Memuat grafik tren penjualan...
         </div>
       ) : (
@@ -106,16 +106,16 @@ export function SalesTrendChart({
                     <stop offset="100%" stopColor="#059669" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e4e4e7" className="dark:opacity-20" />
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
                 <XAxis
                   dataKey="day"
-                  tick={{ fontSize: 11, fill: "#71717a" }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
                 />
                 <YAxis
                   tickFormatter={fmtCompact}
-                  tick={{ fontSize: 11, fill: "#71717a" }}
+                  tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                   axisLine={false}
                   tickLine={false}
                   width={48}
@@ -127,9 +127,9 @@ export function SalesTrendChart({
                   ]}
                   contentStyle={{
                     borderRadius: "12px",
-                    border: "1px solid rgba(228,228,231,0.8)",
-                    backgroundColor: "rgba(255,255,255,0.95)",
-                    backdropFilter: "blur(8px)",
+                    border: "1px solid var(--border)",
+                    backgroundColor: "var(--popover)",
+                    color: "var(--popover-foreground)",
                     fontSize: "12px",
                   }}
                 />
@@ -176,7 +176,7 @@ export function SalesTrendChart({
             </ResponsiveContainer>
           </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-end gap-4 text-[11px] font-semibold text-zinc-600 dark:text-zinc-400">
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-4 text-xs font-semibold text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2.5 rounded-full bg-indigo-600" aria-hidden="true" />
               {breakdown === "outlet" ? "Toko 1 (Pusat)" : "Kasir POS (Offline)"}

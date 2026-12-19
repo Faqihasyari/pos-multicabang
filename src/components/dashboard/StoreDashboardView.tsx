@@ -372,7 +372,7 @@ export function StoreDashboardView({
               className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 mode === "hq"
                   ? "bg-purple-600 text-white shadow-xs"
-                  : "bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800"
+                  : "bg-card border border-border text-muted-foreground hover:bg-muted"
               }`}
             >
               <Layers size={13} />
@@ -387,7 +387,7 @@ export function StoreDashboardView({
               className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 mode === "toko-1"
                   ? "bg-blue-600 text-white shadow-xs"
-                  : "bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800"
+                  : "bg-card border border-border text-muted-foreground hover:bg-muted"
               }`}
             >
               <Building2 size={13} />
@@ -402,7 +402,7 @@ export function StoreDashboardView({
               className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                 mode === "toko-2"
                   ? "bg-emerald-600 text-white shadow-xs"
-                  : "bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800"
+                  : "bg-card border border-border text-muted-foreground hover:bg-muted"
               }`}
             >
               <Store size={13} />
@@ -410,9 +410,9 @@ export function StoreDashboardView({
             </button>
           </div>
         ) : (
-          <div className="text-xs font-semibold text-gray-500 dark:text-neutral-400">
+          <div className="text-xs font-semibold text-muted-foreground">
             Menampilkan data operasional khusus{" "}
-            <span className="font-bold text-gray-900 dark:text-neutral-100">
+            <span className="font-bold text-foreground">
               {mode === "toko-1" ? "Toko 1 (Pusat & Gudang)" : "Toko 2 (Cabang Satelit)"}
             </span>
           </div>
@@ -422,7 +422,7 @@ export function StoreDashboardView({
           type="button"
           onClick={loadAnalytics}
           disabled={loading}
-          className="flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer disabled:opacity-50"
         >
           <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
           <span>Muat Ulang Data</span>
@@ -438,7 +438,7 @@ export function StoreDashboardView({
           <button
             type="button"
             onClick={loadAnalytics}
-            className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+            className="px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
           >
             Coba Lagi
           </button>

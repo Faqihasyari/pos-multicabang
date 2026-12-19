@@ -71,18 +71,18 @@ export function BarcodeScannerModal({
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Pemindai Barcode Kasir">
-      <div className="bg-white dark:bg-zinc-900 rounded-3xl max-w-sm w-full shadow-2xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col">
+      <div className="bg-card rounded-3xl max-w-sm w-full shadow-2xl border border-border overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="p-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/60 dark:bg-zinc-800/40">
+        <div className="p-4 border-b border-border flex items-center justify-between bg-muted">
           <div className="flex items-center gap-2">
-            <span className="p-2 rounded-xl bg-zinc-900 dark:bg-white text-white dark:text-zinc-900">
+            <span className="p-2 rounded-xl bg-primary text-primary-foreground">
               <Camera className="size-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold text-foreground">
                 Pemindai Barcode Kasir
               </h3>
-              <p className="text-[10px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted-foreground">
                 Arahkan barcode ke dalam bingkai kamera
               </p>
             </div>
@@ -92,7 +92,7 @@ export function BarcodeScannerModal({
             type="button"
             onClick={onClose}
             aria-label="Tutup pemindai barcode"
-            className="p-1.5 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+            className="p-1.5 text-muted-foreground hover:text-foreground dark:text-muted-foreground rounded-lg cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -109,8 +109,8 @@ export function BarcodeScannerModal({
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="text-center p-4 text-zinc-400 space-y-2">
-              <Barcode className="size-10 mx-auto text-zinc-600 motion-safe:animate-pulse" aria-hidden="true" />
+            <div className="text-center p-4 text-muted-foreground space-y-2">
+              <Barcode className="size-10 mx-auto text-muted-foreground motion-safe:animate-pulse" aria-hidden="true" />
               <p className="text-xs">
                 Kamera tidak aktif atau gunakan barcode scanner gun USB (keystroke otomatis).
               </p>
@@ -126,13 +126,13 @@ export function BarcodeScannerModal({
         {/* Manual Barcode Input Fallback */}
         <div className="p-4 space-y-3">
           {errorMsg && (
-            <p className="text-[11px] font-semibold text-red-500 bg-red-50 dark:bg-red-950/40 p-2 rounded-lg border border-red-200 dark:border-red-900">
+            <p className="text-xs font-semibold text-red-500 bg-red-50 dark:bg-red-950/40 p-2 rounded-lg border border-red-200 dark:border-red-900">
               {errorMsg}
             </p>
           )}
 
           <div className="space-y-1">
-            <label className="text-[11px] font-bold text-zinc-600 dark:text-zinc-400">
+            <label className="text-xs font-bold text-muted-foreground">
               Input Barcode Manual / Uji Kode
             </label>
             <div className="flex gap-1.5">
@@ -144,12 +144,12 @@ export function BarcodeScannerModal({
                   if (e.key === 'Enter') handleProcessCode(manualCode);
                 }}
                 placeholder="Contoh: 89912345601 atau BRG-001"
-                className="flex-1 p-2.5 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                className="flex-1 p-2.5 bg-muted border border-border rounded-xl text-xs font-mono font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
               />
               <button
                 type="button"
                 onClick={() => handleProcessCode(manualCode)}
-                className="px-3 py-2 bg-zinc-900 hover:bg-zinc-800 dark:bg-white dark:hover:bg-zinc-100 text-white dark:text-zinc-900 rounded-xl text-xs font-bold cursor-pointer"
+                className="px-3 py-2 bg-primary hover:bg-primary/90 text-primary-foreground rounded-xl text-xs font-bold cursor-pointer"
               >
                 Cari
               </button>
@@ -158,14 +158,14 @@ export function BarcodeScannerModal({
 
           {/* Quick preset barcode chips for instant testing */}
           <div className="space-y-1">
-            <span className="text-[10px] text-zinc-400 block">Klik cepat contoh barcode produk:</span>
+            <span className="text-xs text-muted-foreground block">Klik cepat contoh barcode produk:</span>
             <div className="flex flex-wrap gap-1">
               {products.slice(0, 4).map((p) => (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => handleProcessCode(p.barcode || p.sku)}
-                  className="px-2 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[10px] font-mono font-semibold text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-700 cursor-pointer"
+                  className="px-2 py-1 rounded-lg bg-muted text-xs font-mono font-semibold text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   {p.barcode || p.sku} ({p.name.slice(0, 10)}...)
                 </button>

@@ -117,17 +117,22 @@ export function AdminProductModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-lg rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-xl max-h-[90dvh] overflow-y-auto"
+        className="w-full max-w-lg rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xl max-h-[90dvh] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Package className="size-4 text-zinc-600 dark:text-zinc-300" />
-            <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+            <Package className="size-4 text-muted-foreground" />
+            <h3 className="text-sm font-bold text-foreground">
               {editingProduct ? `Ubah Master Produk (${editingProduct.sku})` : 'Tambah Master Produk Baru'}
             </h3>
           </div>
-          <button type="button" onClick={onClose} className="text-zinc-400 hover:text-zinc-700 cursor-pointer">
-            <X className="size-4" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup modal produk"
+            className="size-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-4" aria-hidden="true" />
           </button>
         </div>
 
@@ -140,31 +145,31 @@ export function AdminProductModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           {!editingProduct && (
             <label className="space-y-1">
-              <span className="font-semibold text-zinc-700 dark:text-zinc-300">SKU</span>
+              <span className="font-semibold text-foreground">SKU</span>
               <input
                 required
                 placeholder="BRG-013"
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono"
+                className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
               />
             </label>
           )}
           <label className={`space-y-1 ${editingProduct ? 'sm:col-span-2' : ''}`}>
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Nama Produk</span>
+            <span className="font-semibold text-foreground">Nama Produk</span>
             <input
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none"
+              className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
           </label>
           <label className="space-y-1">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Kategori</span>
+            <span className="font-semibold text-foreground">Kategori</span>
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 outline-none"
+              className="w-full rounded-xl border border-border bg-card px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {(categories.length > 0 ? categories : ['Sembako', 'Bahan Kue', 'Minuman', 'Kebersihan']).map((cat) => (
                 <option key={cat} value={cat}>
@@ -174,39 +179,39 @@ export function AdminProductModal({
             </select>
           </label>
           <label className="space-y-1">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Satuan Dasar</span>
+            <span className="font-semibold text-foreground">Satuan Dasar</span>
             <input
               required
               placeholder="KG / PCS / SAK"
               value={unit}
               onChange={(e) => setUnit(e.target.value.toUpperCase())}
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono"
+              className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
             />
           </label>
           <label className="space-y-1">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">HPP / Harga Modal (Rp)</span>
+            <span className="font-semibold text-foreground">HPP / Harga Modal (Rp)</span>
             <input
               required
               type="number"
               min={0}
               value={costPrice}
               onChange={(e) => setCostPrice(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono tabular-nums"
+              className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono tabular-nums"
             />
           </label>
           <label className="space-y-1">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Harga Jual Master (Rp)</span>
+            <span className="font-semibold text-foreground">Harga Jual Master (Rp)</span>
             <input
               required
               type="number"
               min={0}
               value={sellingPrice}
               onChange={(e) => setSellingPrice(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono tabular-nums"
+              className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono tabular-nums"
             />
           </label>
           <label className="space-y-1">
-            <span className="font-semibold text-zinc-700 dark:text-zinc-300">Ambang Stok Minimum</span>
+            <span className="font-semibold text-foreground">Ambang Stok Minimum</span>
             <input
               required
               type="number"
@@ -214,11 +219,11 @@ export function AdminProductModal({
               step="any"
               value={minAlert}
               onChange={(e) => setMinAlert(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono tabular-nums"
+              className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono tabular-nums"
             />
           </label>
           <div className="flex flex-col justify-end gap-2.5 pb-1">
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
               <Label htmlFor="prod-allow-decimal" className="text-xs font-semibold cursor-pointer">
                 Curah Desimal (0,25 / 0,5 kg)
               </Label>
@@ -229,7 +234,7 @@ export function AdminProductModal({
                 onCheckedChange={setAllowDecimal}
               />
             </div>
-            <div className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-800 px-3 py-2">
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
               <Label htmlFor="prod-is-active" className="text-xs font-semibold cursor-pointer">
                 Produk Aktif di Katalog
               </Label>
@@ -244,15 +249,15 @@ export function AdminProductModal({
         </div>
 
         {/* Multi-unit / Karungan conversions */}
-        <div className="space-y-2 border-t border-zinc-200 dark:border-zinc-800 pt-3">
+        <div className="space-y-2 border-t border-border pt-3">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">
+            <span className="text-xs font-bold text-foreground">
               Konversi Satuan / Karungan (Opsional)
             </span>
             <button
               type="button"
               onClick={addUnitRow}
-              className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold cursor-pointer"
             >
               <Plus className="size-3" /> Tambah Satuan
             </button>
@@ -265,7 +270,7 @@ export function AdminProductModal({
                 onChange={(e) =>
                   setUnits((prev) => prev.map((x, i) => (i === idx ? { ...x, unitName: e.target.value } : x)))
                 }
-                className="col-span-5 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent px-2.5 py-1.5"
+                className="col-span-5 rounded-lg border border-border bg-transparent px-2.5 py-1.5"
               />
               <input
                 type="number"
@@ -277,7 +282,7 @@ export function AdminProductModal({
                     prev.map((x, i) => (i === idx ? { ...x, conversionToBase: Number(e.target.value) } : x))
                   )
                 }
-                className="col-span-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent px-2.5 py-1.5 font-mono"
+                className="col-span-3 rounded-lg border border-border bg-transparent px-2.5 py-1.5 font-mono"
               />
               <input
                 type="number"
@@ -288,7 +293,7 @@ export function AdminProductModal({
                     prev.map((x, i) => (i === idx ? { ...x, sellingPrice: Number(e.target.value) } : x))
                   )
                 }
-                className="col-span-3 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-transparent px-2.5 py-1.5 font-mono"
+                className="col-span-3 rounded-lg border border-border bg-transparent px-2.5 py-1.5 font-mono"
               />
               <button
                 type="button"
@@ -305,14 +310,14 @@ export function AdminProductModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+            className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold cursor-pointer"
           >
             Batal
           </button>
           <button
             type="submit"
             disabled={submitting}
-            className="rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+            className="rounded-xl bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
           >
             {submitting ? 'Menyimpan...' : editingProduct ? 'Simpan Perubahan' : 'Simpan Produk Baru'}
           </button>

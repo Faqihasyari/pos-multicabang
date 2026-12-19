@@ -234,19 +234,19 @@ export function CustomerOrderHistoryModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 12 }}
             transition={{ duration: 0.2 }}
-            className="relative z-10 w-full max-w-lg max-h-[85vh] bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            className="relative z-10 w-full max-w-lg max-h-[85vh] bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-neutral-800 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-border flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div className="size-9 rounded-xl bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 flex items-center justify-center">
+                <div className="size-9 rounded-xl bg-primary text-primary-foreground flex items-center justify-center">
                   <ClipboardList className="size-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-gray-900 dark:text-neutral-50">
+                  <h2 className="text-sm font-bold text-foreground">
                     Lacak &amp; Riwayat Pesanan Saya
                   </h2>
-                  <p className="text-[11px] text-gray-500 dark:text-neutral-400">
+                  <p className="text-xs text-muted-foreground">
                     Cek status pesanan, chat WhatsApp toko, atau pesan ulang 1-klik
                   </p>
                 </div>
@@ -254,32 +254,33 @@ export function CustomerOrderHistoryModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="p-1.5 rounded-xl text-gray-400 hover:bg-gray-100 dark:hover:bg-neutral-800 hover:text-gray-700 dark:hover:text-neutral-200 cursor-pointer"
+                aria-label="Tutup riwayat pesanan"
+                className="size-8 rounded-xl flex items-center justify-center text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
 
             {/* Phone Search Form */}
             <form
               onSubmit={handleSearchSubmit}
-              className="px-5 py-3.5 bg-gray-50/70 dark:bg-neutral-800/40 border-b border-gray-100 dark:border-neutral-800 flex gap-2"
+              className="px-5 py-3.5 bg-muted border-b border-border flex gap-2"
             >
               <div className="relative flex-1">
-                <Phone className="size-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Phone className="size-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="tel"
                   required
                   placeholder="Masukkan nomor WhatsApp Anda (cth: 0812...)"
                   value={phoneQuery}
                   onChange={(e) => setPhoneQuery(e.target.value)}
-                  className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 rounded-xl pl-8 pr-3 py-2 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                  className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-2 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <Search className="size-3.5" />
                 <span>{loading ? 'Mencari...' : 'Cari'}</span>
@@ -295,14 +296,14 @@ export function CustomerOrderHistoryModal({
                     <AlertTriangle className="size-3.5 shrink-0" />
                     <span>Catatan Validasi Ulang Stok &amp; Harga:</span>
                   </div>
-                  <ul className="list-disc pl-5 text-[11px] text-amber-700 dark:text-amber-400 space-y-0.5">
+                  <ul className="list-disc pl-5 text-xs text-amber-700 dark:text-amber-400 space-y-0.5">
                     {reorderWarnings.map((w, idx) => (
                       <li key={idx}>{w}</li>
                     ))}
                   </ul>
                   {reorderSuccessMsg && (
                     <div className="pt-2 flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
                         <CheckCircle2 className="size-3.5" />
                         {reorderSuccessMsg}
                       </span>
@@ -312,7 +313,7 @@ export function CustomerOrderHistoryModal({
                           onClose();
                           onReorderComplete();
                         }}
-                        className="px-3 py-1 rounded-lg bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 text-[11px] font-bold cursor-pointer shrink-0"
+                        className="px-3 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-bold cursor-pointer shrink-0"
                       >
                         Buka Keranjang
                       </button>
@@ -323,16 +324,16 @@ export function CustomerOrderHistoryModal({
 
               {!searched ? (
                 <div className="py-10 text-center space-y-2">
-                  <Clock className="size-8 text-gray-300 dark:text-neutral-700 mx-auto" />
-                  <p className="text-xs font-semibold text-gray-600 dark:text-neutral-400">
+                  <Clock className="size-8 text-muted-foreground mx-auto" />
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Masukkan nomor WhatsApp yang digunakan saat memesan
                   </p>
-                  <p className="text-[11px] text-gray-400 dark:text-neutral-500">
+                  <p className="text-xs text-muted-foreground">
                     Coba demo dengan nomor <span className="font-mono font-bold">081234567890</span> atau <span className="font-mono font-bold">081988776655</span>
                   </p>
                 </div>
               ) : loading ? (
-                <div className="py-10 text-center text-xs text-gray-400">
+                <div className="py-10 text-center text-xs text-muted-foreground">
                   Memuat riwayat pesanan...
                 </div>
               ) : fetchError ? (
@@ -342,18 +343,18 @@ export function CustomerOrderHistoryModal({
                   <button
                     type="button"
                     onClick={() => fetchOrdersByPhone(phoneQuery)}
-                    className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
+                    className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
                   >
                     Coba Lagi
                   </button>
                 </div>
               ) : orders.length === 0 ? (
                 <div className="py-10 text-center space-y-1.5">
-                  <Package className="size-8 text-gray-300 dark:text-neutral-700 mx-auto" />
-                  <p className="text-xs font-semibold text-gray-600 dark:text-neutral-400">
+                  <Package className="size-8 text-muted-foreground mx-auto" />
+                  <p className="text-xs font-semibold text-muted-foreground">
                     Belum ada pesanan ditemukan untuk nomor tersebut
                   </p>
-                  <p className="text-[11px] text-gray-400 dark:text-neutral-500">
+                  <p className="text-xs text-muted-foreground">
                     Pastikan nomor WhatsApp sesuai dengan yang diisikan saat checkout.
                   </p>
                 </div>
@@ -365,19 +366,19 @@ export function CustomerOrderHistoryModal({
                   return (
                     <div
                       key={order.id}
-                      className="p-3.5 rounded-2xl border border-gray-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900/80 space-y-2.5 shadow-2xs"
+                      className="p-3.5 rounded-2xl border border-border bg-card/80 space-y-2.5 shadow-2xs"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-mono text-xs font-extrabold text-gray-900 dark:text-neutral-50">
+                            <span className="font-mono text-xs font-extrabold text-foreground">
                               {order.orderNumber || order.id}
                             </span>
-                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${meta.badgeClass}`}>
+                            <span className={`px-2 py-0.5 rounded-full text-xs font-bold border ${meta.badgeClass}`}>
                               {meta.label}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-gray-500 dark:text-neutral-400 mt-1">
+                          <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
                             <span className="inline-flex items-center gap-1">
                               <Store className="size-3" />
                               {outletLabel}
@@ -389,7 +390,7 @@ export function CustomerOrderHistoryModal({
                             </span>
                           </div>
                         </div>
-                        <span className="text-[10px] text-gray-400 dark:text-neutral-500 shrink-0">
+                        <span className="text-xs text-muted-foreground shrink-0">
                           {new Date(order.createdAt).toLocaleString('id-ID', {
                             day: '2-digit',
                             month: 'short',
@@ -400,20 +401,20 @@ export function CustomerOrderHistoryModal({
                       </div>
 
                       {/* Items */}
-                      <div className="bg-gray-50 dark:bg-neutral-800/60 rounded-xl p-2.5 space-y-1">
+                      <div className="bg-muted rounded-xl p-2.5 space-y-1">
                         {order.items.map((it, idx) => (
-                          <div key={idx} className="flex items-center justify-between text-[11px]">
-                            <span className="text-gray-700 dark:text-neutral-300 truncate pr-2">
+                          <div key={idx} className="flex items-center justify-between text-xs">
+                            <span className="text-foreground truncate pr-2">
                               {it.qty}x {it.productName}
                             </span>
-                            <span className="font-mono font-semibold text-gray-900 dark:text-neutral-100 shrink-0">
+                            <span className="font-mono font-semibold text-foreground shrink-0">
                               {formatRupiah(it.subtotal)}
                             </span>
                           </div>
                         ))}
-                        <div className="pt-1.5 mt-1 border-t border-gray-200/70 dark:border-neutral-700/70 flex items-center justify-between text-xs font-bold">
-                          <span className="text-gray-600 dark:text-neutral-400">Total Bayar</span>
-                          <span className="font-mono text-gray-900 dark:text-neutral-50">
+                        <div className="pt-1.5 mt-1 border-t border-border flex items-center justify-between text-xs font-bold">
+                          <span className="text-muted-foreground">Total Bayar</span>
+                          <span className="font-mono text-foreground">
                             {formatRupiah(order.totalAmount)}
                           </span>
                         </div>
@@ -425,7 +426,7 @@ export function CustomerOrderHistoryModal({
                           href={buildWhatsAppFollowUp(order)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex-1 py-2 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors"
+                          className="flex-1 py-2 px-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                         >
                           <MessageCircle className="size-3.5" />
                           <span>Chat Ulang WA</span>
@@ -434,7 +435,7 @@ export function CustomerOrderHistoryModal({
                           type="button"
                           onClick={() => handleReorder(order)}
                           disabled={reorderLoadingId === order.id}
-                          className="flex-1 py-2 px-3 rounded-xl bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                          className="flex-1 py-2 px-3 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <RotateCcw className="size-3.5" />
                           <span>{reorderLoadingId === order.id ? 'Validasi...' : 'Pesan Lagi'}</span>

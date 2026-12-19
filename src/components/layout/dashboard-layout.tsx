@@ -22,7 +22,7 @@ function ToastStack({ toasts }: { toasts: Toast[] }) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.95 }}
             transition={{ duration: 0.2 }}
-            className="flex items-center gap-2 rounded-lg bg-gray-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl dark:border dark:border-neutral-700 dark:bg-neutral-800"
+            className="flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2.5 text-xs font-semibold text-primary-foreground shadow-xl border border-border"
           >
             <CheckCircle2 size={14} className="text-emerald-400" />
             {t.message}
@@ -79,10 +79,10 @@ export function DashboardLayout({
   if (!sessionChecked || !currentUser) {
     return (
       <div className={darkMode ? "dark" : ""}>
-        <div className="flex h-dvh w-full items-center justify-center bg-zinc-50 dark:bg-zinc-950 font-sans">
+        <div className="flex h-dvh w-full items-center justify-center bg-background font-sans">
           <div className="flex flex-col items-center gap-3 text-center px-6">
-            <div className="size-10 rounded-2xl bg-zinc-200 dark:bg-zinc-800 motion-safe:animate-pulse" />
-            <p className="text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+            <div className="size-10 rounded-2xl bg-muted motion-safe:animate-pulse" />
+            <p className="text-xs font-semibold text-muted-foreground">
               {sessionChecked ? "Mengalihkan ke halaman login..." : "Memverifikasi sesi akses outlet..."}
             </p>
           </div>
@@ -93,7 +93,7 @@ export function DashboardLayout({
 
   return (
     <div className={darkMode ? "dark" : ""}>
-      <div className="relative flex h-dvh w-full overflow-hidden bg-white dark:bg-black font-sans">
+      <div className="relative flex h-dvh w-full overflow-hidden bg-card font-sans">
         <Sidebar
           currentUser={currentUser}
           onNotify={pushToast}

@@ -117,16 +117,16 @@ export function ProductDetailPage() {
 
   if (!product) {
     return (
-      <div style={font} className="min-h-screen bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 flex items-center justify-center p-4">
+      <div style={font} className="min-h-screen bg-background text-foreground flex items-center justify-center p-4">
         <div className="text-center space-y-4 max-w-sm">
-          <div className="size-16 rounded-full bg-gray-100 dark:bg-neutral-800 text-gray-400 flex items-center justify-center mx-auto">
+          <div className="size-16 rounded-full bg-muted text-muted-foreground flex items-center justify-center mx-auto">
             <Store className="size-8" />
           </div>
           <h2 className="text-base font-extrabold">Produk Tidak Ditemukan</h2>
-          <p className="text-xs text-gray-500">Produk yang Anda cari tidak tersedia di etalase sembako.</p>
+          <p className="text-xs text-muted-foreground">Produk yang Anda cari tidak tersedia di etalase sembako.</p>
           <Link
             to="/shop"
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 rounded-xl text-xs font-bold"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-primary-foreground rounded-xl text-xs font-bold"
           >
             <ArrowLeft className="size-4" />
             <span>Kembali ke Belanja</span>
@@ -229,28 +229,28 @@ export function ProductDetailPage() {
   ).slice(0, 3);
 
   return (
-    <div style={font} className="min-h-screen bg-gray-50 dark:bg-neutral-950 text-gray-900 dark:text-neutral-100 font-sans pb-28 transition-colors">
+    <div style={font} className="min-h-screen bg-background text-foreground font-sans pb-28 transition-colors">
       {/* Top Header */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md border-b border-gray-200/80 dark:border-neutral-800 shadow-2xs">
+      <header className="sticky top-0 z-30 bg-card/90 backdrop-blur-md border-b border-border shadow-2xs">
         <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link
               to="/shop"
-              className="p-2 rounded-xl border border-gray-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-gray-600 dark:text-neutral-300 hover:bg-gray-100 dark:hover:bg-neutral-800 transition-colors shrink-0"
+              className="p-2 rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted transition-colors shrink-0"
               title="Kembali ke Etalase"
             >
               <ArrowLeft className="size-4" />
             </Link>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <h1 className="font-extrabold text-sm leading-tight text-gray-900 dark:text-neutral-50 tracking-tight truncate">
+                <h1 className="font-extrabold text-sm leading-tight text-foreground tracking-tight truncate">
                   Pasar Sembako Online
                 </h1>
-                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[9px] font-bold uppercase tracking-wider shrink-0">
+                <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider shrink-0">
                   Official Store
                 </span>
               </div>
-              <p className="text-[11px] text-gray-500 dark:text-neutral-400 truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 Rincian produk dan spesifikasi stok resmi
               </p>
             </div>
@@ -261,12 +261,12 @@ export function ProductDetailPage() {
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className="relative p-2 rounded-xl border border-gray-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-gray-700 dark:text-neutral-200 hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer shadow-2xs transition-colors"
+              className="relative p-2 rounded-xl border border-border bg-card text-foreground hover:bg-muted cursor-pointer shadow-2xs transition-colors"
               title="Buka Keranjang"
             >
               <ShoppingBag className="size-4" />
               {totalCartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-emerald-600 text-white text-[10px] font-mono font-bold size-4.5 rounded-full flex items-center justify-center shadow-xs">
+                <span className="absolute -top-1.5 -right-1.5 bg-emerald-600 text-white text-xs font-mono font-bold size-4.5 rounded-full flex items-center justify-center shadow-xs">
                   {totalCartCount}
                 </span>
               )}
@@ -280,7 +280,7 @@ export function ProductDetailPage() {
                 themeStore.setTheme(next);
                 setCurrentTheme(next);
               }}
-              className="p-2 rounded-xl border border-gray-200/80 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-gray-600 dark:text-neutral-300 hover:bg-gray-50 dark:hover:bg-neutral-800 cursor-pointer transition-colors shadow-2xs"
+              className="p-2 rounded-xl border border-border bg-card text-muted-foreground hover:bg-muted cursor-pointer transition-colors shadow-2xs"
             >
               {currentTheme === 'dark' ? <Sun className="size-3.5" /> : <Moon className="size-3.5" />}
             </button>
@@ -289,7 +289,7 @@ export function ProductDetailPage() {
             {currentUser ? (
               <Link
                 to="/dashboard"
-                className="px-3.5 py-1.5 rounded-xl bg-gray-900 dark:bg-neutral-50 text-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 transition-opacity shadow-2xs flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity shadow-2xs flex items-center gap-1.5"
               >
                 <LayoutDashboard className="size-3.5" />
                 <span className="hidden sm:inline">{currentUser.name}</span>
@@ -297,7 +297,7 @@ export function ProductDetailPage() {
             ) : (
               <Link
                 to="/login"
-                className="px-3.5 py-1.5 rounded-xl bg-gray-900 dark:bg-neutral-50 text-white dark:text-neutral-900 text-xs font-bold hover:opacity-90 transition-opacity shadow-2xs flex items-center gap-1.5"
+                className="px-3.5 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold hover:opacity-90 transition-opacity shadow-2xs flex items-center gap-1.5"
               >
                 <Lock className="size-3.5" />
                 <span>Portal Kasir</span>
@@ -310,22 +310,22 @@ export function ProductDetailPage() {
       {/* Main Container */}
       <main className="max-w-5xl mx-auto px-4 py-5 space-y-5">
         {/* Breadcrumb Navigation */}
-        <nav className="flex items-center gap-1.5 text-xs text-gray-400 dark:text-neutral-500 overflow-x-auto whitespace-nowrap">
-          <Link to="/shop" className="hover:text-gray-900 dark:hover:text-neutral-100 transition-colors">
+        <nav className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto whitespace-nowrap">
+          <Link to="/shop" className="hover:text-foreground transition-colors">
             Etalase Sembako
           </Link>
           <ChevronRight className="size-3 shrink-0" />
-          <span className="text-gray-600 dark:text-neutral-300 font-medium">{product.category}</span>
+          <span className="text-muted-foreground font-medium">{product.category}</span>
           <ChevronRight className="size-3 shrink-0" />
-          <span className="text-gray-900 dark:text-neutral-100 font-bold truncate max-w-xs">{product.name}</span>
+          <span className="text-foreground font-bold truncate max-w-xs">{product.name}</span>
         </nav>
 
         {/* Product Detail Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Column: Image Packshot & Trust Badges */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="p-3 bg-white dark:bg-neutral-900 rounded-3xl border border-gray-200/80 dark:border-neutral-800 shadow-xs">
-              <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-gray-100 dark:bg-neutral-800 border border-gray-100 dark:border-neutral-800/80">
+            <div className="p-3 bg-card rounded-3xl border border-border shadow-xs">
+              <div className="relative aspect-4/3 w-full rounded-2xl overflow-hidden bg-muted border border-border">
                 <img
                   src={product.image || FALLBACK_PRODUCT_IMAGES[product.id]}
                   alt={product.name}
@@ -336,11 +336,11 @@ export function ProductDetailPage() {
                       'https://images.unsplash.com/photo-1542838132-92c53300491e?w=500&auto=format&fit=crop&q=80';
                   }}
                 />
-                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-xl text-xs font-bold bg-white/90 dark:bg-neutral-900/90 backdrop-blur-md text-gray-800 dark:text-neutral-200 shadow-2xs uppercase tracking-wider">
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-xl text-xs font-bold bg-card/90 backdrop-blur-md text-foreground shadow-2xs uppercase tracking-wider">
                   {product.category}
                 </span>
 
-                <div className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-white/95 dark:bg-neutral-900/95 text-gray-800 dark:text-neutral-200 backdrop-blur-md shadow-2xs border border-gray-200/60 dark:border-neutral-700/60">
+                <div className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-card/95 text-foreground backdrop-blur-md shadow-2xs border border-border">
                   {product.outletId === 'toko-1' ? (
                     <Building2 className="size-3.5 text-emerald-600 dark:text-emerald-400" />
                   ) : (
@@ -352,20 +352,20 @@ export function ProductDetailPage() {
             </div>
 
             {/* Quality & Guarantees */}
-            <div className="p-4 bg-white dark:bg-neutral-900 rounded-3xl border border-gray-200/80 dark:border-neutral-800 shadow-xs space-y-3">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+            <div className="p-4 bg-card rounded-3xl border border-border shadow-xs space-y-3">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Jaminan Kualitas Pasar Sembako:
               </h4>
               <div className="space-y-2 text-xs">
-                <div className="flex items-center gap-2 text-gray-700 dark:text-neutral-300">
+                <div className="flex items-center gap-2 text-foreground">
                   <ShieldCheck className="size-4 text-emerald-600 shrink-0" />
                   <span>100% Produk Asli &amp; Higienis Langsung Pabrik</span>
                 </div>
-                <div className="flex items-center gap-2 text-gray-700 dark:text-neutral-300">
+                <div className="flex items-center gap-2 text-foreground">
                   <CheckCircle2 className="size-4 text-emerald-600 shrink-0" />
                   <span>Masa Kadaluarsa Dijamin Jauh &amp; Kemasan Segel</span>
                 </div>
-                <div className="flex items-center gap-2 text-gray-700 dark:text-neutral-300">
+                <div className="flex items-center gap-2 text-foreground">
                   <Truck className="size-4 text-emerald-600 shrink-0" />
                   <span>Siap Kirim Kurir Instan / Ambil Mandiri di Toko</span>
                 </div>
@@ -376,38 +376,38 @@ export function ProductDetailPage() {
           {/* Right Column: Title, Store, Stock, Price & Actions */}
           <div className="lg:col-span-7 space-y-4">
             {/* Title & Store Card */}
-            <div className="p-5 bg-white dark:bg-neutral-900 rounded-3xl border border-gray-200/80 dark:border-neutral-800 shadow-xs space-y-3.5">
+            <div className="p-5 bg-card rounded-3xl border border-border shadow-xs space-y-3.5">
               {/* Store Identity */}
-              <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-neutral-800">
+              <div className="flex items-center justify-between pb-3 border-b border-border">
                 <div className="flex items-center gap-2">
                   <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <BadgeCheck className="size-5" />
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5">
-                      <span className="font-extrabold text-xs text-gray-900 dark:text-neutral-100">
+                      <span className="font-extrabold text-xs text-foreground">
                         {product.outletName}
                       </span>
-                      <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[9px] font-bold">
+                      <span className="px-1.5 py-0.2 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
                         Official Store
                       </span>
                     </div>
-                    <p className="text-[11px] text-gray-500 dark:text-neutral-400 flex items-center gap-1 mt-0.5">
-                      <MapPin className="size-3 text-gray-400" />
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <MapPin className="size-3 text-muted-foreground" />
                       <span>{product.outletLocation}</span>
                     </p>
                   </div>
                 </div>
 
                 <div className="text-right">
-                  <span className="text-[10px] text-gray-400 uppercase tracking-wider font-semibold block">SKU / Kode</span>
-                  <span className="font-mono text-xs font-bold text-gray-700 dark:text-neutral-300">{product.sku}</span>
+                  <span className="text-xs text-muted-foreground uppercase tracking-wider font-semibold block">SKU / Kode</span>
+                  <span className="font-mono text-xs font-bold text-foreground">{product.sku}</span>
                 </div>
               </div>
 
               {/* Title & Rating */}
               <div className="space-y-1.5">
-                <h1 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-neutral-50 tracking-tight leading-tight">
+                <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight leading-tight">
                   {product.name}
                 </h1>
                 <div className="flex items-center gap-2 text-xs">
@@ -415,11 +415,11 @@ export function ProductDetailPage() {
                     <Star className="size-4 fill-amber-400 text-amber-400" />
                     <span>{product.rating.toFixed(1)}</span>
                   </div>
-                  <span className="text-gray-300 dark:text-neutral-700">&bull;</span>
-                  <span className="text-gray-500 dark:text-neutral-400 font-medium">
+                  <span className="text-muted-foreground">&bull;</span>
+                  <span className="text-muted-foreground font-medium">
                     {product.soldCount}+ Transaksi Terjual
                   </span>
-                  <span className="text-gray-300 dark:text-neutral-700">&bull;</span>
+                  <span className="text-muted-foreground">&bull;</span>
                   <span className="text-emerald-600 dark:text-emerald-400 font-bold">
                     Kategori: {product.category}
                   </span>
@@ -429,20 +429,20 @@ export function ProductDetailPage() {
               {/* Price Banner */}
               <div className="p-4 bg-emerald-500/5 dark:bg-emerald-500/10 rounded-2xl border border-emerald-500/20 flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-emerald-800 dark:text-emerald-300 uppercase tracking-wider font-bold block">
+                  <span className="text-xs text-emerald-800 dark:text-emerald-300 uppercase tracking-wider font-bold block">
                     Harga Grosir Resmi
                   </span>
                   <div className="flex items-baseline gap-1 mt-0.5">
                     <span className="font-mono font-black text-2xl sm:text-3xl text-emerald-600 dark:text-emerald-400">
                       {formatRupiah(product.sellingPrice)}
                     </span>
-                    <span className="text-xs text-gray-500 dark:text-neutral-400 font-mono font-semibold">
+                    <span className="text-xs text-muted-foreground font-mono font-semibold">
                       /{product.unit}
                     </span>
                   </div>
                 </div>
                 <div className="text-right">
-                  <span className="text-[10px] text-gray-400 block">Status Stok</span>
+                  <span className="text-xs text-muted-foreground block">Status Stok</span>
                   <span
                     className={`font-mono text-xs font-bold px-2 py-0.5 rounded-lg ${
                       isOutOfStock
@@ -457,7 +457,7 @@ export function ProductDetailPage() {
 
               {/* Multi-Outlet Fulfillment Selector */}
               <div className="space-y-2 pt-1">
-                <label className="text-[11px] font-bold text-gray-600 dark:text-neutral-400 uppercase tracking-wider block">
+                <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                   Pilih Cabang Pengambilan / Pemenuhan Stok:
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -470,17 +470,17 @@ export function ProductDetailPage() {
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                       selectedOutletFulfillment === 'toko-1'
                         ? 'border-emerald-600 bg-emerald-50/50 dark:bg-emerald-950/20 shadow-2xs'
-                        : 'border-gray-200 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-800'
+                        : 'border-border hover:bg-muted'
                     }`}
                   >
                     <div className="flex items-center justify-between font-bold">
-                      <span className="flex items-center gap-1.5 text-gray-900 dark:text-neutral-100">
+                      <span className="flex items-center gap-1.5 text-foreground">
                         <Building2 className="size-4 text-emerald-600" />
                         Toko 1 (Pusat &amp; Gudang)
                       </span>
                       {selectedOutletFulfillment === 'toko-1' && <Check className="size-4 text-emerald-600" />}
                     </div>
-                    <p className="text-[11px] text-gray-500 dark:text-neutral-400 mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Jl. Pemuda No. 12 &bull; Stok: <strong className="font-mono text-emerald-600 font-bold">{product.t1Stock} {product.unit}</strong>
                     </p>
                   </button>
@@ -494,17 +494,17 @@ export function ProductDetailPage() {
                     className={`p-3 rounded-2xl border text-left transition-all cursor-pointer ${
                       selectedOutletFulfillment === 'toko-2'
                         ? 'border-blue-600 bg-blue-50/50 dark:bg-blue-950/20 shadow-2xs'
-                        : 'border-gray-200 dark:border-neutral-800 hover:bg-gray-50 dark:hover:bg-neutral-800'
+                        : 'border-border hover:bg-muted'
                     }`}
                   >
                     <div className="flex items-center justify-between font-bold">
-                      <span className="flex items-center gap-1.5 text-gray-900 dark:text-neutral-100">
+                      <span className="flex items-center gap-1.5 text-foreground">
                         <Store className="size-4 text-blue-600" />
                         Toko 2 (Cabang Satelit)
                       </span>
                       {selectedOutletFulfillment === 'toko-2' && <Check className="size-4 text-blue-600" />}
                     </div>
-                    <p className="text-[11px] text-gray-500 dark:text-neutral-400 mt-1">
+                    <p className="text-xs text-muted-foreground mt-1">
                       Jl. Kesambi No. 45 &bull; Stok: <strong className="font-mono text-blue-600 font-bold">{product.t2Stock} {product.unit}</strong>
                     </p>
                   </button>
@@ -512,37 +512,37 @@ export function ProductDetailPage() {
               </div>
 
               {/* Purchase Box */}
-              <div className="p-4 bg-gray-50/80 dark:bg-neutral-800/40 rounded-2xl border border-gray-100 dark:border-neutral-800 space-y-3">
+              <div className="p-4 bg-muted rounded-2xl border border-border space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-700 dark:text-neutral-300">
+                  <span className="text-xs font-bold text-foreground">
                     Jumlah Pembelian:
                   </span>
-                  <div className="flex items-center gap-2 bg-white dark:bg-neutral-900 p-1 rounded-xl border border-gray-200 dark:border-neutral-700">
+                  <div className="flex items-center gap-2 bg-card p-1 rounded-xl border border-border">
                     <button
                       type="button"
                       disabled={buyQty <= 1}
                       onClick={() => setBuyQty((prev) => Math.max(1, prev - 1))}
-                      className="size-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-neutral-300 hover:bg-gray-200 cursor-pointer disabled:opacity-40"
+                      className="size-7 rounded-lg bg-muted flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-40"
                     >
                       <Minus className="size-3.5" />
                     </button>
-                    <span className="font-mono font-extrabold text-sm w-8 text-center text-gray-900 dark:text-neutral-50">
+                    <span className="font-mono font-extrabold text-sm w-8 text-center text-foreground">
                       {buyQty}
                     </span>
                     <button
                       type="button"
                       disabled={buyQty >= activeStock}
                       onClick={() => setBuyQty((prev) => Math.min(activeStock, prev + 1))}
-                      className="size-7 rounded-lg bg-gray-100 dark:bg-neutral-800 flex items-center justify-center font-bold text-gray-700 dark:text-neutral-300 hover:bg-gray-200 cursor-pointer disabled:opacity-40"
+                      className="size-7 rounded-lg bg-muted flex items-center justify-center font-bold text-foreground hover:bg-muted cursor-pointer disabled:opacity-40"
                     >
                       <Plus className="size-3.5" />
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-gray-200/60 dark:border-neutral-700/60">
-                  <span className="text-xs text-gray-500">Subtotal Belanja:</span>
-                  <span className="font-mono font-extrabold text-lg text-gray-900 dark:text-neutral-50">
+                <div className="flex items-center justify-between pt-2 border-t border-border">
+                  <span className="text-xs text-muted-foreground">Subtotal Belanja:</span>
+                  <span className="font-mono font-extrabold text-lg text-foreground">
                     {formatRupiah(product.sellingPrice * buyQty)}
                   </span>
                 </div>
@@ -553,7 +553,7 @@ export function ProductDetailPage() {
                     type="button"
                     disabled={isOutOfStock}
                     onClick={handleAddToCart}
-                    className="py-3 bg-white dark:bg-neutral-900 border border-gray-300 dark:border-neutral-700 hover:border-gray-900 dark:hover:border-neutral-200 text-gray-900 dark:text-neutral-100 rounded-2xl text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="min-h-11 py-3 bg-card border border-border hover:border-foreground/40 text-foreground rounded-2xl text-xs font-bold transition-all shadow-2xs flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
                   >
                     <Plus className="size-4" />
                     <span>+ Keranjang</span>
@@ -563,7 +563,7 @@ export function ProductDetailPage() {
                     type="button"
                     disabled={isOutOfStock}
                     onClick={handleDirectBuy}
-                    className="py-3 bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
+                    className="py-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40"
                   >
                     <ShoppingBag className="size-4" />
                     <span>Beli Sekarang</span>
@@ -580,32 +580,32 @@ export function ProductDetailPage() {
             </div>
 
             {/* Specification Matrix */}
-            <div className="p-5 bg-white dark:bg-neutral-900 rounded-3xl border border-gray-200/80 dark:border-neutral-800 shadow-xs space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+            <div className="p-5 bg-card rounded-3xl border border-border shadow-xs space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Spesifikasi &amp; Detail Kemasan:
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-                <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-2xl border border-gray-100 dark:border-neutral-800">
-                  <span className="text-[10px] text-gray-400 block font-semibold">Tipe Kemasan</span>
-                  <span className="font-bold text-gray-900 dark:text-neutral-100 mt-0.5 block">
+                <div className="p-3 bg-muted rounded-2xl border border-border">
+                  <span className="text-xs text-muted-foreground block font-semibold">Tipe Kemasan</span>
+                  <span className="font-bold text-foreground mt-0.5 block">
                     {product.specification.packaging}
                   </span>
                 </div>
-                <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-2xl border border-gray-100 dark:border-neutral-800">
-                  <span className="text-[10px] text-gray-400 block font-semibold">Berat Bersih</span>
-                  <span className="font-bold text-gray-900 dark:text-neutral-100 mt-0.5 block">
+                <div className="p-3 bg-muted rounded-2xl border border-border">
+                  <span className="text-xs text-muted-foreground block font-semibold">Berat Bersih</span>
+                  <span className="font-bold text-foreground mt-0.5 block">
                     {product.specification.weight}
                   </span>
                 </div>
-                <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-2xl border border-gray-100 dark:border-neutral-800">
-                  <span className="text-[10px] text-gray-400 block font-semibold">Masa Simpan</span>
-                  <span className="font-bold text-gray-900 dark:text-neutral-100 mt-0.5 block">
+                <div className="p-3 bg-muted rounded-2xl border border-border">
+                  <span className="text-xs text-muted-foreground block font-semibold">Masa Simpan</span>
+                  <span className="font-bold text-foreground mt-0.5 block">
                     {product.specification.shelfLife}
                   </span>
                 </div>
-                <div className="p-3 bg-gray-50 dark:bg-neutral-800/40 rounded-2xl border border-gray-100 dark:border-neutral-800">
-                  <span className="text-[10px] text-gray-400 block font-semibold">Asal Pabrik / Brand</span>
-                  <span className="font-bold text-gray-900 dark:text-neutral-100 mt-0.5 block">
+                <div className="p-3 bg-muted rounded-2xl border border-border">
+                  <span className="text-xs text-muted-foreground block font-semibold">Asal Pabrik / Brand</span>
+                  <span className="font-bold text-foreground mt-0.5 block">
                     {product.specification.origin}
                   </span>
                 </div>
@@ -613,11 +613,11 @@ export function ProductDetailPage() {
             </div>
 
             {/* Full Product Description */}
-            <div className="p-5 bg-white dark:bg-neutral-900 rounded-3xl border border-gray-200/80 dark:border-neutral-800 shadow-xs space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+            <div className="p-5 bg-card rounded-3xl border border-border shadow-xs space-y-3">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 Deskripsi Lengkap Produk:
               </h3>
-              <p className="text-xs text-gray-700 dark:text-neutral-300 leading-relaxed">
+              <p className="text-xs text-foreground leading-relaxed">
                 {product.description}
               </p>
             </div>
@@ -626,9 +626,9 @@ export function ProductDetailPage() {
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (
-          <div className="p-5 bg-white dark:bg-neutral-900 rounded-3xl border border-gray-200/80 dark:border-neutral-800 shadow-xs space-y-4">
+          <div className="p-5 bg-card rounded-3xl border border-border shadow-xs space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-extrabold text-sm text-gray-900 dark:text-neutral-50">
+              <h3 className="font-extrabold text-sm text-foreground">
                 Produk Sejenis Lainnya ({product.category})
               </h3>
               <Link to="/shop" className="text-xs text-emerald-600 dark:text-emerald-400 font-bold hover:underline">
@@ -642,22 +642,22 @@ export function ProductDetailPage() {
                   key={rel.id}
                   to="/product/$productId"
                   params={{ productId: rel.id }}
-                  className="p-3 rounded-2xl border border-gray-200/80 dark:border-neutral-800 hover:border-gray-400 dark:hover:border-neutral-600 transition-all flex items-center gap-3 group"
+                  className="p-3 rounded-2xl border border-border hover:border-foreground/40 transition-all flex items-center gap-3 group"
                 >
                   <img
                     src={rel.image || FALLBACK_PRODUCT_IMAGES[rel.id]}
                     alt={rel.name}
                     referrerPolicy="no-referrer"
-                    className="size-16 rounded-xl object-cover shrink-0 border border-gray-100 dark:border-neutral-700"
+                    className="size-16 rounded-xl object-cover shrink-0 border border-border"
                   />
                   <div className="min-w-0">
-                    <p className="font-bold text-xs text-gray-900 dark:text-neutral-100 truncate group-hover:text-emerald-600 transition-colors">
+                    <p className="font-bold text-xs text-foreground truncate group-hover:text-emerald-600 transition-colors">
                       {rel.name}
                     </p>
                     <p className="font-mono font-extrabold text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">
                       {formatRupiah(rel.sellingPrice)}
                     </p>
-                    <span className="text-[10px] text-gray-400 block mt-0.5">
+                    <span className="text-xs text-muted-foreground block mt-0.5">
                       {rel.outletName}
                     </span>
                   </div>
@@ -677,19 +677,19 @@ export function ProductDetailPage() {
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 20 }}
               transition={{ duration: 0.2 }}
-              className="bg-white dark:bg-neutral-900 rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-gray-200 dark:border-neutral-800 overflow-hidden"
+              className="bg-card rounded-3xl max-w-lg w-full max-h-[92vh] flex flex-col shadow-2xl border border-border overflow-hidden"
             >
               {/* Drawer Header */}
-              <div className="p-4 border-b border-gray-100 dark:border-neutral-800 flex items-center justify-between bg-gray-50/60 dark:bg-neutral-800/40">
+              <div className="p-4 border-b border-border flex items-center justify-between bg-muted">
                 <div className="flex items-center gap-2.5">
-                  <div className="size-8 rounded-xl bg-gray-100 dark:bg-neutral-800 text-gray-700 dark:text-neutral-300 flex items-center justify-center">
+                  <div className="size-8 rounded-xl bg-muted text-foreground flex items-center justify-center">
                     <ShoppingBag className="size-4" />
                   </div>
                   <div>
-                    <h3 className="font-extrabold text-sm text-gray-900 dark:text-neutral-50">
+                    <h3 className="font-extrabold text-sm text-foreground">
                       Keranjang Belanja
                     </h3>
-                    <p className="text-[11px] text-gray-500 dark:text-neutral-400">
+                    <p className="text-xs text-muted-foreground">
                       Total {totalCartCount} item sembako
                     </p>
                   </div>
@@ -698,7 +698,7 @@ export function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => setIsCartOpen(false)}
-                  className="size-8 rounded-xl hover:bg-gray-100 dark:hover:bg-neutral-800 flex items-center justify-center text-gray-400 hover:text-gray-700 dark:hover:text-neutral-200 cursor-pointer"
+                  className="size-8 rounded-xl hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
                 >
                   <X className="size-4" />
                 </button>
@@ -716,13 +716,13 @@ export function ProductDetailPage() {
                 {/* Items List */}
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
-                    <span className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider">
+                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
                       Daftar Barang ({cart.length} SKU):
                     </span>
                     <button
                       type="button"
                       onClick={() => cartStore.clearCart()}
-                      className="text-[10px] text-red-500 hover:underline cursor-pointer"
+                      className="text-xs text-red-500 hover:underline cursor-pointer"
                     >
                       Kosongkan Keranjang
                     </button>
@@ -731,25 +731,25 @@ export function ProductDetailPage() {
                   {cart.map((item) => (
                     <div
                       key={item.productId}
-                      className="p-2.5 bg-gray-50 dark:bg-neutral-800/50 rounded-2xl border border-gray-200/60 dark:border-neutral-800 flex items-center justify-between gap-2.5"
+                      className="p-2.5 bg-muted rounded-2xl border border-border flex items-center justify-between gap-2.5"
                     >
                       <div className="flex items-center gap-2.5 min-w-0">
                         <img
                           src={item.image || FALLBACK_PRODUCT_IMAGES[item.productId]}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          className="size-11 rounded-xl object-cover shrink-0 border border-gray-200/80 dark:border-neutral-700 bg-white"
+                          className="size-11 rounded-xl object-cover shrink-0 border border-border bg-card"
                         />
                         <div className="min-w-0">
-                          <h4 className="font-bold text-gray-900 dark:text-neutral-100 truncate text-xs">
+                          <h4 className="font-bold text-foreground truncate text-xs">
                             {item.name}
                           </h4>
-                          <span className="text-[10px] text-gray-400 block mt-0.5">
+                          <span className="text-xs text-muted-foreground block mt-0.5">
                             {item.outletName}
                           </span>
-                          <span className="font-mono text-[11px] text-gray-500 dark:text-neutral-400 block mt-0.5">
+                          <span className="font-mono text-xs text-muted-foreground block mt-0.5">
                             {formatRupiah(item.price)} &times; {item.qty} ={' '}
-                            <strong className="text-gray-900 dark:text-neutral-50 font-bold">
+                            <strong className="text-foreground font-bold">
                               {formatRupiah(item.price * item.qty)}
                             </strong>
                           </span>
@@ -760,18 +760,18 @@ export function ProductDetailPage() {
                         <button
                           type="button"
                           onClick={() => cartStore.updateQty(item.productId, -1)}
-                          className="size-6 rounded-lg bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 flex items-center justify-center text-gray-700 dark:text-neutral-300 font-bold cursor-pointer"
+                          className="size-6 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer"
                         >
                           <Minus className="size-3" />
                         </button>
-                        <span className="font-mono font-bold text-xs w-5 text-center text-gray-900 dark:text-neutral-50">
+                        <span className="font-mono font-bold text-xs w-5 text-center text-foreground">
                           {item.qty}
                         </span>
                         <button
                           type="button"
                           disabled={item.qty >= item.maxStock}
                           onClick={() => cartStore.updateQty(item.productId, 1)}
-                          className="size-6 rounded-lg bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-700 flex items-center justify-center text-gray-700 dark:text-neutral-300 font-bold cursor-pointer disabled:opacity-40"
+                          className="size-6 rounded-lg bg-card border border-border flex items-center justify-center text-foreground font-bold cursor-pointer disabled:opacity-40"
                         >
                           <Plus className="size-3" />
                         </button>
@@ -788,10 +788,10 @@ export function ProductDetailPage() {
                 </div>
 
                 {/* Checkout Form */}
-                <form id="detail-checkout-form" onSubmit={handleCheckout} className="space-y-3.5 pt-2 border-t border-gray-100 dark:border-neutral-800">
+                <form id="detail-checkout-form" onSubmit={handleCheckout} className="space-y-3.5 pt-2 border-t border-border">
                   {/* Fulfillment Type */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                       Metode Pemenuhan:
                     </label>
                     <div className="grid grid-cols-2 gap-2">
@@ -800,8 +800,8 @@ export function ProductDetailPage() {
                         onClick={() => setFulfillmentType('PICKUP')}
                         className={`p-2.5 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
                           fulfillmentType === 'PICKUP'
-                            ? 'border-gray-900 dark:border-neutral-100 bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 shadow-2xs'
-                            : 'border-gray-200 dark:border-neutral-800 bg-gray-50/50 dark:bg-neutral-800/40 text-gray-600 dark:text-neutral-400'
+                            ? 'border-gray-900 dark:border-border bg-primary text-primary-foreground shadow-2xs'
+                            : 'border-border bg-muted text-muted-foreground'
                         }`}
                       >
                         <Store className="size-4" />
@@ -812,8 +812,8 @@ export function ProductDetailPage() {
                         onClick={() => setFulfillmentType('DELIVERY')}
                         className={`p-2.5 rounded-2xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
                           fulfillmentType === 'DELIVERY'
-                            ? 'border-gray-900 dark:border-neutral-100 bg-gray-900 dark:bg-neutral-100 text-white dark:text-neutral-900 shadow-2xs'
-                            : 'border-gray-200 dark:border-neutral-800 bg-gray-50/50 dark:bg-neutral-800/40 text-gray-600 dark:text-neutral-400'
+                            ? 'border-gray-900 dark:border-border bg-primary text-primary-foreground shadow-2xs'
+                            : 'border-border bg-muted text-muted-foreground'
                         }`}
                       >
                         <Truck className="size-4" />
@@ -825,35 +825,35 @@ export function ProductDetailPage() {
                   {/* Customer Info */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
+                      <label className="text-xs font-bold text-muted-foreground">
                         Nama Pemesan *
                       </label>
                       <div className="relative">
-                        <User className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-gray-400" />
+                        <User className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                         <input
                           type="text"
                           required
                           placeholder="Ibu Siti / Bpk Budi"
                           value={customerName}
                           onChange={(e) => setCustomerName(e.target.value)}
-                          className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl pl-8 pr-3 py-2 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                         />
                       </div>
                     </div>
 
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
+                      <label className="text-xs font-bold text-muted-foreground">
                         Nomor WhatsApp *
                       </label>
                       <div className="relative">
-                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-gray-400" />
+                        <Phone className="absolute left-3 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
                         <input
                           type="tel"
                           required
                           placeholder="08123456789"
                           value={customerPhone}
                           onChange={(e) => setCustomerPhone(e.target.value)}
-                          className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl pl-8 pr-3 py-2 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                          className="w-full bg-card border border-border rounded-xl pl-8 pr-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                         />
                       </div>
                     </div>
@@ -862,7 +862,7 @@ export function ProductDetailPage() {
                   {/* Delivery Address */}
                   {fulfillmentType === 'DELIVERY' && (
                     <div className="space-y-1">
-                      <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
+                      <label className="text-xs font-bold text-muted-foreground">
                         Alamat Lengkap Pengiriman *
                       </label>
                       <textarea
@@ -871,24 +871,24 @@ export function ProductDetailPage() {
                         placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, patokan lokasi..."
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
-                        className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl p-2.5 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                        className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                       />
                     </div>
                   )}
 
                   {/* Payment Method */}
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-bold text-gray-400 dark:text-neutral-500 uppercase tracking-wider block">
+                    <label className="text-xs font-bold text-muted-foreground uppercase tracking-wider block">
                       Metode Pembayaran:
                     </label>
                     <div className="grid grid-cols-3 gap-1.5">
                       <button
                         type="button"
                         onClick={() => setPaymentMethod('QRIS')}
-                        className={`p-2 rounded-xl border text-[11px] font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                        className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
                           paymentMethod === 'QRIS'
                             ? 'border-emerald-600 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                            : 'border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-400'
+                            : 'border-border text-muted-foreground'
                         }`}
                       >
                         <QrCode className="size-4" />
@@ -898,10 +898,10 @@ export function ProductDetailPage() {
                       <button
                         type="button"
                         onClick={() => setPaymentMethod('TRANSFER')}
-                        className={`p-2 rounded-xl border text-[11px] font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                        className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
                           paymentMethod === 'TRANSFER'
                             ? 'border-emerald-600 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                            : 'border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-400'
+                            : 'border-border text-muted-foreground'
                         }`}
                       >
                         <CreditCard className="size-4" />
@@ -911,10 +911,10 @@ export function ProductDetailPage() {
                       <button
                         type="button"
                         onClick={() => setPaymentMethod('CASH')}
-                        className={`p-2 rounded-xl border text-[11px] font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                        className={`p-2 rounded-xl border text-xs font-bold flex flex-col items-center gap-1 transition-all cursor-pointer ${
                           paymentMethod === 'CASH'
                             ? 'border-emerald-600 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                            : 'border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-400'
+                            : 'border-border text-muted-foreground'
                         }`}
                       >
                         <Banknote className="size-4" />
@@ -925,7 +925,7 @@ export function ProductDetailPage() {
 
                   {/* Order Notes */}
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold text-gray-500 dark:text-neutral-400">
+                    <label className="text-xs font-bold text-muted-foreground">
                       Catatan Pesanan (Opsional)
                     </label>
                     <input
@@ -933,17 +933,17 @@ export function ProductDetailPage() {
                       placeholder="Contoh: Beras minta karung yang baru, jangan dibanting..."
                       value={orderNotes}
                       onChange={(e) => setOrderNotes(e.target.value)}
-                      className="w-full bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 rounded-xl px-3 py-2 text-xs text-gray-900 dark:text-neutral-50 placeholder:text-gray-400 focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
+                      className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-gray-900 dark:focus:ring-neutral-100"
                     />
                   </div>
                 </form>
               </div>
 
               {/* Drawer Footer */}
-              <div className="p-4 border-t border-gray-100 dark:border-neutral-800 bg-gray-50/80 dark:bg-neutral-800/50 space-y-2">
+              <div className="p-4 border-t border-border bg-muted space-y-2">
                 <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-gray-500 dark:text-neutral-400">Total Pembayaran</span>
-                  <span className="font-mono font-extrabold text-base text-gray-900 dark:text-neutral-50">
+                  <span className="text-muted-foreground">Total Pembayaran</span>
+                  <span className="font-mono font-extrabold text-base text-foreground">
                     {formatRupiah(totalCartAmount)}
                   </span>
                 </div>
@@ -952,7 +952,7 @@ export function ProductDetailPage() {
                   type="submit"
                   form="detail-checkout-form"
                   disabled={isSubmitting || cart.length === 0}
-                  className="w-full py-3 bg-gray-900 hover:bg-gray-800 dark:bg-neutral-100 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="w-full py-3 bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmitting ? (
                     <span>Memproses Pesanan...</span>
@@ -977,39 +977,39 @@ export function ProductDetailPage() {
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.94 }}
-              className="bg-white dark:bg-neutral-900 rounded-3xl max-w-md w-full p-6 shadow-2xl border border-gray-200 dark:border-neutral-800 space-y-4 text-center"
+              className="bg-card rounded-3xl max-w-md w-full p-6 shadow-2xl border border-border space-y-4 text-center"
             >
               <div className="size-14 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="size-8" />
               </div>
 
               <div className="space-y-1">
-                <h3 className="text-base font-extrabold text-gray-900 dark:text-neutral-50">
+                <h3 className="text-base font-extrabold text-foreground">
                   Pesanan Berhasil Dibuat!
                 </h3>
-                <p className="text-xs text-gray-500 dark:text-neutral-400">
+                <p className="text-xs text-muted-foreground">
                   ID Pesanan:{' '}
-                  <strong className="font-mono text-gray-800 dark:text-neutral-200 font-bold">
+                  <strong className="font-mono text-foreground font-bold">
                     {completedOrder.id}
                   </strong>
                 </p>
               </div>
 
-              <div className="p-3.5 bg-gray-50 dark:bg-neutral-800/60 rounded-2xl border border-gray-100 dark:border-neutral-800 text-left text-xs space-y-1.5 font-mono">
+              <div className="p-3.5 bg-muted rounded-2xl border border-border text-left text-xs space-y-1.5 font-mono">
                 <div className="flex justify-between">
-                  <span className="text-gray-400 font-sans">Pemesan:</span>
-                  <span className="font-bold text-gray-800 dark:text-neutral-200">
+                  <span className="text-muted-foreground font-sans">Pemesan:</span>
+                  <span className="font-bold text-foreground">
                     {completedOrder.customerName}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-gray-400 font-sans">Layanan:</span>
-                  <span className="font-bold text-gray-800 dark:text-neutral-200">
+                  <span className="text-muted-foreground font-sans">Layanan:</span>
+                  <span className="font-bold text-foreground">
                     {completedOrder.fulfillmentType}
                   </span>
                 </div>
-                <div className="flex justify-between border-t border-gray-200/60 dark:border-neutral-700/60 pt-1.5">
-                  <span className="text-gray-400 font-sans">Total Tagihan:</span>
+                <div className="flex justify-between border-t border-border pt-1.5">
+                  <span className="text-muted-foreground font-sans">Total Tagihan:</span>
                   <span className="font-extrabold text-emerald-600 dark:text-emerald-400">
                     {formatRupiah(completedOrder.totalAmount)}
                   </span>
@@ -1033,7 +1033,7 @@ export function ProductDetailPage() {
 
                 <Link
                   to="/shop"
-                  className="w-full py-2.5 rounded-xl border border-gray-200 dark:border-neutral-800 text-xs font-semibold hover:bg-gray-50 dark:hover:bg-neutral-800 text-gray-600 dark:text-neutral-400 block text-center cursor-pointer"
+                  className="w-full py-2.5 rounded-xl border border-border text-xs font-semibold hover:bg-muted text-muted-foreground block text-center cursor-pointer"
                 >
                   Kembali ke Etalase Belanja
                 </Link>

@@ -103,26 +103,26 @@ function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans transition-colors relative">
+    <div className="min-h-screen bg-background flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans transition-colors relative">
       <div className="fixed top-4 right-4 z-30">
         <ThemeSwitch />
       </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md px-4">
         {/* Brand Header */}
         <div className="text-center">
-          <div className="inline-flex size-12 rounded-2xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 items-center justify-center font-black shadow-md mb-3">
+          <div className="inline-flex size-12 rounded-2xl bg-primary text-primary-foreground items-center justify-center font-black shadow-md mb-3">
             <Store className="size-6" />
           </div>
-          <h2 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h2 className="text-xl font-bold tracking-tight text-foreground">
             Masuk ke POS Multi-Cabang
           </h2>
-          <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+          <p className="mt-1 text-xs text-muted-foreground">
             Sistem Kasir, Pergudangan &amp; Distribusi Terintegrasi
           </p>
         </div>
 
         {/* Card Container */}
-        <Card className="mt-6 py-8 px-6 shadow-xs border-zinc-200/80 dark:border-zinc-800 rounded-3xl space-y-6">
+        <Card className="mt-6 py-8 px-6 shadow-xs border-border rounded-3xl space-y-6">
           <Tabs
             value={authTab}
             onValueChange={(val) => {
@@ -146,11 +146,11 @@ function LoginPage() {
               {/* Quick 1-Click Auto Fill Selector */}
               <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted-foreground flex items-center gap-1.5">
                 <Zap className="size-3 text-amber-500 fill-amber-500" />
                 <span>Pilih Cepat &amp; Auto-Fill Akun:</span>
               </span>
-              <span className="text-[10px] text-zinc-400 dark:text-zinc-500">Klik untuk isi otomatis</span>
+              <span className="text-xs text-muted-foreground">Klik untuk isi otomatis</span>
             </div>
 
             <div className="grid grid-cols-1 gap-2">
@@ -164,8 +164,8 @@ function LoginPage() {
                     key={acc.label}
                     className={`p-3 rounded-2xl border text-xs transition-all flex flex-col gap-2 ${
                       isSelected
-                        ? 'border-zinc-900 dark:border-zinc-100 bg-zinc-50 dark:bg-zinc-800/80 shadow-xs'
-                        : 'border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-white dark:bg-zinc-900'
+                        ? 'border-zinc-900 dark:border-border bg-muted shadow-xs'
+                        : 'border-border hover:border-border dark:hover:border-zinc-700 bg-card'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -185,27 +185,27 @@ function LoginPage() {
                         )}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <span className="font-bold text-zinc-900 dark:text-zinc-100 block leading-snug">
+                        <span className="font-bold text-foreground block leading-snug">
                           {acc.label}
                         </span>
-                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 block font-mono">
+                        <span className="text-xs text-muted-foreground block font-mono">
                           {acc.email} &bull; {acc.user.roleLabel}
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-zinc-100 dark:border-zinc-800/80">
+                    <div className="flex items-center justify-end gap-1.5 pt-1.5 border-t border-border">
                       <button
                         type="button"
                         onClick={() => handleApplyAutoFill(acc)}
-                        className="px-2.5 py-1 rounded-lg border border-zinc-200 dark:border-zinc-700 text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                        className="px-2.5 py-1 rounded-lg border border-border text-xs font-semibold text-foreground hover:bg-muted cursor-pointer transition-colors"
                       >
                         Auto-Fill
                       </button>
                       <button
                         type="button"
                         onClick={() => handleQuickLogin(acc)}
-                        className="px-3 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-[11px] font-bold shadow-xs cursor-pointer transition-colors"
+                        className="px-3 py-1 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold shadow-xs cursor-pointer transition-colors"
                       >
                         Masuk Langsung &rarr;
                       </button>
@@ -218,10 +218,10 @@ function LoginPage() {
 
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-zinc-200 dark:border-zinc-800" />
+              <div className="w-full border-t border-border" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="bg-white dark:bg-zinc-900 px-3 text-zinc-500 dark:text-zinc-400 text-[11px]">
+              <span className="bg-card px-3 text-muted-foreground text-xs">
                 Atau masuk dengan email
               </span>
             </div>
@@ -243,7 +243,7 @@ function LoginPage() {
             {authTab === 'register' && (
               <>
                 <div className="space-y-1">
-                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  <label className="font-semibold text-foreground block">
                     Nama Lengkap *
                   </label>
                   <input
@@ -251,11 +251,11 @@ function LoginPage() {
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder="Contoh: Ibu Siti Aminah"
-                    className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                    className="w-full bg-muted border border-border rounded-xl px-3.5 py-2.5 text-xs text-foreground"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                  <label className="font-semibold text-foreground block">
                     Nomor WhatsApp *
                   </label>
                   <input
@@ -264,26 +264,26 @@ function LoginPage() {
                     value={regWhatsapp}
                     onChange={(e) => setRegWhatsapp(e.target.value)}
                     placeholder="081234567890"
-                    className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3.5 py-2.5 text-xs text-zinc-900 dark:text-zinc-100 font-mono"
+                    className="w-full bg-muted border border-border rounded-xl px-3.5 py-2.5 text-xs text-foreground font-mono"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <label className="space-y-1">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">Alamat (Opsional)</span>
+                    <span className="font-semibold text-foreground block">Alamat (Opsional)</span>
                     <input
                       value={regAddress}
                       onChange={(e) => setRegAddress(e.target.value)}
                       placeholder="Jl. Pemuda No. 10"
-                      className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs"
+                      className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-xs"
                     />
                   </label>
                   <label className="space-y-1">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">Patokan (Opsional)</span>
+                    <span className="font-semibold text-foreground block">Patokan (Opsional)</span>
                     <input
                       value={regLandmark}
                       onChange={(e) => setRegLandmark(e.target.value)}
                       placeholder="Sebelah Minimarket"
-                      className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl px-3 py-2 text-xs"
+                      className="w-full bg-muted border border-border rounded-xl px-3 py-2 text-xs"
                     />
                   </label>
                 </div>
@@ -291,11 +291,11 @@ function LoginPage() {
             )}
 
             <div className="space-y-1">
-              <label htmlFor="login-email" className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+              <label htmlFor="login-email" className="font-semibold text-foreground block">
                 Email Pengguna
               </label>
               <div className="relative">
-                <Mail className="size-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <Mail className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   id="login-email"
                   name="email"
@@ -305,17 +305,17 @@ function LoginPage() {
                   placeholder="nama@pos.id"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl pl-10 pr-3.5 py-2.5 text-base sm:text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 transition-colors font-mono"
+                  className="w-full bg-muted border border-border rounded-xl pl-10 pr-3.5 py-2.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 transition-colors font-mono"
                 />
               </div>
             </div>
 
             <div className="space-y-1">
-              <label htmlFor="login-password" className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+              <label htmlFor="login-password" className="font-semibold text-foreground block">
                 Kata Sandi
               </label>
               <div className="relative">
-                <Lock className="size-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
+                <Lock className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" aria-hidden="true" />
                 <input
                   id="login-password"
                   name="password"
@@ -325,13 +325,13 @@ function LoginPage() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 rounded-xl pl-10 pr-10 py-2.5 text-base sm:text-xs text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 transition-colors font-mono"
+                  className="w-full bg-muted border border-border rounded-xl pl-10 pr-10 py-2.5 text-base sm:text-xs text-foreground placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 transition-colors font-mono"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200 cursor-pointer rounded-md p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground dark:text-muted-foreground cursor-pointer rounded-md p-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
                 >
                   {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
                 </button>
@@ -355,7 +355,7 @@ function LoginPage() {
           </form>
 
           {/* Footer Navigation */}
-          <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800 flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400">
+          <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
             <span>Pelanggan umum?</span>
             <Link
               to="/shop"

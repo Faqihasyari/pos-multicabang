@@ -146,11 +146,11 @@ function Toggle({
       aria-checked={checked}
       onClick={() => onChange(!checked)}
       className={`relative flex h-5 w-9 shrink-0 items-center rounded-full transition-colors duration-200 cursor-pointer ${
-        checked ? "bg-gray-900 dark:bg-neutral-100" : "bg-gray-200 dark:bg-neutral-700"
+        checked ? "bg-primary" : "bg-muted"
       }`}
     >
       <span
-        className={`inline-block size-3.5 transform rounded-full bg-white dark:bg-neutral-900 transition-transform duration-200 ${
+        className={`inline-block size-3.5 transform rounded-full bg-card transition-transform duration-200 ${
           checked ? "translate-x-4.5" : "translate-x-1"
         }`}
       />
@@ -184,9 +184,9 @@ function CustomizePopover({
       initial={{ opacity: 0, y: -6, scale: 0.98 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: -6, scale: 0.98 }}
-      className="absolute right-6 top-14 z-30 w-60 rounded-xl border border-gray-200 bg-white p-2.5 shadow-xl dark:border-neutral-800 dark:bg-neutral-900"
+      className="absolute right-6 top-14 z-30 w-60 rounded-xl border border-border bg-card p-2.5 shadow-xl"
     >
-      <p className="px-2 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+      <p className="px-2 pb-2 pt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         Visibilitas Kolom Tabel
       </p>
       {columns.map((c) => {
@@ -196,17 +196,17 @@ function CustomizePopover({
             key={c}
             type="button"
             onClick={() => toggleCol(c)}
-            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-50 dark:text-neutral-300 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+            className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted transition-colors cursor-pointer"
           >
             <span>{c}</span>
             <span
               className={`flex size-4 shrink-0 items-center justify-center rounded border transition-colors ${
                 checked
-                  ? "border-gray-900 bg-gray-900 dark:border-neutral-100 dark:bg-neutral-100"
-                  : "border-gray-300 bg-white dark:border-neutral-700 dark:bg-neutral-900"
+                  ? "border-primary bg-primary"
+                  : "border-border bg-card border-border bg-card"
               }`}
             >
-              {checked && <Check size={11} strokeWidth={3} className="text-white dark:text-neutral-900" />}
+              {checked && <Check size={11} strokeWidth={3} className="text-white dark:text-foreground" />}
             </span>
           </button>
         );
@@ -471,11 +471,11 @@ export default function LiveTrackingModule({
           <div className="relative">
             <button
               type="button"
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted cursor-pointer"
             >
-              <LayoutGrid size={14} className="text-gray-400 dark:text-neutral-500" />
+              <LayoutGrid size={14} className="text-muted-foreground" />
               <span>Table View</span>
-              <ChevronDown size={13} className="text-gray-400" />
+              <ChevronDown size={13} className="text-muted-foreground" />
             </button>
           </div>
 
@@ -484,7 +484,7 @@ export default function LiveTrackingModule({
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value as any)}
-              className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs outline-none hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-muted cursor-pointer"
             >
               <option value="ALL">Semua Jenis Rute</option>
               <option value="TRANSFER">Mutasi Pasokan Antar-Cabang</option>
@@ -494,7 +494,7 @@ export default function LiveTrackingModule({
 
           {/* Show Statistics Toggle */}
           <div className="ml-1 flex items-center gap-2 rounded-lg px-2 py-1">
-            <span className="text-xs font-semibold text-gray-700 dark:text-neutral-300">
+            <span className="text-xs font-semibold text-foreground">
               Show Statistics
             </span>
             <Toggle checked={showStats} onChange={setShowStats} />
@@ -506,25 +506,25 @@ export default function LiveTrackingModule({
           <button
             type="button"
             onClick={() => setIsCustomizeOpen((o) => !o)}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted cursor-pointer"
           >
-            <SlidersHorizontal size={14} className="text-gray-400 dark:text-neutral-500" />
+            <SlidersHorizontal size={14} className="text-muted-foreground" />
             <span>Customize</span>
           </button>
 
           <button
             type="button"
             onClick={handleExportCSV}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted cursor-pointer"
           >
-            <Download size={14} className="text-gray-400 dark:text-neutral-500" />
+            <Download size={14} className="text-muted-foreground" />
             <span>Export CSV</span>
           </button>
 
           <button
             type="button"
             onClick={() => setIsCreateModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-gray-900 px-3.5 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-gray-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200 cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-bold text-primary-foreground shadow-2xs hover:bg-primary/90 cursor-pointer"
           >
             <Plus size={14} />
             <span>Tambah Pengiriman</span>
@@ -566,23 +566,23 @@ export default function LiveTrackingModule({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="w-full max-w-xl rounded-xl border border-gray-200 bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900 max-h-[90vh] flex flex-col overflow-hidden"
+              className="w-full max-w-xl rounded-xl border border-border bg-card shadow-xl max-h-[90vh] flex flex-col overflow-hidden"
             >
               {/* Dialog Header */}
-              <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-neutral-800 shrink-0">
+              <div className="flex items-center justify-between border-b border-border px-6 py-4 shrink-0">
                 <div className="space-y-0.5">
                   <div className="flex items-center gap-2">
-                    <h3 className="font-mono text-sm font-bold text-gray-900 dark:text-neutral-100">
+                    <h3 className="font-mono text-sm font-bold text-foreground">
                       {activeShipmentDetail.trackingNo}
                     </h3>
-                    <span className="rounded-md bg-gray-100 px-2 py-0.5 text-[10px] font-bold text-gray-700 dark:bg-neutral-800 dark:text-neutral-300">
+                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-bold text-foreground">
                       {activeShipmentDetail.typeLabel}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 dark:text-neutral-400 flex items-center gap-1.5 pt-0.5">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1.5 pt-0.5">
                     <span>{activeShipmentDetail.fromName.split(" ")[0]} {activeShipmentDetail.fromName.split(" ")[1]}</span>
-                    <ArrowRight size={12} className="text-gray-400" />
-                    <span className="font-semibold text-gray-700 dark:text-neutral-300">
+                    <ArrowRight size={12} className="text-muted-foreground" />
+                    <span className="font-semibold text-foreground">
                       {activeShipmentDetail.toName}
                     </span>
                   </p>
@@ -592,7 +592,7 @@ export default function LiveTrackingModule({
                   type="button"
                   onClick={() => setActiveShipmentDetail(null)}
                   aria-label="Tutup detail pengiriman"
-                  className="flex size-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                  className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground transition-colors cursor-pointer"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -602,7 +602,7 @@ export default function LiveTrackingModule({
               <div className="px-6 py-5 space-y-5 overflow-y-auto overscroll-contain flex-1">
                 {/* 4-Stage Stepper */}
                 <div className="relative flex items-center justify-between py-1">
-                  <div className="absolute left-6 right-6 top-3.5 h-0.5 bg-gray-200 dark:bg-neutral-800 -z-0" />
+                  <div className="absolute left-6 right-6 top-3.5 h-0.5 bg-muted -z-0" />
                   {activeShipmentDetail.steps.map((step, idx) => (
                     <div
                       key={step.title}
@@ -613,55 +613,55 @@ export default function LiveTrackingModule({
                           step.done && !step.active
                             ? "bg-emerald-600 text-white shadow-2xs"
                             : step.active
-                              ? "bg-gray-900 text-white dark:bg-neutral-100 dark:text-neutral-900 ring-4 ring-gray-900/10 dark:ring-neutral-100/10"
-                              : "bg-gray-100 text-gray-400 dark:bg-neutral-800 dark:text-neutral-500 border border-gray-200 dark:border-neutral-700"
+                              ? "bg-primary text-primary-foreground ring-4 ring-gray-900/10 dark:ring-neutral-100/10"
+                              : "bg-muted text-muted-foreground bg-card dark:text-muted-foreground border border-border"
                         }`}
                       >
                         {step.done && !step.active ? <CheckCircle2 size={14} /> : idx + 1}
                       </div>
                       <p
-                        className={`mt-1.5 text-[11px] font-semibold leading-tight ${
+                        className={`mt-1.5 text-xs font-semibold leading-tight ${
                           step.active
-                            ? "text-gray-900 dark:text-neutral-100 font-bold"
+                            ? "text-foreground font-bold"
                             : step.done
-                              ? "text-gray-700 dark:text-neutral-300"
-                              : "text-gray-400 dark:text-neutral-500"
+                              ? "text-foreground"
+                              : "text-muted-foreground"
                         }`}
                       >
                         {step.title}
                       </p>
-                      <p className="text-[10px] text-gray-400 dark:text-neutral-500">{step.time}</p>
+                      <p className="text-xs text-muted-foreground">{step.time}</p>
                     </div>
                   ))}
                 </div>
 
                 {/* Driver & ETA Cards */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg border border-gray-200/80 bg-gray-50/60 p-3 dark:border-neutral-800 dark:bg-neutral-800/40">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+                  <div className="rounded-lg border border-border bg-muted p-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Armada &amp; Pengemudi
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-gray-900 dark:text-neutral-100 flex items-center gap-1.5">
-                      <Truck size={13} className="text-gray-500" />
+                    <p className="mt-0.5 text-xs font-bold text-foreground flex items-center gap-1.5">
+                      <Truck size={13} className="text-muted-foreground" />
                       {activeShipmentDetail.courierName}
                     </p>
-                    <p className="text-[11px] text-gray-600 dark:text-neutral-400 mt-0.5">
+                    <p className="text-xs text-muted-foreground mt-0.5">
                       {activeShipmentDetail.courierVehicle}
                     </p>
-                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-bold mt-1">
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400 font-mono font-bold mt-1">
                       Telp: {activeShipmentDetail.courierPhone}
                     </p>
                   </div>
 
-                  <div className="rounded-lg border border-gray-200/80 bg-gray-50/60 p-3 dark:border-neutral-800 dark:bg-neutral-800/40">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400 dark:text-neutral-500">
+                  <div className="rounded-lg border border-border bg-muted p-3">
+                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Estimasi &amp; Lokasi Tujuan
                     </p>
-                    <p className="mt-0.5 text-xs font-bold text-gray-900 dark:text-neutral-100 flex items-center gap-1.5">
+                    <p className="mt-0.5 text-xs font-bold text-foreground flex items-center gap-1.5">
                       <Clock size={13} className="text-blue-500" />
                       {activeShipmentDetail.eta}
                     </p>
-                    <p className="text-[11px] text-gray-600 dark:text-neutral-400 mt-0.5 truncate">
+                    <p className="text-xs text-muted-foreground mt-0.5 truncate">
                       {activeShipmentDetail.toAddress}
                     </p>
                   </div>
@@ -670,16 +670,16 @@ export default function LiveTrackingModule({
                 {/* Manifest Items List */}
                 <div>
                   <div className="flex items-center justify-between pb-1.5">
-                    <p className="text-xs font-bold text-gray-900 dark:text-neutral-100">
+                    <p className="text-xs font-bold text-foreground">
                       Manifest Muatan (
                       {activeShipmentDetail.items.reduce((acc, i) => acc + i.qty, 0)} Unit)
                     </p>
-                    <span className="text-[11px] text-gray-500">Kondisi: Tersegel Rapi</span>
+                    <span className="text-xs text-muted-foreground">Kondisi: Tersegel Rapi</span>
                   </div>
-                  <div className="rounded-lg border border-gray-200 dark:border-neutral-800 overflow-hidden">
+                  <div className="rounded-lg border border-border overflow-hidden">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
-                        <tr className="border-b border-gray-100 bg-gray-50/70 text-[10px] font-bold uppercase text-gray-400 dark:border-neutral-800 dark:bg-neutral-800/50">
+                        <tr className="border-b border-border bg-muted text-xs font-bold uppercase text-muted-foreground">
                           <th className="py-2 px-3">SKU</th>
                           <th className="py-2 px-3">Nama Barang</th>
                           <th className="py-2 px-3 text-right">Qty</th>
@@ -690,14 +690,14 @@ export default function LiveTrackingModule({
                         {activeShipmentDetail.items.map((it) => (
                           <tr
                             key={it.sku}
-                            className="border-b border-gray-50 dark:border-neutral-800/40 text-gray-700 dark:text-neutral-300 last:border-0"
+                            className="border-b border-border text-foreground last:border-0"
                           >
-                            <td className="py-2 px-3 font-mono font-bold text-gray-900 dark:text-neutral-100">
+                            <td className="py-2 px-3 font-mono font-bold text-foreground">
                               {it.sku}
                             </td>
                             <td className="py-2 px-3">{it.name}</td>
                             <td className="py-2 px-3 text-right font-bold">{it.qty}</td>
-                            <td className="py-2 px-3 text-gray-500">{it.unit}</td>
+                            <td className="py-2 px-3 text-muted-foreground">{it.unit}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -707,7 +707,7 @@ export default function LiveTrackingModule({
               </div>
 
               {/* Dialog Footer Actions */}
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 px-6 py-3.5 bg-gray-50/50 dark:border-neutral-800 dark:bg-neutral-900/50 shrink-0">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-3.5 bg-muted shrink-0">
                 <div className="flex items-center gap-2">
                   <a
                     href={`https://wa.me/${activeShipmentDetail.courierPhone}?text=Halo%20${encodeURIComponent(
@@ -724,7 +724,7 @@ export default function LiveTrackingModule({
                   <button
                     type="button"
                     onClick={() => setSelectedForPrint(activeShipmentDetail)}
-                    className="h-8.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8.5 rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Printer size={14} />
                     <span>Cetak Surat Jalan</span>
@@ -757,7 +757,7 @@ export default function LiveTrackingModule({
                   )}
 
                   {activeShipmentDetail.status === "RECEIVED" && (
-                    <span className="h-8.5 rounded-lg bg-gray-100 px-3 text-xs font-bold text-gray-600 dark:bg-neutral-800 dark:text-neutral-300 inline-flex items-center gap-1.5">
+                    <span className="h-8.5 rounded-lg bg-muted px-3 text-xs font-bold text-muted-foreground inline-flex items-center gap-1.5">
                       <CheckCircle2 size={14} className="text-emerald-500" />
                       <span>Selesai &amp; Stok Masuk</span>
                     </span>
@@ -778,13 +778,13 @@ export default function LiveTrackingModule({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="w-full max-w-2xl rounded-xl border border-gray-200 bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900 max-h-[92vh] flex flex-col overflow-hidden"
+              className="w-full max-w-2xl rounded-xl border border-border bg-card shadow-xl max-h-[92vh] flex flex-col overflow-hidden"
             >
               {/* Dialog Header */}
-              <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-neutral-800 shrink-0">
+              <div className="flex items-center justify-between border-b border-border px-6 py-4 shrink-0">
                 <div className="flex items-center gap-2">
-                  <FileText className="text-gray-900 dark:text-neutral-100 size-4.5" />
-                  <h3 className="font-bold text-sm text-gray-900 dark:text-neutral-100">
+                  <FileText className="text-foreground size-4.5" />
+                  <h3 className="font-bold text-sm text-foreground">
                     Dokumen Resmi Surat Jalan &amp; Pengiriman
                   </h3>
                 </div>
@@ -792,7 +792,7 @@ export default function LiveTrackingModule({
                   type="button"
                   onClick={() => setSelectedForPrint(null)}
                   aria-label="Tutup pratinjau surat jalan"
-                  className="flex size-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                  className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground transition-colors cursor-pointer"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -800,74 +800,74 @@ export default function LiveTrackingModule({
 
               {/* Printable Body */}
               <div className="px-6 py-5 overflow-y-auto overscroll-contain flex-1">
-                <div className="p-6 rounded-lg border border-gray-200 bg-white dark:border-neutral-800 dark:bg-neutral-950 text-xs text-gray-800 dark:text-neutral-200 space-y-4 shadow-2xs">
-                  <div className="flex justify-between items-start border-b border-gray-200 pb-3 dark:border-neutral-800">
+                <div className="p-6 rounded-lg border border-border bg-card text-xs text-foreground space-y-4 shadow-2xs">
+                  <div className="flex justify-between items-start border-b border-border pb-3">
                     <div>
-                      <p className="font-bold text-sm text-gray-900 dark:text-neutral-100">POS SEMBAKO MULTI-CABANG</p>
-                      <p className="text-gray-500">PT. Sembako Makmur Indonesia</p>
-                      <p className="text-gray-500">Jl. Pemuda No. 12, Cirebon • Telp: (0231) 234567</p>
+                      <p className="font-bold text-sm text-foreground">POS SEMBAKO MULTI-CABANG</p>
+                      <p className="text-muted-foreground">PT. Sembako Makmur Indonesia</p>
+                      <p className="text-muted-foreground">Jl. Pemuda No. 12, Cirebon • Telp: (0231) 234567</p>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono font-bold text-sm text-gray-900 dark:text-neutral-100">
+                      <p className="font-mono font-bold text-sm text-foreground">
                         {selectedForPrint.trackingNo}
                       </p>
-                      <p className="text-gray-500">Tanggal: 20 Nov 2026</p>
-                      <p className="font-bold text-gray-700 dark:text-neutral-300">SURAT JALAN / PENGANTAR</p>
+                      <p className="text-muted-foreground">Tanggal: 20 Nov 2026</p>
+                      <p className="font-bold text-foreground">SURAT JALAN / PENGANTAR</p>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3 rounded-lg border border-gray-200 bg-gray-50/60 dark:border-neutral-800 dark:bg-neutral-900">
-                      <p className="font-bold text-gray-400 text-[10px] uppercase">PENGIRIM (ASAL):</p>
-                      <p className="font-bold text-gray-900 dark:text-neutral-100 mt-0.5">{selectedForPrint.fromName}</p>
-                      <p className="text-gray-600 dark:text-neutral-400">{selectedForPrint.fromAddress}</p>
+                    <div className="p-3 rounded-lg border border-border bg-muted">
+                      <p className="font-bold text-muted-foreground text-xs uppercase">PENGIRIM (ASAL):</p>
+                      <p className="font-bold text-foreground mt-0.5">{selectedForPrint.fromName}</p>
+                      <p className="text-muted-foreground">{selectedForPrint.fromAddress}</p>
                     </div>
-                    <div className="p-3 rounded-lg border border-gray-200 bg-gray-50/60 dark:border-neutral-800 dark:bg-neutral-900">
-                      <p className="font-bold text-gray-400 text-[10px] uppercase">PENERIMA (TUJUAN):</p>
-                      <p className="font-bold text-gray-900 dark:text-neutral-100 mt-0.5">{selectedForPrint.toName}</p>
-                      <p className="text-gray-600 dark:text-neutral-400">{selectedForPrint.toAddress}</p>
+                    <div className="p-3 rounded-lg border border-border bg-muted">
+                      <p className="font-bold text-muted-foreground text-xs uppercase">PENERIMA (TUJUAN):</p>
+                      <p className="font-bold text-foreground mt-0.5">{selectedForPrint.toName}</p>
+                      <p className="text-muted-foreground">{selectedForPrint.toAddress}</p>
                     </div>
                   </div>
 
                   <div>
-                    <p className="font-bold text-gray-700 dark:text-neutral-300 mb-2">RINCIAN BARANG:</p>
-                    <table className="w-full text-left border-collapse border border-gray-200 dark:border-neutral-700">
+                    <p className="font-bold text-foreground mb-2">RINCIAN BARANG:</p>
+                    <table className="w-full text-left border-collapse border border-border">
                       <thead>
-                        <tr className="bg-gray-100 dark:bg-neutral-800">
-                          <th className="p-2 border border-gray-200 dark:border-neutral-700">No</th>
-                          <th className="p-2 border border-gray-200 dark:border-neutral-700">SKU</th>
-                          <th className="p-2 border border-gray-200 dark:border-neutral-700">Nama Barang</th>
-                          <th className="p-2 border border-gray-200 dark:border-neutral-700 text-right">Qty</th>
-                          <th className="p-2 border border-gray-200 dark:border-neutral-700">Satuan</th>
+                        <tr className="bg-muted">
+                          <th className="p-2 border border-border">No</th>
+                          <th className="p-2 border border-border">SKU</th>
+                          <th className="p-2 border border-border">Nama Barang</th>
+                          <th className="p-2 border border-border text-right">Qty</th>
+                          <th className="p-2 border border-border">Satuan</th>
                         </tr>
                       </thead>
                       <tbody>
                         {selectedForPrint.items.map((it, idx) => (
                           <tr key={it.sku}>
-                            <td className="p-2 border border-gray-200 dark:border-neutral-700">{idx + 1}</td>
-                            <td className="p-2 border border-gray-200 dark:border-neutral-700 font-mono">{it.sku}</td>
-                            <td className="p-2 border border-gray-200 dark:border-neutral-700 font-medium">{it.name}</td>
-                            <td className="p-2 border border-gray-200 dark:border-neutral-700 text-right font-bold">
+                            <td className="p-2 border border-border">{idx + 1}</td>
+                            <td className="p-2 border border-border font-mono">{it.sku}</td>
+                            <td className="p-2 border border-border font-medium">{it.name}</td>
+                            <td className="p-2 border border-border text-right font-bold">
                               {it.qty}
                             </td>
-                            <td className="p-2 border border-gray-200 dark:border-neutral-700">{it.unit}</td>
+                            <td className="p-2 border border-border">{it.unit}</td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-2 text-center pt-4 border-t border-gray-200 dark:border-neutral-800">
+                  <div className="grid grid-cols-3 gap-2 text-center pt-4 border-t border-border">
                     <div>
-                      <p className="text-gray-500 text-[10px]">Petugas Gudang (Pengirim)</p>
+                      <p className="text-muted-foreground text-xs">Petugas Gudang (Pengirim)</p>
                       <div className="h-12 flex items-end justify-center font-bold">Rian Kurniawan</div>
                     </div>
                     <div>
-                      <p className="text-gray-500 text-[10px]">Kurir / Pengemudi</p>
+                      <p className="text-muted-foreground text-xs">Kurir / Pengemudi</p>
                       <div className="h-12 flex items-end justify-center font-bold">{selectedForPrint.courierName}</div>
                     </div>
                     <div>
-                      <p className="text-gray-500 text-[10px]">Penerima Barang</p>
+                      <p className="text-muted-foreground text-xs">Penerima Barang</p>
                       <div className="h-12 flex items-end justify-center font-bold">Dewi Lestari</div>
                     </div>
                   </div>
@@ -875,11 +875,11 @@ export default function LiveTrackingModule({
               </div>
 
               {/* Dialog Footer Actions */}
-              <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-3.5 bg-gray-50/50 dark:border-neutral-800 dark:bg-neutral-900/50 shrink-0">
+              <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-3.5 bg-muted shrink-0">
                 <button
                   type="button"
                   onClick={() => setSelectedForPrint(null)}
-                  className="h-8.5 rounded-lg border border-gray-200 bg-white px-3.5 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                  className="h-8.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted transition-colors cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -889,7 +889,7 @@ export default function LiveTrackingModule({
                     window.print();
                     onNotify("Mencetak Surat Jalan resmi...");
                   }}
-                  className="h-8.5 rounded-lg bg-gray-900 px-4 text-xs font-bold text-white shadow-2xs hover:bg-gray-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-8.5 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground shadow-2xs hover:bg-primary/90 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Printer size={14} />
                   <span>Print Dokumen</span>
@@ -909,15 +909,15 @@ export default function LiveTrackingModule({
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.98, y: 8 }}
               transition={{ duration: 0.2, ease: "easeOut" }}
-              className="w-full max-w-md rounded-xl border border-gray-200 bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-900 flex flex-col overflow-hidden"
+              className="w-full max-w-md rounded-xl border border-border bg-card shadow-xl flex flex-col overflow-hidden"
             >
               {/* Dialog Header */}
-              <div className="flex items-center justify-between border-b border-gray-100 px-6 py-4 dark:border-neutral-800 shrink-0">
+              <div className="flex items-center justify-between border-b border-border px-6 py-4 shrink-0">
                 <div className="space-y-0.5">
-                  <h3 className="font-bold text-sm text-gray-900 dark:text-neutral-100">
+                  <h3 className="font-bold text-sm text-foreground">
                     Terbitkan Surat Jalan Baru
                   </h3>
-                  <p className="text-xs text-gray-500 dark:text-neutral-400">
+                  <p className="text-xs text-muted-foreground">
                     Buat jadwal pengiriman mutasi cabang atau order online
                   </p>
                 </div>
@@ -925,7 +925,7 @@ export default function LiveTrackingModule({
                   type="button"
                   onClick={() => setIsCreateModalOpen(false)}
                   aria-label="Tutup dialog surat jalan"
-                  className="flex size-7 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-neutral-400 dark:hover:bg-neutral-800 dark:hover:text-neutral-200 transition-colors cursor-pointer"
+                  className="flex size-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground dark:text-muted-foreground transition-colors cursor-pointer"
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -935,7 +935,7 @@ export default function LiveTrackingModule({
               <form onSubmit={handleCreateShipment}>
                 <div className="px-6 py-5 space-y-4">
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-neutral-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Jenis Rute Pengiriman
                     </label>
                     <div className="grid grid-cols-2 gap-2 mt-1.5">
@@ -944,8 +944,8 @@ export default function LiveTrackingModule({
                         onClick={() => setNewType("TRANSFER")}
                         className={`flex items-center justify-center gap-1.5 rounded-lg p-2.5 text-xs font-bold border transition-all cursor-pointer ${
                           newType === "TRANSFER"
-                            ? "border-gray-900 bg-gray-50 text-gray-900 dark:border-neutral-100 dark:bg-neutral-800 dark:text-neutral-100"
-                            : "border-gray-200 text-gray-600 dark:border-neutral-700 dark:text-neutral-400 hover:bg-gray-50"
+                            ? "border-gray-900 bg-muted text-foreground dark:border-border bg-card text-foreground"
+                            : "border-border text-muted-foreground border-border dark:text-muted-foreground hover:bg-muted"
                         }`}
                       >
                         <Building2 size={13} />
@@ -956,8 +956,8 @@ export default function LiveTrackingModule({
                         onClick={() => setNewType("DELIVERY")}
                         className={`flex items-center justify-center gap-1.5 rounded-lg p-2.5 text-xs font-bold border transition-all cursor-pointer ${
                           newType === "DELIVERY"
-                            ? "border-gray-900 bg-gray-50 text-gray-900 dark:border-neutral-100 dark:bg-neutral-800 dark:text-neutral-100"
-                            : "border-gray-200 text-gray-600 dark:border-neutral-700 dark:text-neutral-400 hover:bg-gray-50"
+                            ? "border-gray-900 bg-muted text-foreground dark:border-border bg-card text-foreground"
+                            : "border-border text-muted-foreground border-border dark:text-muted-foreground hover:bg-muted"
                         }`}
                       >
                         <Store size={13} />
@@ -967,13 +967,13 @@ export default function LiveTrackingModule({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-neutral-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Pilih Armada &amp; Pengemudi
                     </label>
                     <select
                       value={newDriver}
                       onChange={(e) => setNewDriver(e.target.value)}
-                      className="mt-1.5 h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-xs font-semibold text-gray-800 outline-none shadow-2xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200 focus:ring-1 focus:ring-gray-900"
+                      className="mt-1.5 h-9 w-full rounded-lg border border-border bg-card px-3 text-xs font-semibold text-foreground outline-none shadow-2xs focus:ring-1 focus:ring-gray-900"
                     >
                       <option value="Bpk. Ahmad Subarjo (Pickup Carry)">
                         Bpk. Ahmad Subarjo — Pickup Carry (Plat E 4821 YZ)
@@ -985,7 +985,7 @@ export default function LiveTrackingModule({
                   </div>
 
                   <div>
-                    <label className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-neutral-400">
+                    <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                       Catatan Pengiriman
                     </label>
                     <textarea
@@ -993,23 +993,23 @@ export default function LiveTrackingModule({
                       value={newNotes}
                       onChange={(e) => setNewNotes(e.target.value)}
                       placeholder="Contoh: Pasokan darurat sembako untuk Toko 2..."
-                      className="mt-1.5 w-full rounded-lg border border-gray-200 bg-white p-2.5 text-xs text-gray-800 placeholder:text-gray-400 outline-none shadow-2xs dark:border-neutral-800 dark:bg-neutral-950 dark:text-neutral-200 focus:ring-1 focus:ring-gray-900"
+                      className="mt-1.5 w-full rounded-lg border border-border bg-card p-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none shadow-2xs focus:ring-1 focus:ring-gray-900"
                     />
                   </div>
                 </div>
 
                 {/* Dialog Footer Actions */}
-                <div className="flex items-center justify-end gap-2 border-t border-gray-100 px-6 py-3.5 bg-gray-50/50 dark:border-neutral-800 dark:bg-neutral-900/50 shrink-0">
+                <div className="flex items-center justify-end gap-2 border-t border-border px-6 py-3.5 bg-muted shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="h-8.5 rounded-lg border border-gray-200 bg-white px-3.5 text-xs font-semibold text-gray-700 shadow-2xs hover:bg-gray-50 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800 transition-colors cursor-pointer"
+                    className="h-8.5 rounded-lg border border-border bg-card px-3.5 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted transition-colors cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="h-8.5 rounded-lg bg-gray-900 px-4 text-xs font-bold text-white shadow-2xs hover:bg-gray-800 dark:bg-neutral-100 dark:text-neutral-900 dark:hover:bg-neutral-200 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="h-8.5 rounded-lg bg-primary px-4 text-xs font-bold text-primary-foreground shadow-2xs hover:bg-primary/90 inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
                     <Check size={14} />
                     <span>Terbitkan Surat Jalan</span>

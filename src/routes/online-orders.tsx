@@ -178,10 +178,10 @@ function OnlineOrdersPage() {
       case 'CANCELLED':
         return {
           label: 'Dibatalkan',
-          class: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-500 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 line-through',
+          class: 'bg-muted text-muted-foreground border-border line-through',
         };
       default:
-        return { label: status, class: 'bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400' };
+        return { label: status, class: 'bg-muted text-muted-foreground' };
     }
   };
 
@@ -203,7 +203,7 @@ function OnlineOrdersPage() {
             <button
               type="button"
               onClick={loadOrders}
-              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
             >
               <RefreshCw className="size-3" />
               <span>Coba Lagi</span>
@@ -211,17 +211,17 @@ function OnlineOrdersPage() {
           </div>
         )}
         {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+            <span className="p-1.5 rounded-lg bg-muted text-foreground">
               <Inbox className="size-4" />
             </span>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            <h2 className="text-base font-bold text-foreground tracking-tight">
               Antrean Pesanan Online
             </h2>
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Pesanan langsung dari katalog publik (/shop) &bull; Konfirmasi pembayaran, packing, dan serah terima
           </p>
         </div>
@@ -229,14 +229,14 @@ function OnlineOrdersPage() {
         <div className="flex items-center gap-2">
           {/* Scope Toggle (Owner only; branch staff locked to assigned outlet) */}
           {isOwner ? (
-            <div className="flex items-center p-1 bg-zinc-100 dark:bg-zinc-800 rounded-xl text-xs font-semibold text-zinc-600 dark:text-zinc-400">
+            <div className="flex items-center p-1 bg-muted rounded-xl text-xs font-semibold text-muted-foreground">
               <button
                 type="button"
                 onClick={() => setOutletScope('CURRENT')}
                 className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                   outletScope === 'CURRENT'
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                    : 'hover:text-zinc-900 dark:hover:text-zinc-100'
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'hover:text-foreground'
                 }`}
               >
                 Outlet Ini
@@ -246,15 +246,15 @@ function OnlineOrdersPage() {
                 onClick={() => setOutletScope('ALL')}
                 className={`px-3 py-1.5 rounded-lg cursor-pointer transition-all ${
                   outletScope === 'ALL'
-                    ? 'bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-xs'
-                    : 'hover:text-zinc-900 dark:hover:text-zinc-100'
+                    ? 'bg-card text-foreground shadow-xs'
+                    : 'hover:text-foreground'
                 }`}
               >
                 Semua Cabang
               </button>
             </div>
           ) : (
-            <span className="px-3 py-1.5 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+            <span className="px-3 py-1.5 rounded-xl bg-muted text-xs font-bold text-foreground">
               Cabang: {getOutletName(activeOutlet)}
             </span>
           )}
@@ -262,17 +262,18 @@ function OnlineOrdersPage() {
           <button
             type="button"
             onClick={loadOrders}
-            className="p-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-50 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 cursor-pointer shadow-xs transition-colors"
+            aria-label="Muat ulang pesanan online"
+            className="min-h-10 min-w-10 flex items-center justify-center rounded-xl border border-border bg-card hover:bg-muted text-muted-foreground cursor-pointer shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             title="Muat Ulang Data"
           >
-            <RefreshCw className={`size-4 ${loading ? 'animate-spin text-zinc-900 dark:text-zinc-100' : ''}`} />
+            <RefreshCw className={`size-4 ${loading ? 'animate-spin text-foreground' : ''}`} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       {/* Filter Tabs */}
       <div className="overflow-x-auto scrollbar-none max-w-full py-0.5">
-        <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-xl text-xs w-fit shrink-0 shadow-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-card border border-border rounded-xl text-xs w-fit shrink-0 shadow-xs">
           {[
             { label: 'Semua Pesanan', value: 'ALL' },
             { label: 'Menunggu Konfirmasi', value: 'PENDING' },
@@ -286,8 +287,8 @@ function OnlineOrdersPage() {
               onClick={() => setStatusFilter(tab.value)}
               className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 statusFilter === tab.value
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {tab.label}
@@ -299,11 +300,11 @@ function OnlineOrdersPage() {
       {/* Orders List */}
       <div className="space-y-3">
         {loading && orders.length === 0 ? (
-          <div className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-xs">
+          <div className="p-12 text-center text-xs text-muted-foreground bg-card border border-border rounded-2xl shadow-xs">
             Memuat daftar pesanan online...
           </div>
         ) : filteredOrders.length === 0 ? (
-          <div className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-xs">
+          <div className="p-12 text-center text-xs text-muted-foreground bg-card border border-border rounded-2xl shadow-xs">
             Tidak ada pesanan online pada kategori ini.
           </div>
         ) : (
@@ -314,17 +315,17 @@ function OnlineOrdersPage() {
             return (
               <div
                 key={order.id}
-                className="p-4 sm:p-5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-xs space-y-3.5"
+                className="p-4 sm:p-5 bg-card border border-border rounded-2xl shadow-xs space-y-3.5"
               >
                 {/* Header Card */}
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      <span className="font-mono text-xs font-bold text-foreground">
                         {order.id}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                        className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
                           isPickup
                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/20'
                             : 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
@@ -332,56 +333,56 @@ function OnlineOrdersPage() {
                       >
                         {isPickup ? 'Ambil di Toko' : 'Kirim Kurir'}
                       </span>
-                      <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {new Date(order.createdAt).toLocaleString('id-ID')}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 mt-1.5">
-                      <span className="font-bold text-xs text-zinc-900 dark:text-zinc-100">
+                      <span className="font-bold text-xs text-foreground">
                         {order.customerName}
                       </span>
-                      <span className="text-zinc-300 dark:text-zinc-600">&bull;</span>
+                      <span className="text-muted-foreground">&bull;</span>
                       <a
                         href={`https://wa.me/${order.customerPhone.replace(/^0/, '62')}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[11px] text-emerald-600 dark:text-emerald-400 hover:underline font-mono font-semibold flex items-center gap-1"
+                        className="text-xs text-emerald-600 dark:text-emerald-400 hover:underline font-mono font-semibold flex items-center gap-1"
                       >
                         <MessageCircle className="size-3" />
                         <span>{order.customerPhone}</span>
                       </a>
                     </div>
 
-                    <div className="flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 mt-1">
-                      <Building2 className="size-3 text-zinc-400" />
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
+                      <Building2 className="size-3 text-muted-foreground" />
                       <span>Cabang Pemenuhan: {getOutletName(order.outletId)}</span>
                     </div>
 
                     {order.deliveryAddress && (
-                      <div className="flex items-start gap-1.5 text-[11px] text-zinc-600 dark:text-zinc-300 mt-1.5 bg-zinc-50 dark:bg-zinc-800/40 p-2 rounded-lg border border-zinc-200/60 dark:border-zinc-800">
-                        <MapPin className="size-3 text-zinc-400 shrink-0 mt-0.5" />
+                      <div className="flex items-start gap-1.5 text-xs text-muted-foreground mt-1.5 bg-muted p-2 rounded-lg border border-border">
+                        <MapPin className="size-3 text-muted-foreground shrink-0 mt-0.5" />
                         <span>Alamat: {order.deliveryAddress}</span>
                       </div>
                     )}
 
                     {order.notes && (
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 italic mt-1">
+                      <p className="text-xs text-muted-foreground italic mt-1">
                         Catatan: &ldquo;{order.notes}&rdquo;
                       </p>
                     )}
                   </div>
 
                   <span
-                    className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border self-start ${badge.class}`}
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold border self-start ${badge.class}`}
                   >
                     {badge.label}
                   </span>
                 </div>
 
                 {/* Ordered Items List */}
-                <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl space-y-2 text-xs border border-zinc-200/60 dark:border-zinc-800">
-                  <span className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block">
+                <div className="p-3 bg-muted rounded-xl space-y-2 text-xs border border-border">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                     Barang yang Dipesan:
                   </span>
                   <div className="space-y-1.5">
@@ -390,30 +391,30 @@ function OnlineOrdersPage() {
                         key={item.productId}
                         className="flex items-center justify-between text-xs"
                       >
-                        <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                        <span className="font-medium text-foreground">
                           {item.productName}{' '}
-                          <span className="text-zinc-400 dark:text-zinc-500 font-mono">
+                          <span className="text-muted-foreground font-mono">
                             (&times;{item.qty})
                           </span>
                         </span>
-                        <span className="font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                        <span className="font-mono font-semibold text-foreground">
                           {formatRupiah(item.subtotal)}
                         </span>
                       </div>
                     ))}
                   </div>
 
-                  <div className="border-t border-zinc-200/80 dark:border-zinc-700/80 pt-2 flex items-center justify-between text-xs">
-                    <span className="font-semibold text-zinc-700 dark:text-zinc-300">Total Pembayaran:</span>
-                    <span className="font-mono font-bold text-sm text-zinc-900 dark:text-zinc-100">
+                  <div className="border-t border-border pt-2 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-foreground">Total Pembayaran:</span>
+                    <span className="font-mono font-bold text-sm text-foreground">
                       {formatRupiah(order.totalAmount)}
                     </span>
                   </div>
                 </div>
 
                 {/* Workflow Action Buttons */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-xs">
-                  <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-border text-xs">
+                  <span className="text-xs text-muted-foreground">
                     {order.status === 'PENDING' &&
                       'Stok belum dipotong. Tekan tombol untuk konfirmasi bayar & potong stok.'}
                     {order.status === 'PROCESSING' &&

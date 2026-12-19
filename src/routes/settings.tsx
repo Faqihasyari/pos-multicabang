@@ -63,7 +63,7 @@ const ROLE_BADGE_MAP: Record<string, string> = {
   WAREHOUSE: "bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300 border-blue-200 dark:border-blue-800",
   CASHIER: "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
   BRANCH_STAFF: "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300 border-amber-200 dark:border-amber-800",
-  CUSTOMER: "bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700",
+  CUSTOMER: "bg-muted text-foreground bg-card text-foreground border-border",
 };
 
 function SettingsPage() {
@@ -251,7 +251,7 @@ function SettingsPage() {
           <button
             type="button"
             onClick={() => setShowCreateUser(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-primary text-primary-foreground px-3.5 py-2 text-xs font-semibold hover:opacity-90 transition-opacity cursor-pointer"
           >
             <Plus size={14} />
             Tambah Pengguna
@@ -281,7 +281,7 @@ function SettingsPage() {
             <button
               type="button"
               onClick={loadData}
-              className="inline-flex items-center gap-1 rounded-lg border border-red-300 dark:border-red-800 px-2.5 py-1 text-[11px] font-bold hover:bg-red-100 dark:hover:bg-red-900/40 cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-red-300 dark:border-red-800 px-2.5 py-1 text-xs font-bold hover:bg-red-100 dark:hover:bg-red-900/40 cursor-pointer"
             >
               <RefreshCw size={12} /> Coba Lagi
             </button>
@@ -296,7 +296,7 @@ function SettingsPage() {
                 <Shield size={13} className="text-muted-foreground" />
                 <span className="text-xs font-bold text-foreground">{r.name}</span>
               </div>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">{r.description}</p>
+              <p className="text-xs text-muted-foreground leading-relaxed">{r.description}</p>
             </Card>
           ))}
         </div>
@@ -314,14 +314,14 @@ function SettingsPage() {
         </Tabs>
 
         {loading ? (
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-8 text-center text-xs text-zinc-500">
+          <div className="rounded-2xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">
             Memuat data pengguna dan konfigurasi gerai...
           </div>
         ) : activeTab === "users" ? (
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 overflow-x-auto">
+          <div className="rounded-2xl border border-border bg-card overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-zinc-200 dark:border-zinc-800 text-[11px] font-bold uppercase tracking-wider text-zinc-500 bg-zinc-50/70 dark:bg-zinc-950/40">
+                <tr className="border-b border-border text-xs font-bold uppercase tracking-wider text-muted-foreground bg-background">
                   <th className="py-3 px-4">Nama &amp; Email</th>
                   <th className="py-3 px-4">Peran</th>
                   <th className="py-3 px-4">Penempatan Gerai</th>
@@ -332,28 +332,28 @@ function SettingsPage() {
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/80 text-xs">
                 {users.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="py-10 text-center text-zinc-500">
+                    <td colSpan={5} className="py-10 text-center text-muted-foreground">
                       Belum ada pengguna terdaftar.
                     </td>
                   </tr>
                 ) : (
                   users.map((u) => (
-                    <tr key={u.id} className="hover:bg-zinc-50/60 dark:hover:bg-zinc-800/40">
+                    <tr key={u.id} className="hover:bg-muted/40">
                       <td className="py-3 px-4">
-                        <div className="font-semibold text-zinc-900 dark:text-zinc-100">{u.name}</div>
-                        <div className="text-[11px] text-zinc-500 font-mono">{u.email}</div>
+                        <div className="font-semibold text-foreground">{u.name}</div>
+                        <div className="text-xs text-muted-foreground font-mono">{u.email}</div>
                       </td>
                       <td className="py-3 px-4">
                         <Badge
                           variant="outline"
-                          className={`rounded-md text-[10px] font-bold ${
+                          className={`rounded-md text-xs font-bold ${
                             ROLE_BADGE_MAP[u.role] || ROLE_BADGE_MAP.CUSTOMER
                           }`}
                         >
                           {u.role}
                         </Badge>
                       </td>
-                      <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">{u.outletName}</td>
+                      <td className="py-3 px-4 text-foreground">{u.outletName}</td>
                       <td className="py-3 px-4">
                         {u.isActive ? (
                           <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
@@ -397,25 +397,25 @@ function SettingsPage() {
             {outlets.map((o) => (
               <div
                 key={o.id}
-                className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-3"
+                className="rounded-2xl border border-border bg-card p-5 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 font-mono">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground font-mono">
                       {o.id} • {o.isPusat ? "PUSAT & GUDANG" : "CABANG"}
                     </span>
-                    <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100 mt-0.5">{o.name}</h3>
+                    <h3 className="text-sm font-bold text-foreground mt-0.5">{o.name}</h3>
                   </div>
                   <button
                     type="button"
                     onClick={() => openEditOutlet(o)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-zinc-200 dark:border-zinc-700 px-2.5 py-1 text-[11px] font-semibold text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
+                    className="inline-flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs font-semibold text-foreground hover:bg-muted cursor-pointer"
                   >
                     <Edit3 size={12} /> Ubah
                   </button>
                 </div>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400">{o.address}</p>
-                <div className="flex flex-wrap gap-3 pt-1 text-[11px] text-zinc-600 dark:text-zinc-300 font-mono tabular-nums">
+                <p className="text-xs text-muted-foreground">{o.address}</p>
+                <div className="flex flex-wrap gap-3 pt-1 text-xs text-muted-foreground font-mono tabular-nums">
                   <span className="inline-flex items-center gap-1">
                     <Phone size={12} className="text-emerald-600" /> WA: {o.officialWhatsapp || "-"}
                   </span>
@@ -435,51 +435,51 @@ function SettingsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleCreateUser}
-            className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-xl"
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">Tambah Pengguna Baru</h3>
-              <button type="button" onClick={() => setShowCreateUser(false)} className="text-zinc-400 hover:text-zinc-700 cursor-pointer">
+              <h3 className="text-sm font-bold text-foreground">Tambah Pengguna Baru</h3>
+              <button type="button" onClick={() => setShowCreateUser(false)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X size={16} />
               </button>
             </div>
             <div className="space-y-3 text-xs">
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Nama Lengkap</span>
+                <span className="font-semibold text-foreground">Nama Lengkap</span>
                 <input
                   required
                   value={newName}
                   onChange={(e) => setNewName(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none focus:border-zinc-900 dark:focus:border-zinc-300"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-zinc-900 dark:focus:border-border"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Email</span>
+                <span className="font-semibold text-foreground">Email</span>
                 <input
                   required
                   type="email"
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none focus:border-zinc-900 dark:focus:border-zinc-300"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-zinc-900 dark:focus:border-border"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Password</span>
+                <span className="font-semibold text-foreground">Password</span>
                 <input
                   required
                   minLength={6}
                   type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none focus:border-zinc-900 dark:focus:border-zinc-300"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus:border-zinc-900 dark:focus:border-border"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Peran RBAC</span>
+                <span className="font-semibold text-foreground">Peran RBAC</span>
                 <select
                   value={newRole}
                   onChange={(e) => setNewRole(e.target.value as AdminUser["role"])}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 outline-none"
+                  className="w-full rounded-xl border border-border bg-card px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="OWNER">Pemilik / Admin (OWNER)</option>
                   <option value="WAREHOUSE">Gudang Toko 1 (WAREHOUSE)</option>
@@ -490,11 +490,11 @@ function SettingsPage() {
               </label>
               {newRole === "CASHIER" && (
                 <label className="block space-y-1">
-                  <span className="font-semibold text-zinc-700 dark:text-zinc-300">Gerai Penempatan Kasir</span>
+                  <span className="font-semibold text-foreground">Gerai Penempatan Kasir</span>
                   <select
                     value={newOutletId}
                     onChange={(e) => setNewOutletId(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 outline-none"
+                    className="w-full rounded-xl border border-border bg-card px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     <option value="toko-1">Toko 1 (Pusat &amp; Gudang)</option>
                     <option value="toko-2">Toko 2 (Cabang Satelit)</option>
@@ -502,11 +502,11 @@ function SettingsPage() {
                 </label>
               )}
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">No. WhatsApp / HP (Opsional)</span>
+                <span className="font-semibold text-foreground">No. WhatsApp / HP (Opsional)</span>
                 <input
                   value={newPhone}
                   onChange={(e) => setNewPhone(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </label>
             </div>
@@ -514,14 +514,14 @@ function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateUser(false)}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="rounded-xl bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? "Menyimpan..." : "Simpan Pengguna"}
               </button>
@@ -535,61 +535,61 @@ function SettingsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleSaveOutlet}
-            className="w-full max-w-md rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 p-5 space-y-4 shadow-xl"
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 space-y-4 shadow-xl"
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <h3 className="text-sm font-bold text-foreground">
                 Ubah Gerai: {editingOutlet.name}
               </h3>
-              <button type="button" onClick={() => setEditingOutlet(null)} className="text-zinc-400 hover:text-zinc-700 cursor-pointer">
+              <button type="button" onClick={() => setEditingOutlet(null)} className="text-muted-foreground hover:text-foreground cursor-pointer">
                 <X size={16} />
               </button>
             </div>
             <div className="space-y-3 text-xs">
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Alamat Lengkap</span>
+                <span className="font-semibold text-foreground">Alamat Lengkap</span>
                 <input
                   required
                   value={outletAddress}
                   onChange={(e) => setOutletAddress(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 />
               </label>
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">WhatsApp Resmi (format 628...)</span>
+                <span className="font-semibold text-foreground">WhatsApp Resmi (format 628...)</span>
                 <input
                   required
                   value={outletWhatsapp}
                   onChange={(e) => setOutletWhatsapp(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
                 />
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label className="block space-y-1">
-                  <span className="font-semibold text-zinc-700 dark:text-zinc-300">Latitude</span>
+                  <span className="font-semibold text-foreground">Latitude</span>
                   <input
                     required
                     type="number"
                     step="any"
                     value={outletLat}
                     onChange={(e) => setOutletLat(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono"
+                    className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
                   />
                 </label>
                 <label className="block space-y-1">
-                  <span className="font-semibold text-zinc-700 dark:text-zinc-300">Longitude</span>
+                  <span className="font-semibold text-foreground">Longitude</span>
                   <input
                     required
                     type="number"
                     step="any"
                     value={outletLng}
                     onChange={(e) => setOutletLng(e.target.value)}
-                    className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono"
+                    className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
                   />
                 </label>
               </div>
               <label className="block space-y-1">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300">Radius Delivery Maksimal (km)</span>
+                <span className="font-semibold text-foreground">Radius Delivery Maksimal (km)</span>
                 <input
                   required
                   type="number"
@@ -598,7 +598,7 @@ function SettingsPage() {
                   max={50}
                   value={outletRadius}
                   onChange={(e) => setOutletRadius(e.target.value)}
-                  className="w-full rounded-xl border border-zinc-200 dark:border-zinc-700 bg-transparent px-3 py-2 outline-none font-mono"
+                  className="w-full rounded-xl border border-border bg-transparent px-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring font-mono"
                 />
               </label>
             </div>
@@ -606,14 +606,14 @@ function SettingsPage() {
               <button
                 type="button"
                 onClick={() => setEditingOutlet(null)}
-                className="rounded-xl border border-zinc-200 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold cursor-pointer"
+                className="rounded-xl border border-border px-3.5 py-2 text-xs font-semibold cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                className="rounded-xl bg-primary text-primary-foreground px-4 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
               >
                 {submitting ? "Menyimpan..." : "Simpan Gerai"}
               </button>

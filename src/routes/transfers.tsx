@@ -311,17 +311,17 @@ function TransfersPage() {
     <DashboardLayout title="Distribusi & Mutasi Stok Antar-Cabang">
       <div className="p-6 space-y-4">
         {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-zinc-900 p-4 sm:p-5 rounded-2xl border border-zinc-200/80 dark:border-zinc-800 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs">
         <div>
           <div className="flex items-center gap-2">
-            <span className="p-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300">
+            <span className="p-1.5 rounded-lg bg-muted text-foreground">
               <ArrowLeftRight className="size-4" />
             </span>
-            <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100 tracking-tight">
+            <h2 className="text-base font-bold text-foreground tracking-tight">
               Mutasi &amp; Transfer Stok Dua Arah
             </h2>
           </div>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+          <p className="text-xs text-muted-foreground mt-1">
             Protokol distribusi 3 tahap (Toko 1 &harr; Toko 2): Permintaan &rarr; Pengiriman Berkurir &rarr; Konfirmasi Diterima
           </p>
         </div>
@@ -332,7 +332,7 @@ function TransfersPage() {
             setFormError(null);
             setIsModalOpen(true);
           }}
-          className="px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
+          className="px-3.5 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer self-start sm:self-auto"
         >
           <Plus className="size-4" />
           <span>Buat Mutasi / Retur Baru</span>
@@ -341,7 +341,7 @@ function TransfersPage() {
 
       {/* Filter Tabs */}
       <div className="overflow-x-auto scrollbar-none max-w-full py-0.5">
-        <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-xl text-xs w-fit shrink-0 shadow-xs">
+        <div className="flex items-center gap-1.5 p-1 bg-card border border-border rounded-xl text-xs w-fit shrink-0 shadow-xs">
           {[
             { label: 'Semua Status', value: 'ALL' },
             { label: 'Menunggu Pengiriman', value: 'REQUESTED' },
@@ -355,8 +355,8 @@ function TransfersPage() {
               onClick={() => setStatusFilter(tab.value)}
               className={`px-3 py-1.5 rounded-lg font-semibold text-xs transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 statusFilter === tab.value
-                  ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs'
-                  : 'text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100'
+                  ? 'bg-primary text-primary-foreground shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               {tab.label}
@@ -370,22 +370,22 @@ function TransfersPage() {
         {loading && transfers.length === 0 ? (
           <div className="space-y-3">
             {[1, 2, 3].map((idx) => (
-              <div key={idx} className="h-32 rounded-2xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+              <div key={idx} className="h-32 rounded-2xl bg-muted motion-safe:animate-pulse" />
             ))}
           </div>
         ) : loadError && transfers.length === 0 ? (
-          <div className="p-10 text-center space-y-3 bg-white dark:bg-zinc-900 border border-rose-200 dark:border-rose-900/50 rounded-2xl shadow-xs">
+          <div className="p-10 text-center space-y-3 bg-card border border-rose-200 dark:border-rose-900/50 rounded-2xl shadow-xs">
             <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{loadError}</p>
             <button
               type="button"
               onClick={loadData}
-              className="px-3.5 py-1.5 rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 text-xs font-bold cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer"
             >
               Coba Lagi
             </button>
           </div>
         ) : filteredTransfers.length === 0 ? (
-          <div className="p-12 text-center text-xs text-zinc-400 dark:text-zinc-500 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-xs">
+          <div className="p-12 text-center text-xs text-muted-foreground bg-card border border-border rounded-2xl shadow-xs">
             Tidak ada dokumen mutasi transfer stok dengan filter yang dipilih.
           </div>
         ) : (
@@ -401,16 +401,16 @@ function TransfersPage() {
             return (
               <div
                 key={t.id}
-                className="p-4 sm:p-5 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800 rounded-2xl shadow-xs space-y-3.5"
+                className="p-4 sm:p-5 bg-card border border-border rounded-2xl shadow-xs space-y-3.5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                      <span className="font-mono text-xs font-bold text-foreground">
                         {t.id}
                       </span>
                       <span
-                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                        className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
                           isReverse
                             ? 'bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/20'
                             : 'bg-blue-500/10 text-blue-700 dark:text-blue-400 border-blue-500/20'
@@ -418,25 +418,25 @@ function TransfersPage() {
                       >
                         {typeLabel}
                       </span>
-                      <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono">
+                      <span className="text-xs text-muted-foreground font-mono">
                         {new Date(t.requestedAt).toLocaleString('id-ID')}
                       </span>
                     </div>
 
-                    <h4 className="font-semibold text-xs text-zinc-800 dark:text-zinc-200 mt-1.5 flex items-center gap-1.5 flex-wrap">
-                      <Building2 className="size-3.5 text-zinc-400" />
-                      <span className="text-zinc-900 dark:text-zinc-100 font-bold">
+                    <h4 className="font-semibold text-xs text-foreground mt-1.5 flex items-center gap-1.5 flex-wrap">
+                      <Building2 className="size-3.5 text-muted-foreground" />
+                      <span className="text-foreground font-bold">
                         {getOutletName(t.fromOutletId)}
                       </span>
-                      <span className="text-zinc-400">&rarr;</span>
-                      <Building2 className="size-3.5 text-zinc-400" />
-                      <span className="text-zinc-900 dark:text-zinc-100 font-bold">
+                      <span className="text-muted-foreground">&rarr;</span>
+                      <Building2 className="size-3.5 text-muted-foreground" />
+                      <span className="text-foreground font-bold">
                         {getOutletName(t.toOutletId)}
                       </span>
                     </h4>
 
                     {t.notes && (
-                      <p className="text-[11px] text-zinc-500 dark:text-zinc-400 mt-1 italic">
+                      <p className="text-xs text-muted-foreground mt-1 italic">
                         &ldquo;{t.notes}&rdquo;
                       </p>
                     )}
@@ -444,7 +444,7 @@ function TransfersPage() {
 
                   <Badge
                     variant="outline"
-                    className={`rounded-full text-[10px] font-semibold self-start ${
+                    className={`rounded-full text-xs font-semibold self-start ${
                       t.status === 'REQUESTED'
                         ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
                         : t.status === 'DISPATCHED'
@@ -465,18 +465,18 @@ function TransfersPage() {
                 </div>
 
                 {/* Visual Timeline Tracking */}
-                <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl border border-zinc-200/60 dark:border-zinc-800 text-xs">
+                <div className="p-3 bg-muted rounded-xl border border-border text-xs">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     {/* Stage 1 */}
                     <div className="flex items-start gap-2.5">
-                      <div className="size-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-[10px] font-bold shrink-0">
+                      <div className="size-5 rounded-full bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shrink-0">
                         1
                       </div>
                       <div>
-                        <span className="font-semibold text-[11px] text-zinc-900 dark:text-zinc-100 block">
+                        <span className="font-semibold text-xs text-foreground block">
                           Permintaan Diajukan
                         </span>
-                        <span className="text-[10px] text-zinc-400 dark:text-zinc-500 block font-mono">
+                        <span className="text-xs text-muted-foreground block font-mono">
                           {new Date(t.requestedAt).toLocaleTimeString('id-ID', {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -488,26 +488,26 @@ function TransfersPage() {
                     {/* Stage 2 */}
                     <div className="flex items-start gap-2.5">
                       <div
-                        className={`size-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                        className={`size-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                           t.dispatchedAt
                             ? 'bg-blue-600 text-white'
-                            : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400'
+                            : 'bg-muted text-muted-foreground'
                         }`}
                       >
                         2
                       </div>
                       <div>
-                        <span className="font-semibold text-[11px] text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-                          <Truck className="size-3 text-zinc-400" />
+                        <span className="font-semibold text-xs text-foreground flex items-center gap-1">
+                          <Truck className="size-3 text-muted-foreground" />
                           <span>{t.dispatchedAt ? 'Dikirim via Kurir' : 'Menunggu Pengiriman'}</span>
                         </span>
                         {t.courierName && (
-                          <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium block">
+                          <span className="text-xs text-blue-600 dark:text-blue-400 font-medium block">
                             Kurir: {t.courierName}
                           </span>
                         )}
                         {t.dispatchedAt && (
-                          <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono block">
+                          <span className="text-xs text-muted-foreground font-mono block">
                             {new Date(t.dispatchedAt).toLocaleTimeString('id-ID', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -520,26 +520,26 @@ function TransfersPage() {
                     {/* Stage 3 */}
                     <div className="flex items-start gap-2.5">
                       <div
-                        className={`size-5 rounded-full flex items-center justify-center text-[10px] font-bold shrink-0 ${
+                        className={`size-5 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                           t.receivedAt
                             ? 'bg-emerald-600 text-white'
-                            : 'bg-zinc-200 dark:bg-zinc-700 text-zinc-500 dark:text-zinc-400'
+                            : 'bg-muted text-muted-foreground'
                         }`}
                       >
                         3
                       </div>
                       <div>
-                        <span className="font-semibold text-[11px] text-zinc-900 dark:text-zinc-100 flex items-center gap-1">
-                          <UserCheck className="size-3 text-zinc-400" />
+                        <span className="font-semibold text-xs text-foreground flex items-center gap-1">
+                          <UserCheck className="size-3 text-muted-foreground" />
                           <span>{t.receivedAt ? 'Diterima & Selesai' : 'Menunggu Penerimaan'}</span>
                         </span>
                         {t.receivedBy && (
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium block">
+                          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium block">
                             Oleh: {t.receivedBy}
                           </span>
                         )}
                         {t.receivedAt && (
-                          <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-mono block">
+                          <span className="text-xs text-muted-foreground font-mono block">
                             {new Date(t.receivedAt).toLocaleTimeString('id-ID', {
                               hour: '2-digit',
                               minute: '2-digit',
@@ -552,19 +552,19 @@ function TransfersPage() {
                 </div>
 
                 {/* Transfer Items Details */}
-                <div className="p-3 bg-zinc-50 dark:bg-zinc-800/40 rounded-xl space-y-2 text-xs border border-zinc-200/60 dark:border-zinc-800">
-                  <span className="text-[10px] font-semibold text-zinc-400 dark:text-zinc-500 uppercase tracking-wider block">
+                <div className="p-3 bg-muted rounded-xl space-y-2 text-xs border border-border">
+                  <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider block">
                     Rincian Barang yang Dimutasi:
                   </span>
                   <div className="space-y-1.5">
                     {t.items.map((item) => (
                       <div key={item.productId} className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-zinc-800 dark:text-zinc-200">
+                        <span className="font-medium text-foreground">
                           {item.productName}
                         </span>
-                        <div className="flex items-center gap-3 font-mono text-[11px]">
-                          <span className="text-zinc-500 dark:text-zinc-400">
-                            Diminta: <strong className="text-zinc-900 dark:text-zinc-100 font-bold">{item.qtyRequested}</strong>
+                        <div className="flex items-center gap-3 font-mono text-xs">
+                          <span className="text-muted-foreground">
+                            Diminta: <strong className="text-foreground font-bold">{item.qtyRequested}</strong>
                           </span>
                           {item.qtyDispatched > 0 && (
                             <span className="text-blue-600 dark:text-blue-400">
@@ -588,8 +588,8 @@ function TransfersPage() {
                 </div>
 
                 {/* Action Buttons based on Role/Step */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-zinc-100 dark:border-zinc-800 text-xs">
-                  <span className="text-[11px] text-zinc-400 dark:text-zinc-500">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 border-t border-border text-xs">
+                  <span className="text-xs text-muted-foreground">
                     {t.status === 'REQUESTED' && `Menunggu pengemasan & kirim dari ${getOutletName(t.fromOutletId)}`}
                     {t.status === 'DISPATCHED' && `Barang sedang dibawa kurir menuju ${getOutletName(t.toOutletId)}`}
                     {t.status === 'RECEIVED' && `Stok resmi dibukukan di ${getOutletName(t.toOutletId)}`}
@@ -600,7 +600,10 @@ function TransfersPage() {
                     {t.status === 'REQUESTED' &&
                       (() => {
                         const user = authStore.getUser();
-                        const canApproveSource = !user || user.outletId === 'ALL' || user.outletId === t.fromOutletId;
+                        const canApproveSource =
+                          user?.role === 'OWNER' ||
+                          (user?.role === 'WAREHOUSE' && t.fromOutletId === 'toko-1') ||
+                          (user?.role === 'BRANCH_STAFF' && t.fromOutletId === 'toko-2');
                         return canApproveSource ? (
                           <>
                             <Button
@@ -629,7 +632,10 @@ function TransfersPage() {
                     {t.status === 'DISPATCHED' &&
                       (() => {
                         const user = authStore.getUser();
-                        const canReceive = !user || user.outletId === 'ALL' || user.outletId === t.toOutletId;
+                        const canReceive =
+                          user?.role === 'OWNER' ||
+                          (user?.role === 'BRANCH_STAFF' && t.toOutletId === 'toko-2') ||
+                          (user?.role === 'WAREHOUSE' && t.toOutletId === 'toko-1');
                         return canReceive ? (
                           <Button
                             type="button"
@@ -653,56 +659,57 @@ function TransfersPage() {
       {/* Dispatch Modal (Input Courier Name) */}
       {dispatchModalTransfer && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Input Kurir Pengiriman">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+          <div className="bg-card rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-border space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                   <Truck className="size-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Kirim Barang (Dispatch)</h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">ID: {dispatchModalTransfer.id}</p>
+                  <h3 className="font-bold text-sm text-foreground">Kirim Barang (Dispatch)</h3>
+                  <p className="text-xs text-muted-foreground font-mono">ID: {dispatchModalTransfer.id}</p>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setDispatchModalTransfer(null)}
-                className="size-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                aria-label="Tutup modal kirim barang"
+                className="size-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-4" />
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
-              <div className="p-3 bg-zinc-50 dark:bg-zinc-800/50 rounded-xl text-zinc-700 dark:text-zinc-300 border border-zinc-200/60 dark:border-zinc-800">
-                <span className="block text-[11px] text-zinc-400 dark:text-zinc-500">Rute Pengiriman:</span>
-                <span className="font-semibold text-zinc-900 dark:text-zinc-100 block mt-0.5">
+              <div className="p-3 bg-muted rounded-xl text-foreground border border-border">
+                <span className="block text-xs text-muted-foreground">Rute Pengiriman:</span>
+                <span className="font-semibold text-foreground block mt-0.5">
                   {getOutletName(dispatchModalTransfer.fromOutletId)} &rarr; {getOutletName(dispatchModalTransfer.toOutletId)}
                 </span>
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Nama Kurir / Petugas Ekspedisi *</label>
+                <label className="font-semibold text-foreground block">Nama Kurir / Petugas Ekspedisi *</label>
                 <input
                   type="text"
                   value={courierNameInput}
                   onChange={(e) => setCourierNameInput(e.target.value)}
                   placeholder="Contoh: Budi (Kurir Internal) atau GrabExpress"
-                  className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
                   required
                 />
               </div>
 
               <div className="space-y-2">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                <label className="font-semibold text-foreground block">
                   Jumlah Dikirim (bisa disesuaikan sesuai stok siap kirim):
                 </label>
                 {dispatchModalTransfer.items.map((it) => (
-                  <div key={it.productId} className="flex items-center justify-between gap-2 rounded-xl border border-zinc-200 dark:border-zinc-700 p-2">
+                  <div key={it.productId} className="flex items-center justify-between gap-2 rounded-xl border border-border p-2">
                     <div className="min-w-0">
-                      <span className="font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{it.productName}</span>
-                      <span className="text-[10px] text-zinc-500">Diminta: {it.qtyRequested}</span>
+                      <span className="font-semibold text-foreground block truncate">{it.productName}</span>
+                      <span className="text-xs text-muted-foreground">Diminta: {it.qtyRequested}</span>
                     </div>
                     <input
                       type="number"
@@ -711,7 +718,7 @@ function TransfersPage() {
                       onChange={(e) =>
                         setDispatchQtys((prev) => ({ ...prev, [it.productId]: Number(e.target.value) }))
                       }
-                      className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-right font-mono font-bold text-xs"
+                      className="w-20 rounded-lg border border-border bg-card px-2 py-1 text-right font-mono font-bold text-xs"
                     />
                   </div>
                 ))}
@@ -723,15 +730,15 @@ function TransfersPage() {
                 </div>
               )}
 
-              <p className="text-[11px] text-zinc-500 dark:text-zinc-400">
+              <p className="text-xs text-muted-foreground">
                 Stok pada outlet pengirim akan langsung dipotong setelah Anda menekan tombol di bawah.
               </p>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setDispatchModalTransfer(null)}
-                  className="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-border font-medium text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Batal
                 </button>
@@ -752,21 +759,21 @@ function TransfersPage() {
       {/* Reject Modal (Wajib Alasan) */}
       {rejectModalTransfer && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Tolak Permintaan Mutasi">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+          <div className="bg-card rounded-2xl max-w-sm w-full p-5 shadow-2xl border border-border space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center">
                   <Ban className="size-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Tolak Permintaan Mutasi</h3>
-                  <p className="text-[11px] text-zinc-500 font-mono">ID: {rejectModalTransfer.id}</p>
+                  <h3 className="font-bold text-sm text-foreground">Tolak Permintaan Mutasi</h3>
+                  <p className="text-xs text-muted-foreground font-mono">ID: {rejectModalTransfer.id}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setRejectModalTransfer(null)}
-                className="size-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
+                className="size-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -779,7 +786,7 @@ function TransfersPage() {
                 </div>
               )}
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                <label className="font-semibold text-foreground block">
                   Alasan Penolakan (Wajib Diisi) *
                 </label>
                 <input
@@ -787,13 +794,13 @@ function TransfersPage() {
                   value={rejectReason}
                   onChange={(e) => setRejectReason(e.target.value)}
                   placeholder="Contoh: Stok gudang pusat sedang kosong / salah cabang tujuan"
-                  className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground"
                 />
               </div>
-              <p className="text-[11px] text-zinc-500">
+              <p className="text-xs text-muted-foreground">
                 Penolakan tidak memotong stok di cabang mana pun dan akan mencatat alasan pada riwayat mutasi.
               </p>
-              <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <Button type="button" variant="outline" size="sm" onClick={() => setRejectModalTransfer(null)}>
                   Batal
                 </Button>
@@ -816,21 +823,21 @@ function TransfersPage() {
       {/* Receive Modal (Dengan Input Qty Diterima & Selisih Rusak) */}
       {receiveModalTransfer && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Konfirmasi Terima Mutasi">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-md w-full p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+          <div className="bg-card rounded-2xl max-w-md w-full p-5 shadow-2xl border border-border space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
                 <div className="size-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
                   <CheckCircle2 className="size-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Konfirmasi Terima Barang</h3>
-                  <p className="text-[11px] text-zinc-500 font-mono">ID: {receiveModalTransfer.id}</p>
+                  <h3 className="font-bold text-sm text-foreground">Konfirmasi Terima Barang</h3>
+                  <p className="text-xs text-muted-foreground font-mono">ID: {receiveModalTransfer.id}</p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setReceiveModalTransfer(null)}
-                className="size-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-400 cursor-pointer"
+                className="size-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -844,7 +851,7 @@ function TransfersPage() {
               )}
 
               <div className="space-y-2">
-                <span className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                <span className="font-semibold text-foreground block">
                   Jumlah Fisik Diterima Baik (selisih otomatis dicatat sbg barang rusak):
                 </span>
                 {receiveModalTransfer.items.map((it) => {
@@ -852,11 +859,11 @@ function TransfersPage() {
                   const received = receiveQtys[it.productId] ?? shipped;
                   const damaged = Math.max(0, shipped - received);
                   return (
-                    <div key={it.productId} className="rounded-xl border border-zinc-200 dark:border-zinc-700 p-2.5 space-y-1">
+                    <div key={it.productId} className="rounded-xl border border-border p-2.5 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100 block truncate">{it.productName}</span>
-                          <span className="text-[10px] text-zinc-500">Dikirim: {shipped}</span>
+                          <span className="font-semibold text-foreground block truncate">{it.productName}</span>
+                          <span className="text-xs text-muted-foreground">Dikirim: {shipped}</span>
                         </div>
                         <input
                           type="number"
@@ -866,11 +873,11 @@ function TransfersPage() {
                           onChange={(e) =>
                             setReceiveQtys((prev) => ({ ...prev, [it.productId]: Number(e.target.value) }))
                           }
-                          className="w-20 rounded-lg border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-2 py-1 text-right font-mono font-bold text-xs"
+                          className="w-20 rounded-lg border border-border bg-card px-2 py-1 text-right font-mono font-bold text-xs"
                         />
                       </div>
                       {damaged > 0 && (
-                        <p className="text-[11px] font-semibold text-rose-600 dark:text-rose-400">
+                        <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">
                           Selisih {damaged} unit akan dicatat sebagai Barang Rusak (DAMAGED_LOSS) &amp; tidak dikembalikan ke T1.
                         </p>
                       )}
@@ -880,7 +887,7 @@ function TransfersPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">
+                <label className="font-semibold text-foreground block">
                   Catatan Penerimaan / Keterangan Selisih (Opsional)
                 </label>
                 <input
@@ -888,11 +895,11 @@ function TransfersPage() {
                   value={receiveNotes}
                   onChange={(e) => setReceiveNotes(e.target.value)}
                   placeholder="Contoh: Diterima lengkap / 1 karung robek di pengiriman"
-                  className="w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
                 <Button type="button" variant="outline" size="sm" onClick={() => setReceiveModalTransfer(null)}>
                   Batal
                 </Button>
@@ -914,22 +921,22 @@ function TransfersPage() {
       {/* Modal Buat Permintaan Mutasi Stok Dua Arah */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Buat Permintaan Mutasi Stok">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-zinc-200 dark:border-zinc-800 space-y-4">
-            <div className="flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800 pb-3">
+          <div className="bg-card rounded-2xl max-w-lg w-full p-5 shadow-2xl border border-border space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-3">
               <div className="flex items-center gap-2">
-                <div className="size-8 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 flex items-center justify-center">
+                <div className="size-8 rounded-xl bg-muted text-foreground flex items-center justify-center">
                   <ArrowLeftRight className="size-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-sm text-zinc-900 dark:text-zinc-100">Form Mutasi &amp; Retur Stok</h3>
-                  <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Mendukung alur Toko 1 &harr; Toko 2</p>
+                  <h3 className="font-bold text-sm text-foreground">Form Mutasi &amp; Retur Stok</h3>
+                  <p className="text-xs text-muted-foreground">Mendukung alur Toko 1 &harr; Toko 2</p>
                 </div>
               </div>
 
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="size-7 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-center text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 cursor-pointer"
+                className="size-7 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer"
               >
                 <X className="size-4" />
               </button>
@@ -946,7 +953,7 @@ function TransfersPage() {
               {/* Pilihan Arah Mutasi */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
-                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Cabang Asal (Pengirim) *</label>
+                  <label className="font-semibold text-foreground block">Cabang Asal (Pengirim) *</label>
                   <select
                     value={fromOutletId}
                     onChange={(e) => {
@@ -955,7 +962,7 @@ function TransfersPage() {
                       setToOutletId(newFrom === 'toko-1' ? 'toko-2' : 'toko-1');
                       setTransferType(newFrom === 'toko-1' ? 'RESTOCK' : 'RETURN');
                     }}
-                    className="w-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                    className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
                   >
                     <option value="toko-1">Toko 1 (Pusat &amp; Gudang)</option>
                     <option value="toko-2">Toko 2 (Cabang Satelit)</option>
@@ -963,7 +970,7 @@ function TransfersPage() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Cabang Tujuan (Penerima) *</label>
+                  <label className="font-semibold text-foreground block">Cabang Tujuan (Penerima) *</label>
                   <select
                     value={toOutletId}
                     onChange={(e) => {
@@ -972,7 +979,7 @@ function TransfersPage() {
                       setFromOutletId(newTo === 'toko-1' ? 'toko-2' : 'toko-1');
                       setTransferType(newTo === 'toko-2' ? 'RESTOCK' : 'RETURN');
                     }}
-                    className="w-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                    className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
                   >
                     <option value="toko-2">Toko 2 (Cabang Satelit)</option>
                     <option value="toko-1">Toko 1 (Pusat &amp; Gudang)</option>
@@ -982,7 +989,7 @@ function TransfersPage() {
 
               {/* Tipe Mutasi */}
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Tipe Mutasi *</label>
+                <label className="font-semibold text-foreground block">Tipe Mutasi *</label>
                 <div className="grid grid-cols-3 gap-2">
                   {[
                     { id: 'RESTOCK', label: 'Restock Pasokan' },
@@ -993,10 +1000,10 @@ function TransfersPage() {
                       key={t.id}
                       type="button"
                       onClick={() => setTransferType(t.id as any)}
-                      className={`p-2 rounded-xl text-center font-semibold text-[11px] border transition-colors cursor-pointer ${
+                      className={`p-2 rounded-xl text-center font-semibold text-xs border transition-colors cursor-pointer ${
                         transferType === t.id
-                          ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 shadow-xs'
-                          : 'bg-zinc-50 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-700/60'
+                          ? 'bg-primary text-primary-foreground border-zinc-900 dark:border-border shadow-xs'
+                          : 'bg-muted text-muted-foreground border-border hover:bg-muted/60'
                       }`}
                     >
                       {t.label}
@@ -1006,11 +1013,11 @@ function TransfersPage() {
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Pilih Barang yang Dimutasi *</label>
+                <label className="font-semibold text-foreground block">Pilih Barang yang Dimutasi *</label>
                 <select
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  className="w-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100 font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground font-medium focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
                   required
                 >
                   <option value="">-- Pilih Barang dari Master Katalog --</option>
@@ -1024,15 +1031,15 @@ function TransfersPage() {
 
               {/* Live Stock Comparison Card */}
               {selectedProductData && (
-                <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 border border-zinc-200/80 dark:border-zinc-700 text-xs">
+                <div className="grid grid-cols-2 gap-2.5 p-3 rounded-xl bg-muted border border-border text-xs">
                   <div>
-                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block">Stok Toko 1 (Pusat):</span>
-                    <span className="font-mono font-bold text-sm text-zinc-900 dark:text-zinc-100 block tabular-nums">
+                    <span className="text-xs text-muted-foreground block">Stok Toko 1 (Pusat):</span>
+                    <span className="font-mono font-bold text-sm text-foreground block tabular-nums">
                       {selectedProductData.toko1Stock} {selectedProductData.product.unit}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 block">Stok Toko 2 (Cabang):</span>
+                    <span className="text-xs text-muted-foreground block">Stok Toko 2 (Cabang):</span>
                     <span
                       className={`font-mono font-bold text-sm block tabular-nums ${
                         selectedProductData.isToko2Low ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'
@@ -1045,40 +1052,40 @@ function TransfersPage() {
               )}
 
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Jumlah yang Dimutasi (Pcs / Unit) *</label>
+                <label className="font-semibold text-foreground block">Jumlah yang Dimutasi (Pcs / Unit) *</label>
                 <input
                   type="number"
                   min="1"
                   value={requestQty}
                   onChange={(e) => setRequestQty(Number(e.target.value))}
-                  className="w-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs font-mono font-bold text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs font-mono font-bold text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
                   required
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-zinc-700 dark:text-zinc-300 block">Catatan / Alasan Mutasi</label>
+                <label className="font-semibold text-foreground block">Catatan / Alasan Mutasi</label>
                 <input
                   type="text"
                   placeholder="Contoh: Retur kemasan penyok / Restock akhir pekan"
                   value={requestNotes}
                   onChange={(e) => setRequestNotes(e.target.value)}
-                  className="w-full bg-white dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl p-2.5 text-xs text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
+                  className="w-full bg-card border border-border rounded-xl p-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-zinc-400 dark:focus:ring-zinc-600"
                 />
               </div>
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-zinc-100 dark:border-zinc-800">
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-3.5 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 font-medium text-zinc-600 dark:text-zinc-400 hover:bg-zinc-50 dark:hover:bg-zinc-800 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-border font-medium text-muted-foreground hover:bg-muted cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 font-semibold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
+                  className="px-4 py-2 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-xs cursor-pointer disabled:opacity-50 transition-colors"
                 >
                   {isSubmitting ? 'Mengirim Data...' : 'Ajukan Mutasi'}
                 </button>

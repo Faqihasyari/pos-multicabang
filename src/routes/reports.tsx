@@ -306,16 +306,18 @@ function ReportsPage() {
       )}
 
       {/* Tab Switcher (Shadcn Tabs: Laporan Penjualan vs Log Audit untuk OWNER) */}
-      <div className="px-6 pt-5 flex items-center justify-between flex-wrap gap-3">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "SALES" | "AUDIT")}>
-          <TabsList className="rounded-xl">
+      <div className="px-4 sm:px-6 pt-5 flex items-center justify-between flex-wrap gap-3">
+        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "SALES" | "AUDIT")} className="max-w-full">
+          <TabsList className="rounded-xl max-w-full">
             <TabsTrigger value="SALES" className="rounded-lg text-xs font-bold cursor-pointer">
-              Laporan Penjualan &amp; Laba-Rugi
+              <span className="sm:hidden">Penjualan &amp; Laba</span>
+              <span className="hidden sm:inline">Laporan Penjualan &amp; Laba-Rugi</span>
             </TabsTrigger>
             {isOwner && (
               <TabsTrigger value="AUDIT" className="rounded-lg text-xs font-bold gap-1.5 cursor-pointer">
-                <ShieldAlert size={13} />
-                <span>Log Audit Sistem</span>
+                <ShieldAlert size={13} aria-hidden="true" />
+                <span className="sm:hidden">Audit Sistem</span>
+                <span className="hidden sm:inline">Log Audit Sistem</span>
               </TabsTrigger>
             )}
           </TabsList>
@@ -333,8 +335,8 @@ function ReportsPage() {
                   onClick={() => setAuditAction(key)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
                     auditAction === key
-                      ? "bg-gray-900 text-white dark:bg-neutral-100 dark:text-neutral-900"
-                      : "bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-300"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-card border border-border text-muted-foreground"
                   }`}
                 >
                   {label}
@@ -378,28 +380,28 @@ function ReportsPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="rounded-full text-[10px] font-bold font-mono bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0">
+                      <Badge variant="secondary" className="rounded-full text-xs font-bold font-mono bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0">
                         {log.action}
                       </Badge>
-                      <span className="font-bold text-gray-900 dark:text-neutral-100">
+                      <span className="font-bold text-foreground">
                         {log.actorName}
                       </span>
-                      <span className="text-gray-400 font-mono text-[10px]">
+                      <span className="text-muted-foreground font-mono text-xs">
                         • {log.entityType} #{log.entityId}
                       </span>
                     </div>
-                    <span className="text-[10px] text-gray-400 font-mono">
+                    <span className="text-xs text-muted-foreground font-mono">
                       {new Date(log.createdAt).toLocaleString("id-ID")}
                     </span>
                   </div>
-                  {log.reason && <p className="text-gray-700 dark:text-neutral-300">Catatan: {log.reason}</p>}
+                  {log.reason && <p className="text-foreground">Catatan: {log.reason}</p>}
                   {(log.oldValue !== undefined || log.newValue !== undefined) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 font-mono text-[10px]">
-                      <div className="rounded-lg bg-gray-50 dark:bg-neutral-800/80 p-2 overflow-x-auto text-gray-800 dark:text-neutral-200">
-                        <span className="text-gray-500 dark:text-neutral-400 block mb-0.5">Nilai Lama</span>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 font-mono text-xs">
+                      <div className="rounded-lg bg-muted p-2 overflow-x-auto text-foreground">
+                        <span className="text-muted-foreground block mb-0.5">Nilai Lama</span>
                         {JSON.stringify(log.oldValue ?? "-")}
                       </div>
-                      <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 p-2 overflow-x-auto text-gray-800 dark:text-neutral-100">
+                      <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 p-2 overflow-x-auto text-foreground">
                         <span className="text-emerald-700 dark:text-emerald-400 block mb-0.5">Nilai Baru</span>
                         {JSON.stringify(log.newValue ?? "-")}
                       </div>
@@ -417,7 +419,7 @@ function ReportsPage() {
 
           {/* Multi-Axis Filters: Outlet, Tanggal, Metode Pembayaran & CSV Export */}
           <div className="px-6 pt-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 pb-4 dark:border-neutral-800">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div className="flex flex-wrap items-center gap-2">
                 {isOwner ? (
                   <>
@@ -426,8 +428,8 @@ function ReportsPage() {
                       onClick={() => setOutletFilter("ALL")}
                       className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         outletFilter === "ALL"
-                          ? "bg-gray-900 text-white dark:bg-neutral-100 dark:text-neutral-900 shadow-2xs"
-                          : "text-gray-600 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                          ? "bg-primary text-primary-foreground shadow-2xs"
+                          : "text-muted-foreground hover:bg-muted dark:text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       <Layers size={13} />
@@ -439,7 +441,7 @@ function ReportsPage() {
                       className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         outletFilter === "toko-1"
                           ? "bg-blue-600 text-white dark:bg-blue-500 dark:text-white shadow-2xs"
-                          : "text-gray-600 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                          : "text-muted-foreground hover:bg-muted dark:text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       <Building2 size={13} />
@@ -451,7 +453,7 @@ function ReportsPage() {
                       className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         outletFilter === "toko-2"
                           ? "bg-emerald-700 text-white dark:bg-emerald-600 dark:text-white shadow-2xs"
-                          : "text-gray-600 hover:bg-gray-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                          : "text-muted-foreground hover:bg-muted dark:text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       <Store size={13} />
@@ -459,7 +461,7 @@ function ReportsPage() {
                     </button>
                   </>
                 ) : (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-neutral-800 bg-gray-50 dark:bg-neutral-900 px-3.5 py-1.5 text-xs font-bold text-gray-800 dark:text-neutral-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-xl border border-border bg-muted px-3.5 py-1.5 text-xs font-bold text-foreground">
                     {lockedOutlet === "toko-1" ? (
                       <Building2 size={13} className="text-blue-600" />
                     ) : (
@@ -522,7 +524,7 @@ function ReportsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="inline-flex items-center gap-1 text-gray-500 font-semibold mr-1">
+                <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold mr-1">
                   <CreditCard size={13} />
                   <span>Metode:</span>
                 </span>
@@ -540,7 +542,7 @@ function ReportsPage() {
                     className={`rounded-xl px-3 py-1 text-xs font-semibold cursor-pointer transition-colors ${
                       paymentMethod === m.id
                         ? "bg-emerald-600 text-white"
-                        : "bg-white dark:bg-neutral-900 border border-gray-200 dark:border-neutral-800 text-gray-600 dark:text-neutral-300"
+                        : "bg-card border border-border text-muted-foreground"
                     }`}
                   >
                     {m.label}
@@ -554,45 +556,45 @@ function ReportsPage() {
           {data && (
             <div className="px-6 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
               {data.paymentBreakdown && (
-                <div className="lg:col-span-5 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 space-y-2.5">
-                  <h3 className="text-xs font-bold text-gray-900 dark:text-neutral-100">
+                <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-4 space-y-2.5">
+                  <h3 className="text-xs font-bold text-foreground">
                     Rincian Kanal &amp; Metode Pembayaran
                   </h3>
-                  <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="rounded-xl bg-gray-50 dark:bg-neutral-800/60 p-2.5 space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] text-gray-500 font-semibold">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                    <div className="rounded-xl bg-muted p-2.5 space-y-1">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-semibold">
                         <Banknote size={11} /> Tunai
                       </span>
-                      <div className="font-mono font-bold text-gray-900 dark:text-neutral-100 tabular-nums">
+                      <div className="font-mono font-bold text-foreground tabular-nums">
                         Rp {data.paymentBreakdown.cashRevenue.toLocaleString("id-ID")}
                       </div>
-                      <span className="text-[10px] text-gray-400">{data.paymentBreakdown.cashCount} trx</span>
+                      <span className="text-xs text-muted-foreground">{data.paymentBreakdown.cashCount} trx</span>
                     </div>
-                    <div className="rounded-xl bg-gray-50 dark:bg-neutral-800/60 p-2.5 space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] text-gray-500 font-semibold">
+                    <div className="rounded-xl bg-muted p-2.5 space-y-1">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-semibold">
                         <QrCode size={11} /> QRIS
                       </span>
                       <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                         Rp {data.paymentBreakdown.qrisRevenue.toLocaleString("id-ID")}
                       </div>
-                      <span className="text-[10px] text-gray-400">{data.paymentBreakdown.qrisCount} trx</span>
+                      <span className="text-xs text-muted-foreground">{data.paymentBreakdown.qrisCount} trx</span>
                     </div>
-                    <div className="rounded-xl bg-gray-50 dark:bg-neutral-800/60 p-2.5 space-y-1">
-                      <span className="inline-flex items-center gap-1 text-[10px] text-gray-500 font-semibold">
+                    <div className="rounded-xl bg-muted p-2.5 space-y-1">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-semibold">
                         <ShoppingBag size={11} /> Online WA
                       </span>
                       <div className="font-mono font-bold text-blue-700 dark:text-blue-400 tabular-nums">
                         Rp {data.paymentBreakdown.onlineRevenue.toLocaleString("id-ID")}
                       </div>
-                      <span className="text-[10px] text-gray-400">{data.paymentBreakdown.onlineCount} order</span>
+                      <span className="text-xs text-muted-foreground">{data.paymentBreakdown.onlineCount} order</span>
                     </div>
                   </div>
                 </div>
               )}
 
               {data.topProducts && data.topProducts.length > 0 && (
-                <div className="lg:col-span-7 rounded-2xl border border-gray-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 p-4 space-y-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-gray-900 dark:text-neutral-100">
+                <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-4 space-y-2.5">
+                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                     <TrendingUp size={14} className="text-emerald-600" />
                     <span>Produk Terlaris (Top 5 Volume Terjual)</span>
                   </div>
@@ -600,15 +602,15 @@ function ReportsPage() {
                     {data.topProducts.map((tp, idx) => (
                       <div
                         key={tp.productId || idx}
-                        className="rounded-xl bg-gray-50 dark:bg-neutral-800/60 p-2.5 space-y-0.5 text-xs"
+                        className="rounded-xl bg-muted p-2.5 space-y-0.5 text-xs"
                       >
-                        <div className="font-bold text-gray-900 dark:text-neutral-100 truncate" title={tp.name}>
+                        <div className="font-bold text-foreground truncate" title={tp.name}>
                           #{idx + 1} {tp.name}
                         </div>
-                        <div className="font-mono text-[11px] font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <div className="font-mono text-xs font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {tp.qty} terjual
                         </div>
-                        <div className="font-mono text-[10px] text-gray-500 tabular-nums">
+                        <div className="font-mono text-xs text-muted-foreground tabular-nums">
                           Rp {tp.revenue.toLocaleString("id-ID")}
                         </div>
                       </div>
@@ -631,7 +633,7 @@ function ReportsPage() {
             {loading && !data ? (
               <div className="mx-6 space-y-2.5">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-12 rounded-xl bg-zinc-100 dark:bg-zinc-900 motion-safe:animate-pulse" />
+                  <div key={i} className="h-12 rounded-xl bg-muted motion-safe:animate-pulse" />
                 ))}
               </div>
             ) : (
