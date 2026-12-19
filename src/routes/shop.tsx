@@ -193,7 +193,7 @@ export function PublicShopPage() {
   const fetchCatalog = () => {
     setLoading(true);
     setLoadError(null);
-    fetch(`/api/products`)
+    fetch(`/api/products`, { cache: 'no-store' })
       .then((res) => {
         if (!res.ok) throw new Error('Network error');
         return res.json();

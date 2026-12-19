@@ -14,7 +14,7 @@ import {
   users,
   idempotencyKeys,
 } from './schema.js';
-import { sql, eq, and, gte, desc, ne, like } from 'drizzle-orm';
+import { sql, eq, and, gte, desc, asc, ne, like } from 'drizzle-orm';
 
 export class DomainError extends Error {
   public readonly statusCode: number;
@@ -430,7 +430,7 @@ export class DbService {
   static async getProductsWithInventory() {
     try {
       const [prods, invs, extRows] = await Promise.all([
-        db.select().from(products),
+        db.select().from(products).orderBy(asc(products.id)),
         db.select().from(inventory),
         db.select().from(idempotencyKeys).where(like(idempotencyKeys.key, 'product-ext:%')),
       ]);

@@ -521,6 +521,7 @@ app.get('/outlets', async (c) => {
 app.get('/products', async (c) => {
   const q = c.req.query('q')?.toLowerCase() || '';
   const outletId = c.req.query('outletId') || 'toko-2';
+  c.header('Cache-Control', 'no-store, no-cache, must-revalidate');
 
   if (useDb()) {
     const dbProds = await DbService.getProductsWithInventory();

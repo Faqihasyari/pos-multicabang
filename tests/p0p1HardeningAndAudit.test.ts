@@ -240,4 +240,20 @@ describe('P0/P1 Security Hardening, QRIS Cancel & RBAC Regression Suite', () => 
     });
     expect(dispatchRes.status).toBe(403);
   });
+
+  it('Tiket 6: GET /api/products disables stale HTTP caching and stays consistent across consecutive loads', async () => {
+    const res1 = await app.request('/api/products');
+    expect(res1.status).toBe(200);
+    expect(res1.headers.get('cache-control')).toContain('no-store');
+    const list1 = (await res1.json()) as Array<{ id: string; sellingPrice: number; t1Stock: number; t2Stock: number }>;
+
+    const res2 = await app.request('/api/products');
+    expect(res2.status).toBe(200);
+    const list2 = (await res2.json()) as Array<{ id: string; sellingPrice: number; t1Stock: number; t2Stock: number }>;
+
+    expect(list1.map((p) => p.id)).toEqual(list2.map((p) => p.id));
+    expect(list1.map((p) => p.sellingPrice)).toEqual(list2.map((p) => p.sellingPrice));
+    expect(list1.map((p) => p.t1Stock)).toEqual(list2.map((p) => p.t1Stock));
+    expect(list1.map((p) => p.t2Stock)).toEqual(list2.map((p) => p.t2Stock));
+  });
 });

@@ -48,9 +48,9 @@ const font = {
 export function ProductDetailPage() {
   const { productId } = Route.useParams();
 
-  const [product, setProduct] = useState<ProductItem | null>(() => {
-    return INITIAL_SEMBAKO_PRODUCTS.find((p) => p.id === productId) || null;
-  });
+  const [product, setProduct] = useState<ProductItem | null>(null);
+  const [catalogProducts, setCatalogProducts] = useState<ProductItem[]>([]);
+  const [loadingProduct, setLoadingProduct] = useState(true);
   const [selectedOutletFulfillment, setSelectedOutletFulfillment] = useState<'toko-1' | 'toko-2'>('toko-1');
   const [buyQty, setBuyQty] = useState(1);
   const [addedToast, setAddedToast] = useState(false);
@@ -82,38 +82,66 @@ export function ProductDetailPage() {
     };
   }, []);
 
-  // Fetch updated product from backend API if available
+  // Fetch live product catalog from backend API (no static flash)
   useEffect(() => {
-    fetch(`/api/products`)
-      .then((res) => res.json())
-      .then((data: any[]) => {
-        const found = data.find((p) => p.id === productId);
-        if (found) {
-          const initial = INITIAL_SEMBAKO_PRODUCTS.find((p) => p.id === productId);
-          setProduct({
-            ...found,
-            outletId: initial?.outletId || 'toko-1',
-            outletName: initial?.outletName || 'Toko 1 (Pusat & Gudang)',
-            outletLocation: initial?.outletLocation || 'Jl. Pemuda, Cirebon',
-            rating: initial?.rating || 4.9,
-            soldCount: initial?.soldCount || 400,
-            description: initial?.description || `${found.name} sembako pilihan terbaik keluarga Anda.`,
-            specification: initial?.specification || {
-              packaging: `Pack Standard ${found.unit}`,
-              weight: `1 ${found.unit}`,
-              shelfLife: '12 Bulan',
-              origin: 'Produsen Terpercaya',
-            },
-            t1Stock: found.t1Stock ?? initial?.t1Stock ?? found.stock ?? 20,
-            t2Stock: found.t2Stock ?? initial?.t2Stock ?? 10,
-            image: found.image || initial?.image || FALLBACK_PRODUCT_IMAGES[productId],
-          });
-        }
+    setLoadingProduct(true);
+    fetch(`/api/products`, { cache: 'no-store' })
+      .then((res) => {
+        if (!res.ok) throw new Error('Network error');
+        return res.json();
       })
-      .catch(() => {});
+      .then((data: any[]) => {
+        if (Array.isArray(data)) {
+          const normalized: ProductItem[] = data.map((found) => {
+            const initial = INITIAL_SEMBAKO_PRODUCTS.find((p) => p.id === found.id);
+            return {
+              ...found,
+              outletId: initial?.outletId || 'toko-1',
+              outletName: initial?.outletName || 'Toko 1 (Pusat & Gudang)',
+              outletLocation: initial?.outletLocation || 'Jl. Pemuda, Cirebon',
+              rating: initial?.rating || 4.9,
+              soldCount: initial?.soldCount || 400,
+              description: initial?.description || `${found.name} sembako pilihan terbaik keluarga Anda.`,
+              specification: initial?.specification || {
+                packaging: `Pack Standard ${found.unit}`,
+                weight: `1 ${found.unit}`,
+                shelfLife: '12 Bulan',
+                origin: 'Produsen Terpercaya',
+              },
+              t1Stock: found.t1Stock ?? initial?.t1Stock ?? found.stock ?? 20,
+              t2Stock: found.t2Stock ?? initial?.t2Stock ?? 10,
+              image: found.image || initial?.image || FALLBACK_PRODUCT_IMAGES[found.id],
+            };
+          });
+          setCatalogProducts(normalized);
+          setProduct(normalized.find((p) => p.id === productId) || null);
+        }
+        setLoadingProduct(false);
+      })
+      .catch(() => {
+        setCatalogProducts(INITIAL_SEMBAKO_PRODUCTS);
+        setProduct(INITIAL_SEMBAKO_PRODUCTS.find((p) => p.id === productId) || null);
+        setLoadingProduct(false);
+      });
   }, [productId]);
 
   const formatRupiah = (val: number) => `Rp ${(val || 0).toLocaleString('id-ID')}`;
+
+  if (loadingProduct) {
+    return (
+      <div style={font} className="min-h-screen bg-background text-foreground p-6 max-w-5xl mx-auto space-y-5" aria-busy="true">
+        <div className="h-10 w-48 bg-muted rounded-xl animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+          <div className="md:col-span-5 aspect-square bg-muted rounded-3xl animate-pulse" />
+          <div className="md:col-span-7 space-y-3">
+            <div className="h-6 w-3/4 bg-muted rounded animate-pulse" />
+            <div className="h-8 w-40 bg-muted rounded animate-pulse" />
+            <div className="h-32 w-full bg-muted rounded-2xl animate-pulse" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -223,8 +251,8 @@ export function ProductDetailPage() {
   const totalCartCount = cartStore.getTotalCount();
   const totalCartAmount = cartStore.getTotalAmount();
 
-  // Related products from same category
-  const relatedProducts = INITIAL_SEMBAKO_PRODUCTS.filter(
+  // Related products from same category (using live catalog data)
+  const relatedProducts = (catalogProducts.length > 0 ? catalogProducts : INITIAL_SEMBAKO_PRODUCTS).filter(
     (p) => p.id !== product.id && p.category === product.category
   ).slice(0, 3);
 
