@@ -434,6 +434,9 @@ function InventoryPage() {
         activeOutletId={targetOutletId === 'toko-1' ? 'toko-1' : 'toko-2'}
         onOpnameSuccess={() => {
           loadMonitoring();
+          if (scope === 'STOCK_CARD') {
+            loadMovements();
+          }
         }}
       />
 
