@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   Download,
   Building2,
@@ -18,86 +18,30 @@ import {
 import { DashboardLayout } from "@/components/layout/dashboard-layout";
 import { StatsCards, StatItem } from "@/components/dashboard/stats-cards";
 import { BagTable, ColumnDef, TableRow } from "@/components/dashboard/bag-table";
-import { SalesTrendChart, SalesTrendPoint } from "@/components/dashboard/SalesTrendChart";
+import { SalesTrendChart } from "@/components/dashboard/SalesTrendChart";
+import { AuditLogPanel } from "@/components/reports/AuditLogPanel";
 import { authStore } from "@/lib/authStore";
+import { canViewInternalHpp } from "@/lib/inventoryApi";
+import {
+  exportFinancialReportCsv,
+  fetchFinancialReport,
+  sanitizeReportForRole,
+  type FinancialReportData,
+  type ReportPaymentFilter,
+} from "@/lib/reportsApi";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
 export const Route = createFileRoute("/reports")({
   component: ReportsPage,
 });
 
-interface ProductProfitReport {
-  productId: string;
-  sku: string;
-  name: string;
-  category: string;
-  unitsSold: number;
-  totalRevenue: number;
-  totalCost: number;
-  grossProfit: number;
-  marginPercent: number;
-}
-
-interface TopProductSummary {
-  productId: string;
-  sku: string;
-  name: string;
-  qty: number;
-  revenue: number;
-  cost: number;
-  profit: number;
-  margin: string;
-}
-
-interface FinancialReportData {
-  totalRevenue: number;
-  totalCost: number;
-  grossProfit: number;
-  grossMarginPercent: number;
-  totalTransactions?: number;
-  paymentBreakdown?: {
-    cashCount: number;
-    cashRevenue: number;
-    qrisCount: number;
-    qrisRevenue: number;
-    onlineCount: number;
-    onlineRevenue: number;
-  };
-  topProducts?: TopProductSummary[];
-  productBreakdown: ProductProfitReport[];
-  salesTrend?: SalesTrendPoint[];
-}
-
-interface AuditLogRecord {
-  id: string;
-  actorName: string;
-  action: string;
-  entityType: string;
-  entityId: string;
-  oldValue?: unknown;
-  newValue?: unknown;
-  reason?: string;
-  createdAt: string;
-}
-
-const AUDIT_ACTION_LABELS: Record<string, string> = {
-  ALL: "Semua Aktivitas",
-  PRICE_HPP_CHANGE: "Perubahan Harga / HPP",
-  STOCK_OPNAME: "Stock Opname",
-  TRANSFER_DAMAGED_LOSS: "Selisih Barang Rusak",
-  POS_REFUND: "Retur & Refund POS",
-  ONLINE_ORDER_STATUS_CHANGE: "Status Pesanan Online",
-};
-
 function ReportsPage() {
   const [currentUser, setCurrentUser] = useState(() => authStore.getUser());
-  const isOwner = currentUser?.role === "OWNER" || currentUser?.outletId === "ALL";
+  const isOwner = currentUser?.role === "OWNER";
+  const showHpp = canViewInternalHpp(currentUser?.role);
   const lockedOutlet =
     currentUser?.outletId === "toko-1" || currentUser?.outletId === "toko-2"
       ? currentUser.outletId
@@ -110,12 +54,8 @@ function ReportsPage() {
   const [outletFilter, setOutletFilter] = useState<string>(() => lockedOutlet || "ALL");
   const [startDate, setStartDate] = useState<string>("");
   const [endDate, setEndDate] = useState<string>("");
-  const [paymentMethod, setPaymentMethod] = useState<"ALL" | "CASH" | "QRIS_MIDTRANS">("ALL");
-
-  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
-  const [auditLoading, setAuditLoading] = useState(false);
-  const [auditError, setAuditError] = useState<string | null>(null);
-  const [auditAction, setAuditAction] = useState<string>("ALL");
+  const [paymentMethod, setPaymentMethod] = useState<ReportPaymentFilter>("ALL");
+  const activeReportController = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const unsub = authStore.subscribe((u) => {
@@ -124,6 +64,9 @@ function ReportsPage() {
         setOutletFilter(u.outletId);
       } else if (u?.outletId === "ALL") {
         setOutletFilter("ALL");
+      }
+      if (u?.role !== "OWNER") {
+        setActiveTab("SALES");
       }
     });
     return unsub;
@@ -134,71 +77,50 @@ function ReportsPage() {
       ? currentUser.outletId
       : outletFilter;
 
-  const buildFilterQuery = () => {
-    const params = new URLSearchParams();
-    if (effectiveOutlet && effectiveOutlet !== "ALL") params.set("outletId", effectiveOutlet);
-    if (startDate) params.set("startDate", startDate);
-    if (endDate) params.set("endDate", endDate);
-    if (paymentMethod !== "ALL") params.set("paymentMethod", paymentMethod);
-    const qs = params.toString();
-    return qs ? `?${qs}` : "";
-  };
-
-  const loadReport = () => {
+  const loadReport = useCallback(async () => {
     if (!currentUser) return;
+    activeReportController.current?.abort();
+    const controller = new AbortController();
+    activeReportController.current = controller;
+
     setLoading(true);
     setError(null);
-
-    fetch(`/api/analytics/financial-report${buildFilterQuery()}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((d) => {
-        setData(d);
-        setLoading(false);
-      })
-      .catch(() => {
-        setError("Gagal memuat laporan keuangan dari server. Silakan coba lagi.");
-        setLoading(false);
-      });
-  };
-
-  const loadAuditLogs = () => {
-    if (!isOwner) return;
-    setAuditLoading(true);
-    setAuditError(null);
-    const qs = auditAction !== "ALL" ? `?action=${encodeURIComponent(auditAction)}` : "";
-    fetch(`/api/admin/audit-logs${qs}`)
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((rows) => {
-        setAuditLogs(Array.isArray(rows) ? rows : []);
-        setAuditLoading(false);
-      })
-      .catch(() => {
-        setAuditError("Gagal memuat log audit sistem.");
-        setAuditLoading(false);
-      });
-  };
+    try {
+      const raw = await fetchFinancialReport(
+        {
+          outletId: effectiveOutlet,
+          startDate,
+          endDate,
+          paymentMethod,
+        },
+        controller.signal
+      );
+      setData(sanitizeReportForRole(raw, currentUser.role));
+      setLoading(false);
+    } catch (err: any) {
+      if (err?.name === "AbortError") return;
+      setError("Gagal memuat laporan penjualan dari server. Silakan coba lagi.");
+      setLoading(false);
+    }
+  }, [currentUser, effectiveOutlet, startDate, endDate, paymentMethod]);
 
   useEffect(() => {
     if (!currentUser) return;
     loadReport();
-  }, [outletFilter, startDate, endDate, paymentMethod, currentUser]);
-
-  useEffect(() => {
-    if (!currentUser || !isOwner || activeTab !== "AUDIT") return;
-    loadAuditLogs();
-  }, [activeTab, auditAction, currentUser, isOwner]);
+    return () => {
+      activeReportController.current?.abort();
+    };
+  }, [currentUser, loadReport]);
 
   const handleExportCsv = async () => {
+    if (!showHpp) return;
     try {
-      const res = await fetch(`/api/reports/financial/export${buildFilterQuery()}`);
-      if (!res.ok) throw new Error("Export gagal");
-      const csv = await res.text();
+      const csv = await exportFinancialReportCsv({
+        outletId: effectiveOutlet,
+        startDate,
+        endDate,
+        paymentMethod,
+      });
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -213,21 +135,74 @@ function ReportsPage() {
 
   const stats: StatItem[] = useMemo(() => {
     if (error && !data) {
-      return [
-        { label: "Total Omzet Penjualan", value: "-", delta: "Gagal muat" },
-        { label: "Beban Pokok Penjualan (HPP)", value: "-", delta: "Gagal muat" },
-        { label: "Laba Kotor (Gross Profit)", value: "-", delta: "Gagal muat" },
-        { label: "Rata-rata Margin Laba", value: "-", delta: "Gagal muat" },
-      ];
+      return showHpp
+        ? [
+            { label: "Total Omzet Penjualan", value: "-", delta: "Gagal muat" },
+            { label: "Beban Pokok Penjualan (HPP)", value: "-", delta: "Gagal muat" },
+            { label: "Laba Kotor (Gross Profit)", value: "-", delta: "Gagal muat" },
+            { label: "Rata-rata Margin Laba", value: "-", delta: "Gagal muat" },
+          ]
+        : [
+            { label: "Total Omzet Penjualan", value: "-", delta: "Gagal muat" },
+            { label: "Total Transaksi", value: "-", delta: "Gagal muat" },
+            { label: "Penjualan Tunai", value: "-", delta: "Gagal muat" },
+            { label: "QRIS & Online", value: "-", delta: "Gagal muat" },
+          ];
     }
     if (!data) {
+      return showHpp
+        ? [
+            { label: "Total Omzet Penjualan", value: "Memuat...", delta: "0%" },
+            { label: "Beban Pokok Penjualan (HPP)", value: "Memuat...", delta: "0%" },
+            { label: "Laba Kotor (Gross Profit)", value: "Memuat...", delta: "0%" },
+            { label: "Rata-rata Margin Laba", value: "Memuat...", delta: "0%" },
+          ]
+        : [
+            { label: "Total Omzet Penjualan", value: "Memuat...", delta: "0 trx" },
+            { label: "Total Transaksi", value: "Memuat...", delta: "0 item" },
+            { label: "Penjualan Tunai", value: "Memuat...", delta: "0 trx" },
+            { label: "QRIS & Online", value: "Memuat...", delta: "0 trx" },
+          ];
+    }
+
+    if (!showHpp) {
+      const cashRev = data.paymentBreakdown?.cashRevenue ?? 0;
+      const cashCount = data.paymentBreakdown?.cashCount ?? 0;
+      const nonCashRev =
+        (data.paymentBreakdown?.qrisRevenue ?? 0) +
+        (data.paymentBreakdown?.onlineRevenue ?? 0);
+      const nonCashCount =
+        (data.paymentBreakdown?.qrisCount ?? 0) +
+        (data.paymentBreakdown?.onlineCount ?? 0);
+
       return [
-        { label: "Total Omzet Penjualan", value: "Memuat...", delta: "0%" },
-        { label: "Beban Pokok Penjualan (HPP)", value: "Memuat...", delta: "0%" },
-        { label: "Laba Kotor (Gross Profit)", value: "Memuat...", delta: "0%" },
-        { label: "Rata-rata Margin Laba", value: "Memuat...", delta: "0%" },
+        {
+          label: "Total Omzet Penjualan",
+          value: `Rp ${data.totalRevenue.toLocaleString("id-ID")}`,
+          delta: `${data.totalTransactions ?? 0} transaksi`,
+        },
+        {
+          label: "Total Transaksi",
+          value: `${data.totalTransactions ?? 0} Trx`,
+          delta: `${data.totalItemsSold ?? 0} unit terjual`,
+        },
+        {
+          label: "Penjualan Tunai",
+          value: `Rp ${cashRev.toLocaleString("id-ID")}`,
+          delta: `${cashCount} trx tunai`,
+        },
+        {
+          label: "QRIS & Online",
+          value: `Rp ${nonCashRev.toLocaleString("id-ID")}`,
+          delta: `${nonCashCount} order/trx`,
+        },
       ];
     }
+
+    const totalCost = data.totalCost ?? 0;
+    const grossProfit = data.grossProfit ?? 0;
+    const grossMarginPercent = data.grossMarginPercent ?? 0;
+
     return [
       {
         label: "Total Omzet Penjualan",
@@ -236,58 +211,76 @@ function ReportsPage() {
       },
       {
         label: "Beban Pokok Penjualan (HPP)",
-        value: `Rp ${data.totalCost.toLocaleString("id-ID")}`,
+        value: `Rp ${totalCost.toLocaleString("id-ID")}`,
         delta: "Biaya Pokok",
       },
       {
         label: "Laba Kotor (Gross Profit)",
-        value: `Rp ${data.grossProfit.toLocaleString("id-ID")}`,
+        value: `Rp ${grossProfit.toLocaleString("id-ID")}`,
         delta: "Omzet - HPP",
       },
       {
         label: "Rata-rata Margin Laba",
-        value: `${data.grossMarginPercent}%`,
-        delta: data.grossMarginPercent >= 15 ? "Margin Sehat" : "Margin Tipis",
+        value: `${grossMarginPercent}%`,
+        delta: grossMarginPercent >= 15 ? "Margin Sehat" : "Margin Tipis",
       },
     ];
-  }, [data, error]);
+  }, [data, error, showHpp]);
 
-  const columns: ColumnDef[] = useMemo(
-    () => [
+  const columns: ColumnDef[] = useMemo(() => {
+    const base: ColumnDef[] = [
       { key: "sku", label: "SKU" },
       { key: "name", label: "Nama Produk Sembako" },
       { key: "category", label: "Kategori" },
       { key: "unitsSold", label: "Volume Terjual", numeric: true },
       { key: "revenue", label: "Total Omzet" },
-      { key: "cost", label: "Total HPP" },
-      { key: "profit", label: "Laba Kotor" },
-      { key: "margin", label: "Margin" },
-    ],
-    [],
-  );
+    ];
+    if (showHpp) {
+      base.push(
+        { key: "cost", label: "Total HPP" },
+        { key: "profit", label: "Laba Kotor" },
+        { key: "margin", label: "Margin" }
+      );
+    }
+    return base;
+  }, [showHpp]);
 
   const rows: TableRow[] = useMemo(() => {
     if (!data?.productBreakdown) return [];
-    return data.productBreakdown.map((p) => ({
-      id: p.productId,
-      status: p.marginPercent >= 20 ? "HIGH MARGIN" : "NORMAL",
-      cells: {
+    return data.productBreakdown.map((p) => {
+      const cells: Record<string, string | number> = {
         sku: p.sku,
         name: p.name,
         category: p.category,
         unitsSold: `${p.unitsSold} unit`,
         revenue: `Rp ${p.totalRevenue.toLocaleString("id-ID")}`,
-        cost: `Rp ${p.totalCost.toLocaleString("id-ID")}`,
-        profit: `Rp ${p.grossProfit.toLocaleString("id-ID")}`,
-        margin: `${p.marginPercent}%`,
-      },
-    }));
-  }, [data]);
+      };
+      if (showHpp) {
+        cells.cost = `Rp ${(p.totalCost ?? 0).toLocaleString("id-ID")}`;
+        cells.profit = `Rp ${(p.grossProfit ?? 0).toLocaleString("id-ID")}`;
+        cells.margin = `${p.marginPercent ?? 0}%`;
+      }
+      return {
+        id: p.productId,
+        status: showHpp ? ((p.marginPercent ?? 0) >= 20 ? "HIGH MARGIN" : "NORMAL") : undefined,
+        cells,
+      };
+    });
+  }, [data, showHpp]);
 
   return (
-    <DashboardLayout title="Analitik, Laporan Penjualan & Log Audit">
+    <DashboardLayout
+      title={
+        showHpp
+          ? "Analitik, Laporan Penjualan & Log Audit"
+          : "Laporan Penjualan Gerai"
+      }
+    >
       {error && (
-        <Alert variant="destructive" className="mx-6 mt-5 rounded-2xl flex items-center justify-between gap-3">
+        <Alert
+          variant="destructive"
+          className="mx-4 sm:mx-6 mt-5 rounded-2xl flex items-center justify-between gap-3"
+        >
           <div className="flex items-center gap-2 font-semibold text-xs">
             <AlertTriangle size={15} className="shrink-0" />
             <AlertDescription>{error}</AlertDescription>
@@ -305,16 +298,27 @@ function ReportsPage() {
         </Alert>
       )}
 
-      {/* Tab Switcher (Shadcn Tabs: Laporan Penjualan vs Log Audit untuk OWNER) */}
+      {/* Tab Switcher (Laporan Penjualan vs Log Audit untuk OWNER) */}
       <div className="px-4 sm:px-6 pt-5 flex items-center justify-between flex-wrap gap-3">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "SALES" | "AUDIT")} className="max-w-full">
+        <Tabs
+          value={activeTab}
+          onValueChange={(v) => setActiveTab(v as "SALES" | "AUDIT")}
+          className="max-w-full"
+        >
           <TabsList className="rounded-xl max-w-full">
             <TabsTrigger value="SALES" className="rounded-lg text-xs font-bold cursor-pointer">
-              <span className="sm:hidden">Penjualan &amp; Laba</span>
-              <span className="hidden sm:inline">Laporan Penjualan &amp; Laba-Rugi</span>
+              <span className="sm:hidden">
+                {showHpp ? "Penjualan & Laba" : "Penjualan"}
+              </span>
+              <span className="hidden sm:inline">
+                {showHpp ? "Laporan Penjualan & Laba-Rugi" : "Laporan Penjualan Gerai"}
+              </span>
             </TabsTrigger>
             {isOwner && (
-              <TabsTrigger value="AUDIT" className="rounded-lg text-xs font-bold gap-1.5 cursor-pointer">
+              <TabsTrigger
+                value="AUDIT"
+                className="rounded-lg text-xs font-bold gap-1.5 cursor-pointer"
+              >
                 <ShieldAlert size={13} aria-hidden="true" />
                 <span className="sm:hidden">Audit Sistem</span>
                 <span className="hidden sm:inline">Log Audit Sistem</span>
@@ -325,100 +329,13 @@ function ReportsPage() {
       </div>
 
       {activeTab === "AUDIT" && isOwner ? (
-        <div className="p-6 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {Object.entries(AUDIT_ACTION_LABELS).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setAuditAction(key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer transition-all ${
-                    auditAction === key
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-card border border-border text-muted-foreground"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={loadAuditLogs}
-              className="rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
-            >
-              <RefreshCw size={12} />
-              <span>Muat Ulang Log</span>
-            </Button>
-          </div>
-
-          {auditError && (
-            <Alert variant="destructive" className="rounded-xl text-xs">
-              <AlertDescription>{auditError}</AlertDescription>
-            </Alert>
-          )}
-
-          {auditLoading ? (
-            <div className="space-y-2">
-              {[1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="h-16 rounded-xl" />
-              ))}
-            </div>
-          ) : auditLogs.length === 0 ? (
-            <Card className="rounded-2xl p-8 text-center text-xs text-muted-foreground shadow-none">
-              Belum ada catatan log audit untuk kategori ini.
-            </Card>
-          ) : (
-            <div className="space-y-2">
-              {auditLogs.map((log) => (
-                <Card
-                  key={log.id}
-                  className="rounded-2xl p-4 text-xs gap-1.5 shadow-none"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Badge variant="secondary" className="rounded-full text-xs font-bold font-mono bg-blue-500/10 text-blue-700 dark:text-blue-300 border-0">
-                        {log.action}
-                      </Badge>
-                      <span className="font-bold text-foreground">
-                        {log.actorName}
-                      </span>
-                      <span className="text-muted-foreground font-mono text-xs">
-                        • {log.entityType} #{log.entityId}
-                      </span>
-                    </div>
-                    <span className="text-xs text-muted-foreground font-mono">
-                      {new Date(log.createdAt).toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                  {log.reason && <p className="text-foreground">Catatan: {log.reason}</p>}
-                  {(log.oldValue !== undefined || log.newValue !== undefined) && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2 pt-1 font-mono text-xs">
-                      <div className="rounded-lg bg-muted p-2 overflow-x-auto text-foreground">
-                        <span className="text-muted-foreground block mb-0.5">Nilai Lama</span>
-                        {JSON.stringify(log.oldValue ?? "-")}
-                      </div>
-                      <div className="rounded-lg bg-emerald-50/70 dark:bg-emerald-950/30 p-2 overflow-x-auto text-foreground">
-                        <span className="text-emerald-700 dark:text-emerald-400 block mb-0.5">Nilai Baru</span>
-                        {JSON.stringify(log.newValue ?? "-")}
-                      </div>
-                    </div>
-                  )}
-                </Card>
-              ))}
-            </div>
-          )}
-        </div>
+        <AuditLogPanel enabled={isOwner && activeTab === "AUDIT"} />
       ) : (
         <>
-          {/* KPI Cards */}
           <StatsCards stats={stats} />
 
-          {/* Multi-Axis Filters: Outlet, Tanggal, Metode Pembayaran & CSV Export */}
-          <div className="px-6 pt-5 space-y-3">
+          {/* Multi-Axis Filters: Outlet, Tanggal, Metode Pembayaran & CSV Export (OWNER only) */}
+          <div className="px-4 sm:px-6 pt-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
               <div className="flex flex-wrap items-center gap-2">
                 {isOwner ? (
@@ -429,7 +346,7 @@ function ReportsPage() {
                       className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         outletFilter === "ALL"
                           ? "bg-primary text-primary-foreground shadow-2xs"
-                          : "text-muted-foreground hover:bg-muted dark:text-muted-foreground hover:bg-muted"
+                          : "text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       <Layers size={13} />
@@ -441,7 +358,7 @@ function ReportsPage() {
                       className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         outletFilter === "toko-1"
                           ? "bg-blue-600 text-white dark:bg-blue-500 dark:text-white shadow-2xs"
-                          : "text-muted-foreground hover:bg-muted dark:text-muted-foreground hover:bg-muted"
+                          : "text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       <Building2 size={13} />
@@ -453,7 +370,7 @@ function ReportsPage() {
                       className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
                         outletFilter === "toko-2"
                           ? "bg-emerald-700 text-white dark:bg-emerald-600 dark:text-white shadow-2xs"
-                          : "text-muted-foreground hover:bg-muted dark:text-muted-foreground hover:bg-muted"
+                          : "text-muted-foreground hover:bg-muted"
                       }`}
                     >
                       <Store size={13} />
@@ -468,26 +385,31 @@ function ReportsPage() {
                       <Store size={13} className="text-emerald-600" />
                     )}
                     <span>
-                      Laporan Khusus: {lockedOutlet === "toko-1" ? "Toko 1 (Pusat & Gudang)" : "Toko 2 (Cabang Satelit)"}
+                      Laporan Khusus:{" "}
+                      {lockedOutlet === "toko-1"
+                        ? "Toko 1 (Pusat & Gudang)"
+                        : "Toko 2 (Cabang Satelit)"}
                     </span>
                   </span>
                 )}
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleExportCsv}
-                disabled={!data}
-                className="rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
-              >
-                <Download size={13} />
-                Export Laporan CSV
-              </Button>
+              {showHpp && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  disabled={!data}
+                  className="rounded-xl text-xs font-semibold gap-1.5 cursor-pointer"
+                >
+                  <Download size={13} />
+                  Export Laporan CSV
+                </Button>
+              )}
             </div>
 
-            {/* Filter Tanggal (Shadcn Calendar DatePicker) & Metode Pembayaran */}
+            {/* Filter Tanggal & Metode Pembayaran */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <span className="inline-flex items-center gap-1 text-muted-foreground font-semibold">
@@ -554,7 +476,7 @@ function ReportsPage() {
 
           {/* Payment Split & Produk Terlaris */}
           {data && (
-            <div className="px-6 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="px-4 sm:px-6 pt-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
               {data.paymentBreakdown && (
                 <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-4 space-y-2.5">
                   <h3 className="text-xs font-bold text-foreground">
@@ -568,7 +490,9 @@ function ReportsPage() {
                       <div className="font-mono font-bold text-foreground tabular-nums">
                         Rp {data.paymentBreakdown.cashRevenue.toLocaleString("id-ID")}
                       </div>
-                      <span className="text-xs text-muted-foreground">{data.paymentBreakdown.cashCount} trx</span>
+                      <span className="text-xs text-muted-foreground">
+                        {data.paymentBreakdown.cashCount} trx
+                      </span>
                     </div>
                     <div className="rounded-xl bg-muted p-2.5 space-y-1">
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-semibold">
@@ -577,7 +501,9 @@ function ReportsPage() {
                       <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                         Rp {data.paymentBreakdown.qrisRevenue.toLocaleString("id-ID")}
                       </div>
-                      <span className="text-xs text-muted-foreground">{data.paymentBreakdown.qrisCount} trx</span>
+                      <span className="text-xs text-muted-foreground">
+                        {data.paymentBreakdown.qrisCount} trx
+                      </span>
                     </div>
                     <div className="rounded-xl bg-muted p-2.5 space-y-1">
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground font-semibold">
@@ -586,7 +512,9 @@ function ReportsPage() {
                       <div className="font-mono font-bold text-blue-700 dark:text-blue-400 tabular-nums">
                         Rp {data.paymentBreakdown.onlineRevenue.toLocaleString("id-ID")}
                       </div>
-                      <span className="text-xs text-muted-foreground">{data.paymentBreakdown.onlineCount} order</span>
+                      <span className="text-xs text-muted-foreground">
+                        {data.paymentBreakdown.onlineCount} order
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -627,11 +555,11 @@ function ReportsPage() {
               data={data?.salesTrend}
               loading={loading}
               title="Grafik Tren Penjualan 7 Hari"
-              subtitle="Sumber data terpadu dengan laporan laba-rugi & dashboard"
+              subtitle="Sumber data terpadu dengan laporan penjualan & dashboard"
             />
 
             {loading && !data ? (
-              <div className="mx-6 space-y-2.5">
+              <div className="mx-4 sm:mx-6 space-y-2.5">
                 {[1, 2, 3, 4].map((i) => (
                   <div key={i} className="h-12 rounded-xl bg-muted motion-safe:animate-pulse" />
                 ))}
