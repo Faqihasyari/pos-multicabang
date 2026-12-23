@@ -1,21 +1,16 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { useState, useEffect, useMemo } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
-  PackageSearch,
   AlertTriangle,
-  CheckCircle2,
   Search,
-  ArrowRight,
   Filter,
   Boxes,
   Building2,
   Store,
   Layers,
-  Send,
-  Package,
   ClipboardCheck,
-  ImagePlus,
   Plus,
+  RefreshCw,
 } from 'lucide-react';
 import { outletStore, OutletId, OUTLET_CONFIG } from '@/lib/outletStore';
 import { authStore } from '@/lib/authStore';
@@ -23,674 +18,412 @@ import { DashboardLayout } from '@/components/layout/dashboard-layout';
 import { StockOpnameModal } from '@/components/inventory/StockOpnameModal';
 import { ProductImageUploadModal } from '@/components/inventory/ProductImageUploadModal';
 import { AdminProductModal } from '@/components/inventory/AdminProductModal';
-import { DatePicker } from '@/components/ui/date-picker';
-import { Badge } from '@/components/ui/badge';
+import { StockMonitoringTable } from '@/components/inventory/StockMonitoringTable';
+import { StockCardPanel } from '@/components/inventory/StockCardPanel';
+import {
+  canPerformStockOpname,
+  canUploadProductImage,
+  canViewInternalHpp,
+  fetchAdminCategories,
+  fetchInventoryMonitoring,
+  fetchStockMovements,
+  filterInventoryMonitoringRows,
+  type InventoryMonitoringRow,
+  type InventoryProduct,
+  type InventoryViewScope,
+  type StockMovementRecord,
+} from '@/lib/inventoryApi';
 
 export const Route = createFileRoute('/inventory')({
   component: InventoryPage,
 });
 
-type InventoryViewScope = 'ACTIVE_STORE' | 'TOKO_1' | 'TOKO_2' | 'MATRIX' | 'STOCK_CARD';
-
 function InventoryPage() {
-  const [data, setData] = useState<any[]>([]);
+  const [data, setData] = useState<InventoryMonitoringRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [movementDate, setMovementDate] = useState<string>('');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
+
   const [isOpnameModalOpen, setIsOpnameModalOpen] = useState(false);
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<any | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
-  const [movements, setMovements] = useState<any[]>([]);
-  const [movementsLoading, setMovementsLoading] = useState(false);
   const [uploadTargetProduct, setUploadTargetProduct] = useState<{
     id: string;
     sku: string;
     name: string;
     image?: string;
   } | null>(null);
-  const [activeOutlet, setActiveOutlet] = useState<OutletId>(outletStore.getOutlet());
-  const currentUser = authStore.getUser();
 
-  // Initial view scope: default to ACTIVE_STORE or the user's assigned store
+  const [movements, setMovements] = useState<StockMovementRecord[]>([]);
+  const [movementsLoading, setMovementsLoading] = useState(false);
+  const [movementsError, setMovementsError] = useState<string | null>(null);
+  const [movementDate, setMovementDate] = useState<string>('');
+  const [movementOutlet, setMovementOutlet] = useState<string>('ALL');
+  const [movementProduct, setMovementProduct] = useState<string>('ALL');
+  const [movementSource, setMovementSource] = useState<string>('ALL');
+
+  const [activeOutlet, setActiveOutlet] = useState<OutletId>(outletStore.getOutlet());
+  const [currentUser, setCurrentUser] = useState(() => authStore.getUser());
+
   const [scope, setScope] = useState<InventoryViewScope>(() => {
-    if (currentUser?.outletId === 'toko-1') return 'TOKO_1';
-    if (currentUser?.outletId === 'toko-2') return 'TOKO_2';
-    if (currentUser?.outletId === 'ALL') return 'MATRIX';
+    const u = authStore.getUser();
+    if (u?.outletId === 'toko-1') return 'TOKO_1';
+    if (u?.outletId === 'toko-2') return 'TOKO_2';
+    if (u?.outletId === 'ALL') return 'MATRIX';
     return 'ACTIVE_STORE';
   });
 
   useEffect(() => {
     const unsubOutlet = outletStore.subscribe((id) => setActiveOutlet(id));
-    return unsubOutlet;
+    const unsubAuth = authStore.subscribe((u) => {
+      setCurrentUser(u);
+      if (u?.outletId === 'toko-1' || u?.outletId === 'toko-2') {
+        setMovementOutlet(u.outletId);
+      } else if (u?.outletId === 'ALL') {
+        setMovementOutlet('ALL');
+      }
+    });
+    return () => {
+      unsubOutlet();
+      unsubAuth();
+    };
   }, []);
 
-  const loadMonitoring = () => {
+  const isOwner = currentUser?.role === 'OWNER';
+  const showHpp = canViewInternalHpp(currentUser?.role);
+  const allowUploadImage = canUploadProductImage(currentUser?.role);
+  const allowOpname = canPerformStockOpname(currentUser?.role);
+
+  const loadMonitoring = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setLoadError(null);
-    fetch('/api/inventory/monitoring')
-      .then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.json();
-      })
-      .then((d) => {
-        setData(Array.isArray(d) ? d : []);
-        setLoading(false);
-      })
-      .catch(() => {
-        setLoadError('Gagal memuat data stok inventaris dari server. Silakan coba lagi.');
-        setLoading(false);
-      });
-  };
+    try {
+      const rows = await fetchInventoryMonitoring(signal);
+      setData(rows);
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return;
+      setLoadError('Gagal memuat data stok inventaris dari server. Silakan coba lagi.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const loadMovements = useCallback(
+    async (signal?: AbortSignal) => {
+      if (!currentUser) return;
+      setMovementsLoading(true);
+      setMovementsError(null);
+      try {
+        const lockedOutlet =
+          currentUser.outletId === 'toko-1' || currentUser.outletId === 'toko-2'
+            ? currentUser.outletId
+            : movementOutlet;
+        const rows = await fetchStockMovements(
+          {
+            outletId: lockedOutlet,
+            productId: movementProduct,
+          },
+          signal
+        );
+        setMovements(rows);
+      } catch (err: any) {
+        if (err?.name === 'AbortError') return;
+        setMovementsError('Gagal memuat riwayat kartu stok dari server.');
+      } finally {
+        setMovementsLoading(false);
+      }
+    },
+    [currentUser, movementOutlet, movementProduct]
+  );
 
   useEffect(() => {
     if (!currentUser) return;
-    loadMonitoring();
-    fetch('/api/admin/categories')
-      .then((res) => (res.ok ? res.json() : []))
+    const controller = new AbortController();
+    loadMonitoring(controller.signal);
+    fetchAdminCategories(controller.signal)
       .then((cats) => {
-        if (Array.isArray(cats)) setCategories(cats.map((c: any) => c.name));
+        if (cats.length > 0) setCategories(cats);
       })
       .catch(() => {});
-  }, [currentUser]);
+    return () => controller.abort();
+  }, [currentUser, loadMonitoring]);
 
   useEffect(() => {
     if (!currentUser || scope !== 'STOCK_CARD') return;
-    setMovementsLoading(true);
-    const outletParam = currentUser.outletId === 'ALL' ? '' : `?outletId=${currentUser.outletId}`;
-    fetch(`/api/inventory/movements${outletParam}`)
-      .then((res) => (res.ok ? res.json() : []))
-      .then((rows) => {
-        setMovements(Array.isArray(rows) ? rows : []);
-        setMovementsLoading(false);
-      })
-      .catch(() => setMovementsLoading(false));
-  }, [currentUser, scope]);
-
-  // Filtered rows
-  const filteredData = useMemo(() => {
-    return data.filter((row) => {
-      const matchSearch =
-        row.product.name.toLowerCase().includes(search.toLowerCase()) ||
-        row.product.sku.toLowerCase().includes(search.toLowerCase()) ||
-        row.product.category.toLowerCase().includes(search.toLowerCase());
-
-      // If viewing Toko 2 or active store is Toko 2, low stock means isToko2Low
-      const isTargetLow = scope === 'TOKO_1' ? row.isToko1Low : row.isToko2Low;
-      const matchAlert = onlyLowStock ? isTargetLow : true;
-      return matchSearch && matchAlert;
-    });
-  }, [data, search, onlyLowStock, scope]);
+    const controller = new AbortController();
+    loadMovements(controller.signal);
+    return () => controller.abort();
+  }, [currentUser, scope, loadMovements]);
 
   const targetOutletId: OutletId =
     scope === 'TOKO_1' ? 'toko-1' : scope === 'TOKO_2' ? 'toko-2' : activeOutlet;
   const targetOutletInfo = OUTLET_CONFIG[targetOutletId];
 
+  const filteredData = useMemo(
+    () =>
+      filterInventoryMonitoringRows(data, {
+        search,
+        onlyLowStock,
+        scope,
+        targetOutletId,
+      }),
+    [data, search, onlyLowStock, scope, targetOutletId]
+  );
+
+  const lowStockCountToko1 = data.filter((d) => d.isToko1Low).length;
   const lowStockCountToko2 = data.filter((d) => d.isToko2Low).length;
   const totalSkuCount = data.length;
 
   return (
     <DashboardLayout title="Manajemen Stok & Inventaris">
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-card p-4 sm:p-5 rounded-2xl border border-border shadow-xs">
-        <div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`p-1.5 rounded-lg ${
-                targetOutletId === 'toko-1'
-                  ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
-                  : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-              }`}
-            >
-              <Boxes className="size-4" />
+          <div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`p-1.5 rounded-lg ${
+                  targetOutletId === 'toko-1'
+                    ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400'
+                    : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                }`}
+              >
+                <Boxes className="size-4" />
+              </span>
+              <h2 className="text-base font-bold text-foreground tracking-tight">
+                {scope === 'STOCK_CARD'
+                  ? 'Riwayat Pergerakan Stok (Kartu Stok)'
+                  : `Data Stok & Inventaris — ${scope === 'MATRIX' ? 'Semua Cabang (Matriks)' : targetOutletInfo.name}`}
+              </h2>
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">
+              {scope === 'TOKO_1' && 'Data stok fisik yang berada di Gudang Toko 1 (Pusat & Distribusi)'}
+              {scope === 'TOKO_2' && 'Data stok fisik yang berada di rak display Toko 2 (Cabang Satelit)'}
+              {scope === 'ACTIVE_STORE' && `Data stok yang disinkronkan khusus untuk toko aktif Anda (${targetOutletInfo.shortName})`}
+              {scope === 'MATRIX' && 'Perbandingan langsung ketersediaan stok antara Toko 1 (Gudang) dan Toko 2 (Cabang)'}
+              {scope === 'STOCK_CARD' && 'Jejak mutasi stok real-time dari penjualan POS, transfer antar-cabang, barang rusak, dan opname'}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isOwner && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingProduct(null);
+                  setIsProductModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-xs cursor-pointer transition-all hover:opacity-90"
+              >
+                <Plus className="size-3.5" />
+                <span>Tambah Produk</span>
+              </button>
+            )}
+            {allowOpname && (
+              <button
+                type="button"
+                onClick={() => setIsOpnameModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
+              >
+                <ClipboardCheck className="size-3.5" />
+                <span>Stock Opname</span>
+              </button>
+            )}
+
+            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted border border-border text-foreground text-xs font-medium">
+              <span className="font-mono font-bold text-foreground">{totalSkuCount}</span> Total SKU
             </span>
-            <h2 className="text-base font-bold text-foreground tracking-tight">
-              Data Stok &amp; Inventaris — {scope === 'MATRIX' ? 'Semua Cabang (Matriks)' : targetOutletInfo.name}
-            </h2>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            {scope === 'TOKO_1' && 'Data stok fisik yang berada di Gudang Toko 1 (Pusat & Distribusi)'}
-            {scope === 'TOKO_2' && 'Data stok fisik yang berada di rak display Toko 2 (Cabang Satelit)'}
-            {scope === 'ACTIVE_STORE' && `Data stok yang disinkronkan khusus untuk toko aktif Anda (${targetOutletInfo.shortName})`}
-            {scope === 'MATRIX' && 'Perbandingan langsung ketersediaan stok antara Toko 1 (Gudang) dan Toko 2 (Cabang)'}
-          </p>
-        </div>
 
-        <div className="flex items-center gap-2">
-          {currentUser?.role === 'OWNER' && (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingProduct(null);
-                setIsProductModalOpen(true);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-xs cursor-pointer transition-all hover:opacity-90"
-            >
-              <Plus className="size-3.5" />
-              <span>Tambah Produk</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setIsOpnameModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
-          >
-            <ClipboardCheck className="size-3.5" />
-            <span>Stock Opname</span>
-          </button>
+            {lowStockCountToko1 > 0 && scope === 'TOKO_1' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs font-semibold">
+                <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-400" />
+                <span>{lowStockCountToko1} Menipis di Toko 1</span>
+              </span>
+            )}
 
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-muted border border-border text-foreground text-xs font-medium">
-            <span className="font-mono font-bold text-foreground">{totalSkuCount}</span> Total SKU
-          </span>
-
-          {lowStockCountToko2 > 0 && (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs font-semibold">
-              <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-400" />
-              <span>{lowStockCountToko2} Menipis di Toko 2</span>
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Scope Selector */}
-        <div className="overflow-x-auto max-w-full scrollbar-none py-0.5">
-          <div className="flex items-center gap-1 p-1 bg-muted rounded-xl border border-border text-xs font-semibold w-fit shrink-0 shadow-xs">
-            <button
-              type="button"
-              onClick={() => setScope('ACTIVE_STORE')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                scope === 'ACTIVE_STORE'
-                  ? 'bg-card text-zinc-950 dark:text-white shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Store className="size-3.5" />
-              <span>Toko Aktif ({targetOutletInfo.shortName})</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setScope('TOKO_1')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                scope === 'TOKO_1'
-                  ? 'bg-card text-blue-700 dark:text-blue-400 shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Building2 className="size-3.5" />
-              <span>Hanya Toko 1 (Gudang)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setScope('TOKO_2')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                scope === 'TOKO_2'
-                  ? 'bg-card text-emerald-700 dark:text-emerald-400 shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Store className="size-3.5" />
-              <span>Hanya Toko 2 (Cabang)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setScope('MATRIX')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                scope === 'MATRIX'
-                  ? 'bg-primary text-primary-foreground shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Layers className="size-3.5" />
-              <span>Matriks Lengkap (T1 &amp; T2)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setScope('STOCK_CARD')}
-              className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                scope === 'STOCK_CARD'
-                  ? 'bg-indigo-600 text-white shadow-xs font-bold'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <ClipboardCheck className="size-3.5" />
-              <span>Kartu Stok</span>
-            </button>
+            {lowStockCountToko2 > 0 && scope !== 'TOKO_1' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 text-xs font-semibold">
+                <AlertTriangle className="size-3.5 text-amber-600 dark:text-amber-400" />
+                <span>{lowStockCountToko2} Menipis di Toko 2</span>
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Filter & Search Toolbar */}
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1 min-w-[240px]">
-            <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              placeholder="Cari SKU, nama produk, kategori..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-foreground placeholder:text-muted-foreground dark:placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs"
-            />
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* Scope Selector */}
+          <div className="overflow-x-auto max-w-full scrollbar-none py-0.5">
+            <div className="flex items-center gap-1 p-1 bg-muted rounded-xl border border-border text-xs font-semibold w-fit shrink-0 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setScope('ACTIVE_STORE')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                  scope === 'ACTIVE_STORE'
+                    ? 'bg-card text-zinc-950 dark:text-white shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Store className="size-3.5" />
+                <span>Toko Aktif ({targetOutletInfo.shortName})</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScope('TOKO_1')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                  scope === 'TOKO_1'
+                    ? 'bg-card text-blue-700 dark:text-blue-400 shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Building2 className="size-3.5" />
+                <span>Hanya Toko 1 (Gudang)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScope('TOKO_2')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                  scope === 'TOKO_2'
+                    ? 'bg-card text-emerald-700 dark:text-emerald-400 shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Store className="size-3.5" />
+                <span>Hanya Toko 2 (Cabang)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScope('MATRIX')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                  scope === 'MATRIX'
+                    ? 'bg-primary text-primary-foreground shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Layers className="size-3.5" />
+                <span>Matriks Lengkap (T1 &amp; T2)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setScope('STOCK_CARD')}
+                className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                  scope === 'STOCK_CARD'
+                    ? 'bg-indigo-600 text-white shadow-xs font-bold'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <ClipboardCheck className="size-3.5" />
+                <span>Kartu Stok</span>
+              </button>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setOnlyLowStock(!onlyLowStock)}
-            className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
-              onlyLowStock
-                ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300 shadow-xs'
-                : 'bg-card border-border text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            <Filter className="size-3.5" />
-            <span>Stok Kritis Saja</span>
-          </button>
+          {/* Filter & Search Toolbar (flex-wrap prevents 360px horizontal overflow) */}
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <div className="relative flex-1 min-w-[200px] sm:min-w-[240px]">
+              <Search className="size-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                placeholder={
+                  scope === 'STOCK_CARD'
+                    ? 'Cari produk, SKU, referensi, pelaku...'
+                    : 'Cari SKU, nama produk, kategori...'
+                }
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2 text-xs font-medium text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors shadow-xs"
+              />
+            </div>
 
-          {scope === 'STOCK_CARD' && (
-            <DatePicker
-              value={movementDate}
-              onChange={setMovementDate}
-              placeholder="Tanggal Mutasi"
-              ariaLabel="Filter Tanggal Kartu Stok"
-            />
-          )}
-        </div>
-      </div>
+            {scope !== 'STOCK_CARD' && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setOnlyLowStock(!onlyLowStock)}
+                  className={`px-3 py-2 rounded-xl border text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shrink-0 ${
+                    onlyLowStock
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300 shadow-xs'
+                      : 'bg-card border-border text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <Filter className="size-3.5" />
+                  <span>Stok Kritis Saja</span>
+                </button>
 
-      {scope === 'STOCK_CARD' ? (
-        <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted border-b border-border text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-                <tr>
-                  <th className="p-3.5 px-4">Waktu</th>
-                  <th className="p-3.5">Gerai &amp; Produk</th>
-                  <th className="p-3.5">Sumber / Referensi</th>
-                  <th className="p-3.5 text-right">Sebelum</th>
-                  <th className="p-3.5 text-right">Perubahan</th>
-                  <th className="p-3.5 text-right">Sesudah</th>
-                  <th className="p-3.5 px-4">Pelaku &amp; Alasan</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-                {movementsLoading ? (
-                  <tr>
-                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
-                      Memuat kartu stok real-time...
-                    </td>
-                  </tr>
-                ) : movements.filter((m) => !movementDate || String(m.createdAt).slice(0, 10) === movementDate).length === 0 ? (
-                  <tr>
-                    <td colSpan={7} className="p-10 text-center text-muted-foreground">
-                      Belum ada riwayat pergerakan stok yang tercatat pada filter ini.
-                    </td>
-                  </tr>
-                ) : (
-                  movements
-                    .filter((m) => !movementDate || String(m.createdAt).slice(0, 10) === movementDate)
-                    .map((m) => (
-                    <tr key={m.id} className="hover:bg-muted/40">
-                      <td className="p-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        {new Date(m.createdAt).toLocaleString('id-ID')}
-                      </td>
-                      <td className="p-3.5">
-                        <div className="font-semibold text-foreground">{m.productName}</div>
-                        <div className="text-xs font-mono text-muted-foreground uppercase">{m.outletId}</div>
-                      </td>
-                      <td className="p-3.5">
-                        <Badge variant="secondary" className="rounded-md text-xs font-bold">
-                          {m.source}
-                        </Badge>
-                        <div className="text-xs font-mono text-muted-foreground mt-0.5">{m.referenceId}</div>
-                      </td>
-                      <td className="p-3.5 text-right font-mono tabular-nums text-muted-foreground">{m.beforeQty}</td>
-                      <td
-                        className={`p-3.5 text-right font-mono font-bold tabular-nums ${
-                          m.deltaQty >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                        }`}
-                      >
-                        {m.deltaQty >= 0 ? `+${m.deltaQty}` : m.deltaQty}
-                      </td>
-                      <td className="p-3.5 text-right font-mono font-bold tabular-nums text-foreground">
-                        {m.afterQty}
-                      </td>
-                      <td className="p-3.5 px-4">
-                        <div className="font-semibold text-foreground">{m.actorName}</div>
-                        <div className="text-xs text-muted-foreground">{m.reason}</div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                <button
+                  type="button"
+                  onClick={() => loadMonitoring()}
+                  disabled={loading}
+                  aria-label="Muat ulang stok monitoring"
+                  className="px-3 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5 cursor-pointer shrink-0 disabled:opacity-50"
+                >
+                  <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">Segarkan</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
-      ) : (
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-muted border-b border-border text-xs text-muted-foreground font-semibold uppercase tracking-wider">
-              <tr>
-                <th className="p-3.5 px-4">Kode &amp; Nama Barang</th>
-                <th className="p-3.5">Kategori</th>
-                <th className="p-3.5">Harga Jual</th>
 
-                {/* Scope-dependent column headers */}
-                {scope === 'TOKO_1' ? (
-                  <>
-                    <th className="p-3.5 text-center">Stok Toko 1 (Gudang)</th>
-                    <th className="p-3.5 text-center">Status Gudang Pusat</th>
-                    <th className="p-3.5 text-center">Stok Cabang T2</th>
-                    <th className="p-3.5 text-right px-4">Tindakan Logistik</th>
-                  </>
-                ) : scope === 'TOKO_2' ? (
-                  <>
-                    <th className="p-3.5 text-center">Stok Toko 2 (Cabang)</th>
-                    <th className="p-3.5 text-center">Batas Minimum</th>
-                    <th className="p-3.5 text-center">Kesiapan Stok Cabang</th>
-                    <th className="p-3.5 text-center">Stok di Pusat</th>
-                    <th className="p-3.5 text-right px-4">Aksi Pasokan</th>
-                  </>
-                ) : scope === 'ACTIVE_STORE' ? (
-                  <>
-                    <th className="p-3.5 text-center">
-                      Stok Fisik {targetOutletInfo.shortName}
-                    </th>
-                    <th className="p-3.5 text-center">Batas Minimum</th>
-                    <th className="p-3.5 text-center">Status Ketersediaan</th>
-                    <th className="p-3.5 text-right px-4">Aksi</th>
-                  </>
-                ) : (
-                  <>
-                    <th className="p-3.5 text-center">Stok Toko 1 (Gudang)</th>
-                    <th className="p-3.5 text-center">Stok Toko 2 (Cabang)</th>
-                    <th className="p-3.5 text-center">Status Toko 2</th>
-                    <th className="p-3.5 text-right px-4">Aksi Suplai</th>
-                  </>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800/70">
-              {loading && data.length === 0 ? (
-                [1, 2, 3, 4, 5].map((idx) => (
-                  <tr key={idx}>
-                    <td colSpan={7} className="p-3.5 px-4">
-                      <div className="h-9 w-full rounded-xl bg-muted motion-safe:animate-pulse" />
-                    </td>
-                  </tr>
-                ))
-              ) : loadError && data.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-10 text-center space-y-3">
-                    <p className="text-xs font-semibold text-rose-600 dark:text-rose-400">{loadError}</p>
-                    <button
-                      type="button"
-                      onClick={loadMonitoring}
-                      className="px-3.5 py-1.5 rounded-xl bg-primary text-primary-foreground text-xs font-bold cursor-pointer"
-                    >
-                      Coba Lagi
-                    </button>
-                  </td>
-                </tr>
-              ) : filteredData.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="p-12 text-center text-xs text-muted-foreground">
-                    Tidak ada barang yang cocok dengan kriteria filter pencarian.
-                  </td>
-                </tr>
-              ) : (
-                filteredData.map((row) => {
-                  const isT2Low = row.isToko2Low;
-                  const isCurrentToko1 = targetOutletId === 'toko-1';
-                  const activeStock = isCurrentToko1 ? row.toko1Stock : row.toko2Stock;
-                  const isCurrentLow = isCurrentToko1 ? row.isToko1Low : row.isToko2Low;
-
-                  return (
-                    <tr
-                      key={row.product.id}
-                      className="hover:bg-muted/40 transition-colors"
-                    >
-                      <td className="p-3.5 px-4">
-                        <div className="flex items-center gap-2.5">
-                          <button
-                            type="button"
-                            onClick={() => setUploadTargetProduct(row.product)}
-                            title="Upload / Ganti Foto Produk (S3)"
-                            className="relative group size-9 rounded-lg border border-border overflow-hidden shrink-0 bg-muted cursor-pointer"
-                          >
-                            {row.product.image ? (
-                              <img
-                                src={row.product.image}
-                                alt={row.product.name}
-                                className="h-full w-full object-cover"
-                              />
-                            ) : (
-                              <Package className="size-4 text-muted-foreground m-auto" />
-                            )}
-                            <span className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-                              <ImagePlus className="size-3.5" />
-                            </span>
-                          </button>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-mono text-xs text-muted-foreground">
-                                {row.product.sku}
-                              </span>
-                              {row.product.allowDecimal && (
-                                <span className="rounded bg-blue-500/10 px-1 py-0.2 text-xs font-bold text-blue-700 dark:text-blue-300">
-                                  CURAH
-                                </span>
-                              )}
-                              {currentUser?.role === 'OWNER' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingProduct({
-                                      ...row.product,
-                                      minAlert: row.minAlertQty,
-                                    });
-                                    setIsProductModalOpen(true);
-                                  }}
-                                  className="text-xs font-semibold text-muted-foreground hover:text-foreground underline cursor-pointer"
-                                >
-                                  Edit Master
-                                </button>
-                              )}
-                            </div>
-                            <strong className="font-semibold text-foreground text-xs block">
-                              {row.product.name}
-                            </strong>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="p-3.5 text-muted-foreground font-medium">
-                        <span className="px-2 py-0.5 rounded-md bg-muted text-xs text-muted-foreground font-medium">
-                          {row.product.category}
-                        </span>
-                      </td>
-                      <td className="p-3.5 font-mono font-semibold text-foreground tabular-nums">
-                        Rp {row.product.sellingPrice.toLocaleString('id-ID')}
-                      </td>
-
-                      {/* Scope-dependent columns */}
-                      {scope === 'TOKO_1' ? (
-                        <>
-                          <td className="p-3.5 text-center">
-                            <span className="inline-block px-2.5 py-1 rounded-lg bg-blue-500/10 text-blue-700 dark:text-blue-400 font-mono font-bold tabular-nums">
-                              {row.toko1Stock} {row.product.unit}
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center">
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                              <CheckCircle2 className="size-3" />
-                              <span>Gudang Siap</span>
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center font-mono text-muted-foreground">
-                            {row.toko2Stock} {row.product.unit}
-                            {isT2Low && (
-                              <span className="block text-xs text-amber-600 font-bold">Minta Tambah</span>
-                            )}
-                          </td>
-                          <td className="p-3.5 text-right px-4">
-                            <Link
-                              to="/transfers"
-                              search={{ requestProductId: row.product.id } as any}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white transition-colors"
-                            >
-                              <span>Kirim ke T2</span>
-                              <ArrowRight className="size-3" />
-                            </Link>
-                          </td>
-                        </>
-                      ) : scope === 'TOKO_2' ? (
-                        <>
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`inline-block px-2.5 py-1 rounded-lg font-mono font-bold tabular-nums ${
-                                isT2Low
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
-                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
-                              }`}
-                            >
-                              {row.toko2Stock} {row.product.unit}
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center font-mono text-muted-foreground">
-                            {row.minAlertQty} {row.product.unit}
-                          </td>
-                          <td className="p-3.5 text-center">
-                            {isT2Low ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                                <AlertTriangle className="size-3" />
-                                <span>Menipis</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                <CheckCircle2 className="size-3" />
-                                <span>Aman</span>
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3.5 text-center font-mono text-muted-foreground">
-                            {row.toko1Stock} {row.product.unit}
-                          </td>
-                          <td className="p-3.5 text-right px-4">
-                            <Link
-                              to="/transfers"
-                              search={{ requestProductId: row.product.id } as any}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                                isT2Low
-                                  ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-xs'
-                                  : 'bg-muted text-foreground hover:bg-muted'
-                              }`}
-                            >
-                              <span>Minta Tambah</span>
-                              <ArrowRight className="size-3" />
-                            </Link>
-                          </td>
-                        </>
-                      ) : scope === 'ACTIVE_STORE' ? (
-                        <>
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`inline-block px-2.5 py-1 rounded-lg font-mono font-bold tabular-nums ${
-                                isCurrentLow
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
-                                  : 'bg-muted text-foreground'
-                              }`}
-                            >
-                              {activeStock} {row.product.unit}
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center font-mono text-muted-foreground">
-                            {row.minAlertQty} {row.product.unit}
-                          </td>
-                          <td className="p-3.5 text-center">
-                            {isCurrentLow ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                                <AlertTriangle className="size-3" />
-                                <span>Perlu Restock</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                <CheckCircle2 className="size-3" />
-                                <span>Stok Tersedia</span>
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3.5 text-right px-4">
-                            <Link
-                              to="/transfers"
-                              search={{ requestProductId: row.product.id } as any}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-                            >
-                              <span>Mutasi</span>
-                              <ArrowRight className="size-3" />
-                            </Link>
-                          </td>
-                        </>
-                      ) : (
-                        <>
-                          <td className="p-3.5 text-center">
-                            <span className="inline-block px-2.5 py-1 rounded-lg bg-muted text-foreground font-mono font-bold tabular-nums">
-                              {row.toko1Stock} {row.product.unit}
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center">
-                            <span
-                              className={`inline-block px-2.5 py-1 rounded-lg font-mono font-bold tabular-nums ${
-                                isT2Low
-                                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30'
-                                  : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20'
-                              }`}
-                            >
-                              {row.toko2Stock} {row.product.unit}
-                            </span>
-                          </td>
-                          <td className="p-3.5 text-center">
-                            {isT2Low ? (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30">
-                                <AlertTriangle className="size-3 text-amber-600 dark:text-amber-400" />
-                                <span>Minta Tambah</span>
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
-                                <CheckCircle2 className="size-3 text-emerald-600 dark:text-emerald-400" />
-                                <span>Aman</span>
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3.5 text-right px-4">
-                            <Link
-                              to="/transfers"
-                              search={{ requestProductId: row.product.id } as any}
-                              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                                isT2Low
-                                  ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-xs'
-                                  : 'bg-muted hover:bg-muted text-foreground'
-                              }`}
-                            >
-                              <span>Minta Suplai</span>
-                              <ArrowRight className="size-3" />
-                            </Link>
-                          </td>
-                        </>
-                      )}
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      )}
+        {scope === 'STOCK_CARD' ? (
+          <StockCardPanel
+            movements={movements}
+            products={data}
+            loading={movementsLoading}
+            error={movementsError}
+            isOwner={isOwner}
+            outletFilter={movementOutlet}
+            onOutletFilterChange={setMovementOutlet}
+            productFilter={movementProduct}
+            onProductFilterChange={setMovementProduct}
+            sourceFilter={movementSource}
+            onSourceFilterChange={setMovementSource}
+            movementDate={movementDate}
+            onMovementDateChange={setMovementDate}
+            search={search}
+            onResetFilters={() => {
+              if (isOwner) setMovementOutlet('ALL');
+              setMovementProduct('ALL');
+              setMovementSource('ALL');
+              setMovementDate('');
+              setSearch('');
+            }}
+            onReload={() => loadMovements()}
+          />
+        ) : (
+          <StockMonitoringTable
+            rows={filteredData}
+            hasAnyData={data.length > 0}
+            loading={loading}
+            loadError={loadError}
+            scope={scope}
+            targetOutletId={targetOutletId}
+            targetOutletInfo={targetOutletInfo}
+            isOwner={isOwner}
+            showHpp={showHpp}
+            canUploadImage={allowUploadImage}
+            onRetry={() => loadMonitoring()}
+            onUploadProductImage={(product: InventoryProduct) =>
+              setUploadTargetProduct({
+                id: product.id,
+                sku: product.sku,
+                name: product.name,
+                image: product.image,
+              })
+            }
+            onEditProduct={(row) => {
+              setEditingProduct({
+                ...row.product,
+                minAlert: row.minAlertQty,
+              });
+              setIsProductModalOpen(true);
+            }}
+          />
+        )}
       </div>
 
       {/* Stock Opname Modal */}
@@ -700,28 +433,27 @@ function InventoryPage() {
         products={data}
         activeOutletId={targetOutletId === 'toko-1' ? 'toko-1' : 'toko-2'}
         onOpnameSuccess={() => {
-          fetch('/api/inventory/monitoring')
-            .then((res) => res.json())
-            .then((d) => setData(d))
-            .catch(() => {});
+          loadMonitoring();
         }}
       />
 
       {/* S3 Product Image Upload Modal */}
-      <ProductImageUploadModal
-        isOpen={Boolean(uploadTargetProduct)}
-        product={uploadTargetProduct}
-        onClose={() => setUploadTargetProduct(null)}
-        onUploaded={(productId, newUrl) => {
-          setData((prev) =>
-            prev.map((row) =>
-              row.product.id === productId
-                ? { ...row, product: { ...row.product, image: newUrl } }
-                : row
-            )
-          );
-        }}
-      />
+      {allowUploadImage && (
+        <ProductImageUploadModal
+          isOpen={Boolean(uploadTargetProduct)}
+          product={uploadTargetProduct}
+          onClose={() => setUploadTargetProduct(null)}
+          onUploaded={(productId, newUrl) => {
+            setData((prev) =>
+              prev.map((row) =>
+                row.product.id === productId
+                  ? { ...row, product: { ...row.product, image: newUrl } }
+                  : row
+              )
+            );
+          }}
+        />
+      )}
 
       {/* Admin Product Master CRUD Modal */}
       <AdminProductModal
@@ -729,7 +461,7 @@ function InventoryPage() {
         onClose={() => setIsProductModalOpen(false)}
         editingProduct={editingProduct}
         categories={categories}
-        onSaved={loadMonitoring}
+        onSaved={() => loadMonitoring()}
       />
     </DashboardLayout>
   );
